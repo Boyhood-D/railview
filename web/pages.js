@@ -12,7 +12,7 @@ const list=(key,check,read)=>{const value=stored(key,[]);return Array.isArray(va
 const unique=(values,keyOf)=>[...new Map(values.map(v=>[keyOf(v),v])).values()];
 const isRoute=r=>isText(r.from)&&isText(r.to)&&r.from!==r.to,routeKey=r=>r.from+'|'+r.to,trainKey=t=>[t.line,t.number,t.at].join('|');
 const plural=(n,word)=>n+' '+word+(n>1?'s':'');
-const lasting=seconds=>seconds<3600?Math.round(seconds/60)+' min':Math.floor(seconds/3600)+' h '+String(Math.round(seconds/60)%60).padStart(2,'0');
+const lasting=seconds=>seconds<3600?Math.round(seconds/60)+'\u00a0min':Math.floor(seconds/3600)+'\u00a0h\u00a0'+String(Math.round(seconds/60)%60).padStart(2,'0');
 const dayName=(day,today)=>{
   const days=(Date.parse(day)-Date.parse(today))/86400000;
   return days===0?'aujourd’hui':days===1?'demain':new Intl.DateTimeFormat('fr-CH',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(Date.parse(day));
@@ -101,8 +101,9 @@ export function createPages(app){
     $('plan-rules').hidden=!limits||!complete;text($('plan-rules-text'),limits);
     $('later').hidden=answer.list.length<wanted||wanted>=30;
     text($('plan-day'),answer.list.length&&route.moment?'Départs '+dayName(shown,now.day):'');$('plan-day').hidden=!$('plan-day').textContent;
-    $('plan-empty').hidden=!complete||answer.list.length>0;
-    text($('plan-empty'),answer.waiting?'Recherche des trajets…':answer.failed?(navigator.onLine?'Horaires indisponibles, nouvel essai…':'Cet horaire n’est pas encore sur votre appareil. Il se chargera avec une connexion.'):'Aucun trajet en train trouvé dans les 12 heures. Essayez une autre heure'+(limits?' ou changez les réglages ci-dessus.':'.'));
+    const problem=answer.list.length?'':app.problem();
+    $('plan-empty').hidden=!problem&&(!complete||answer.list.length>0);
+    text($('plan-empty'),problem?problem+(problem.endsWith('…')?'':'.'):answer.waiting?'Recherche des trajets…':answer.failed?(navigator.onLine?'Horaires indisponibles, nouvel essai…':'Cet horaire n’est pas encore sur votre appareil. Il se chargera avec une connexion.'):'Aucun trajet en train trouvé dans les 12 heures. Essayez une autre heure'+(limits?' ou changez les réglages ci-dessus.':'.'));
     const earlier=complete?[]:recent;
     $('recent-block').hidden=!earlier.length;
     fill($('recent'),earlier,routeKey,r=>({signature:'',build:()=>button('',[make('i','sign'),make('span','text',[make('strong','',r.to),make('small','','depuis '+r.from)])],()=>{setRoute(r.from,r.to);app.routeChanged();})}));
@@ -128,7 +129,7 @@ export function createPages(app){
       parts.push({key:'t'+n,train});
     });
     fill($('legs'),parts,p=>id+p.key,({walk,change,train})=>{
-      if(walk)return {signature:'',build:()=>make('p','between','À pied jusqu’à '+walk.to+', '+walk.seconds/60+' min')};
+      if(walk)return {signature:'',build:()=>make('p','between','À pied jusqu’à '+walk.to+', '+walk.seconds/60+'\u00a0min')};
       if(change){
         const minutes=Math.floor(change.gap/60),state=change.missed?'missed':change.tight?'tight':'';
         return {signature:minutes+state,build:()=>make('p','between '+(state?'late':''),change.missed?'Changement manqué à '+change.leg.from:minutes+' min pour changer'+(change.walk?', marche comprise':' à '+change.leg.from))};
@@ -185,7 +186,7 @@ export function createPages(app){
       });
       turn.setAttribute('aria-label','Inverser le trajet '+title);
       return [make('div','card-top',[button('card-head',make('span','text',[make('strong','',r.label||title),...(r.label?[make('small','',title)]:[])]),()=>{route.moment=null;setRoute(r.from,r.to);app.open({name:'plan'});}),turn]),
-        ...(rows.length?rows.map(([,row])=>row.build()):[make('p','quiet-note',answer.waiting?'Recherche des trajets…':answer.failed?'Horaires indisponibles.':'Aucun trajet dans les 12 heures.')])];
+        ...(rows.length?rows.map(([,row])=>row.build()):[make('p','quiet-note',answer.waiting?'Recherche des trajets…':answer.failed?'Horaires indisponibles.':app.rules().changes===undefined?'Aucun trajet dans les 12 heures.':'Aucun trajet avec vos réglages dans les 12 heures.')])];
     }};
   }
   // The trips with the number of a saved train: only the file of its time of the day is read.

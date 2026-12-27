@@ -180,7 +180,7 @@ test('compacting services keeps every operating day',()=>{
 
 test('times, search and train kinds',()=>{
   assert.deepEqual([0,3599,86400+3660].map(clock),['00:00','00:59','01:01']);
-  assert.deepEqual([-5,59,60,3599,3660].map(countdown),['maintenant','maintenant','1 min','59 min','1 h 01']);
+  assert.deepEqual([-5,59,60,3599,3660].map(countdown),['maintenant','maintenant','1\u00a0min','59\u00a0min','1\u00a0h\u00a001']);
   assert.equal(searchable('Zürich HB, Genève-Aéroport'),'zurich hb geneve aeroport');
   assert.equal(searchable('Saint-Gall'),searchable('St. Gall'));
   assert.equal(searchable('IC 1'),'ic1');
