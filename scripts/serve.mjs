@@ -6,7 +6,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 const root=fileURLToPath(new URL('../web',import.meta.url));
 // The .gz files are decompressed by the page itself, so they are sent without Content-Encoding.
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8',
-  '.json':'application/json; charset=utf-8','.gz':'application/gzip'};
+  '.json':'application/json; charset=utf-8','.gz':'application/gzip','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
 
 export const site=createServer(async (request,response)=>{
   if(request.method!=='GET'&&request.method!=='HEAD'){response.writeHead(405,{Allow:'GET, HEAD'}).end();return;}

@@ -4,7 +4,12 @@ on:
     branches: [main]
     paths:
       - web/**
+      - scripts/**
+      - source/**
       - .github/workflows/pages.yml
+  schedule:
+    # The official timetable is refreshed about twice a week.
+    - cron: '20 3 * * 2,5'
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +21,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment:
       name: github-pages
     steps:
@@ -23,9 +29,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Load the current timetable
+        # Without it, the copy kept in the repository is published.
+        run: |
+          cp -r web/data "$RUNNER_TEMP/data"
+          if ! (npm run data && node --test); then
+            echo "::warning::The current timetable could not be used. Publishing the copy of the repository."
+            rm -r web/data && cp -r "$RUNNER_TEMP/data" web/data
+          fi
       - run: node --test
+      - run: node scripts/stamp.mjs web "$RUNNER_TEMP/site"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: ${{ runner.temp }}/site
       - uses: actions/deploy-pages@v4

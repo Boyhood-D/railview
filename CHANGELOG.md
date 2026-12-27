@@ -1,17 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
-- Cut the first download: the timetable index shrinks from 8.5 MB to 1.1 MB for 2026 and from 2.1 MB to 0.3 MB for 2027, with exactly the same trains on every date.
-- Draw the map about ten times faster while dragging and zooming, and show it before the timetable has finished loading.
-- Zoom with two fingers on touch screens and select trains more easily with a finger.
-- Ignore accents in search, so “Zurich” finds Zürich.
-- Keep taps, focus and scroll position in the train list while it refreshes, and update “À quai” as soon as a train arrives.
-- Keep a followed train in place while zooming.
-- Retry automatically when the map cannot be loaded, and release timetables that are no longer needed.
-- Add a favicon, a page description and link previews.
-- Make `npm start` and `npm test` cover the published site instead of the old starter page.
-- Windows version: select the right timetable year when December begins on a Sunday.
+RailView now runs in the browser only. The Windows version has been removed.
+
+- Redesign the page: a full-screen map with one panel that slides on phones and stays on the left on larger screens.
+- Show live delays, platform changes and cancellations when they are known, for all railways covered by transport.opendata.ch.
+- Move trains along the railway tracks instead of straight lines, continuously instead of every three seconds.
+- Add a station page with the next departures, and a train page with every stop and a drawing of the usual train.
+- Choose between a map and satellite images, with a light and a dark theme that follow the device.
+- Show long-distance trains first, then regional trains and S-Bahn as the map gets closer.
+- Add lakes, favourite stations, nearest station, shareable links, the Back button and home screen icons.
+- Cut the first download from 4.3 MB to about 1.3 MB.
+- Load the official timetable automatically twice a week, without the Windows version.
+- Zoom with two fingers, ignore accents in search and retry automatically after a connection problem.
 
 ## 0.4.0
 

@@ -1,11 +1,5 @@
 // Rewrites operating calendars without changing the format or the meaning: services that run on the
 // same days become one entry, stored as the date range and weekdays that need the fewest exceptions.
-import {readFileSync,writeFileSync} from 'node:fs';
-import {gunzipSync,gzipSync} from 'node:zlib';
-import {join} from 'node:path';
-import {pathToFileURL} from 'node:url';
-
-export const pack=data=>gzipSync(JSON.stringify(data),{level:9});
 export function editionDays(first,last){
   const days=[];
   for(let time=Date.parse(first+'T00:00:00Z');time<=Date.parse(last+'T00:00:00Z');time+=86400000){
@@ -58,19 +52,4 @@ export function compactServices(services,buckets,first,last){
     row[3]=remap.get(row[3]);
   }
   return compact;
-}
-
-// Command line: compact the files of an existing data directory.
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const directory=process.argv[2];
-  const load=name=>JSON.parse(gunzipSync(readFileSync(join(directory,name+'.gz'))));
-  const save=(name,data)=>writeFileSync(join(directory,name+'.gz'),pack(data));
-  for(const {year,first,last,buckets} of JSON.parse(readFileSync(join(directory,'editions.json'),'utf8'))){
-    const index=load('index-'+year),names=buckets.flatMap((count,i)=>count?['trips-'+year+'-'+i]:[]),trips=names.map(load);
-    const before=index.services.length;
-    index.services=compactServices(index.services,trips,first,last);
-    save('index-'+year,index);
-    names.forEach((name,i)=>save(name,trips[i]));
-    console.log(year,before+' services → '+index.services.length);
-  }
 }
