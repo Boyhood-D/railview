@@ -1,7 +1,6 @@
 // The ground of the map: satellite pictures, country, lakes, rails and station dots.
 // It is drawn piece by piece on a hidden sheet while the last sheet follows the gesture, so a zoom never waits for it.
-import {mercator} from './geo.js';
-import {calm} from './motion.js';
+import {createBorder,inside,mercator} from './geo.js';
 
 const WMTS='https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/';
 const MARGIN=.22,PIXELS=16e6;
@@ -40,7 +39,7 @@ export function createGround(){
   // The same for the satellite: a few light pictures of the whole country stay below the others.
   const floor=document.createElement('div');floor.className='tiles';world.prepend(floor);
   let width=1,height=1,network=null,places=[],colors={},satellite=false,home=null;
-  let stale=true,job=null,fading=0,shadow=null,tileView=null,last=null,pace={x:0,y:0,k:0};
+  let border=null,swiss=new WeakMap(),stale=true,job=null,fading=0,shadow=null,tileView=null,last=null,pace={x:0,y:0,k:0};
 
   const same=(a,b)=>a.x===b.x&&a.y===b.y&&a.k===b.k;
   const offset=(view,camera)=>[(view.x-camera.x)*camera.k/1e6,(camera.y-view.y)*camera.k/1e6,camera.k/view.k];
@@ -63,6 +62,15 @@ export function createGround(){
     for(const ring of network.border)for(let i=0;i<ring.length;i+=8)ctx[i?'lineTo':'moveTo'](pad+(ring[i]-west)*s,pad+(north-ring[i+1])*s);
     ctx.fillStyle=colors.border;ctx.fill('evenodd');
     return shadow={canvas,west:west-pad/s,north:north+pad/s,width:canvas.width/s,height:canvas.height/s};
+  }
+  // Whether a lake touches the country, looked at once.
+  function ours(lake){
+    if(!swiss.has(lake)){
+      border??=createBorder(network.border);let found=false;
+      for(let i=0;i<lake.length&&!found;i+=6)found=inside(border,lake[i],lake[i+1]);
+      swiss.set(lake,found);
+    }
+    return swiss.get(lake);
   }
   // Every `yield` is a place to stop until the next frame.
   function* paint({ctx,margin,scale},view){
@@ -115,7 +123,9 @@ export function createGround(){
     yield;
     if(!satellite){
       const water=new Path2D();
-      for(const lake of network.lakes)if(near(lake))shape(water,lake);
+      // Seen whole, the country only shows its own large lakes: the others come with the zoom.
+      const least=ramp(view.k/home.k,[[1.1,26],[2.4,0]])/s,whole=view.k<home.k*1.6;
+      for(const lake of network.lakes)if(near(lake)){const b=boundsOf(lake);if(Math.max(b[2]-b[0],b[3]-b[1])>=least&&(!whole||ours(lake)))shape(water,lake);}
       yield;
       ctx.fillStyle=colors.water;ctx.fill(water,'evenodd');ctx.strokeStyle=colors.shore;ctx.lineWidth=1;ctx.stroke(water);
       yield;
@@ -227,7 +237,7 @@ export function createGround(){
       shadow=null;placeFloor();this.renew();
     },
     set(value){
-      if('network' in value)network=value.network;
+      if('network' in value){network=value.network;border=null;}
       if(value.places)places=value.places;
       if(value.colors)colors=value.colors;
       if('satellite' in value){

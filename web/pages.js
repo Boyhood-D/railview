@@ -1,7 +1,7 @@
 // The Trajet and Favoris tabs: journeys between two stations, and everything the visitor keeps.
 import {$,button,fill,fromPlace,icon,make,pill,store,stored,text} from './dom.js';
 import {changeTime,createPlanner,expect,nextRun} from './journeys.js';
-import {unfold} from './motion.js';
+import {popIn} from './motion.js';
 import {clock,countdown,departures,momentOf,offsetOf,targetsFor,timeNow} from './trains.js';
 
 const AHEAD=12*3600,LIMIT=50;
@@ -104,10 +104,10 @@ export function createPages(app){
   function drawPlan(now){
     for(const end of ['from','to']){text($('plan-'+end),route[end]||(end==='from'?'Choisir le départ':'Choisir l’arrivée'));$('plan-'+end).classList.toggle('blank',!route[end]);}
     const complete=Boolean(route.from&&route.to),kept=routes.some(r=>routeKey(r)===routeKey(route));
-    $('plan-keep').hidden=!complete;mark($('plan-keep'),kept,'ce trajet');
+    popIn($('plan-keep'),complete);mark($('plan-keep'),kept,'ce trajet');
     for(const b of document.querySelectorAll('[data-when]'))b.setAttribute('aria-pressed',(b.dataset.when==='later')===Boolean(route.moment));
     app.placeThumbs();
-    unfold($('plan-moment'),Boolean(route.moment));
+    $('plan-moment').hidden=!route.moment;
     if(route.moment){const name=shortDay(route.moment.day,now.day);text($('plan-date-text'),name[0].toUpperCase()+name.slice(1));text($('plan-time-text'),clock(route.moment.seconds));}
     const answer=complete?ask(route.from,route.to,moment(),wanted):{list:[]};
     const shown=route.moment&&answer.list.length?dateOf(answer.list[0].day,answer.list[0].departure):now.day;
@@ -176,22 +176,13 @@ export function createPages(app){
     field.addEventListener('input',()=>{rename(field.value.trim());keepAll();});
     field.addEventListener('keydown',event=>{if(event.key==='Enter')field.blur();});
     const tool=(name,path,action,off)=>{const b=button('icon',icon(path),action);b.setAttribute('aria-label',name+' '+title);b.disabled=off;return b;};
-    return make('div','edit',[field,tool('Monter',icons.up,()=>slide(()=>{move(-1);keepAll();app.refresh();}),index===0),tool('Descendre',icons.down,()=>slide(()=>{move(1);keepAll();app.refresh();}),index===length-1),tool('Retirer',icons.remove,event=>{
+    return make('div','edit',[field,tool('Monter',icons.up,()=>{move(-1);keepAll();app.refresh();},index===0),tool('Descendre',icons.down,()=>{move(1);keepAll();app.refresh();},index===length-1),tool('Retirer',icons.remove,event=>{
       const all=()=>[...document.querySelectorAll('.edit .icon:last-child')],at=all().indexOf(event.currentTarget);
-      slide(()=>{remove();keepAll();app.refresh();});
+      remove();keepAll();app.refresh();
       const left=all();(left[at]??left[at-1]??document.querySelector('#favourites h2')).focus({preventScroll:true});
       app.toast(title+' : retiré des favoris.');})]);
   }
   const shift=(values,index,by)=>{const [item]=values.splice(index,1);values.splice(index+by,0,item);};
-  // Cards that change places slide to them.
-  function slide(change){
-    const cards=[...document.querySelectorAll('#favourites .cards>li')],before=new Map(cards.map(card=>[card.rowKey,card.getBoundingClientRect().top]));
-    change();
-    if(!app.calm())for(const card of document.querySelectorAll('#favourites .cards>li')){
-      const by=before.get(card.rowKey)-card.getBoundingClientRect().top;
-      if(by)card.animate([{transform:`translateY(${by}px)`},{transform:'none'}],{duration:300,easing:'cubic-bezier(.32,.72,0,1)'});
-    }
-  }
   function stationCard(name,index,now){
     if(editing)return {signature:'edit'+index+'/'+stations.length,build:()=>editRow(name,names.get(name)??'',index,stations.length,{rename:v=>names.set(name,v),move:by=>shift(stations,index,by),remove:()=>stations.splice(index,1)})};
     const live=app.live(),sessions=app.sessions(),take=ahead=>departures(sessions,now,name,live,{limit:12,ahead}).filter(d=>!d.live?.cancelled).sort((a,b)=>a.expected-b.expected).slice(0,3);
