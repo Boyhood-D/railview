@@ -28,9 +28,11 @@ The live service is shared by many applications, so each page sends one request 
 
 - the open train every 45 seconds, and the open station every 50 seconds;
 - up to three stations in view when zoomed in, at most every 150 seconds each;
-- one of the twelve busiest stations every 30 seconds in the national view.
+- one of the thirty busiest stations every 10 seconds in the national view, and every 3 seconds just after opening.
 
-Nothing is sent while the page is hidden. After an error, the page waits from 30 seconds up to 15 minutes. A delay is forgotten after six minutes. A train is matched by its number, station and planned departure time.
+That stays below the limit of about 10,000 requests a day that the service sets for each visitor.
+
+Nothing is sent while the page is hidden. After an error, the page waits from 30 seconds up to 15 minutes. A delay is forgotten after eight minutes. A train is matched by its number, station and planned departure time.
 
 ## Refresh the timetable
 

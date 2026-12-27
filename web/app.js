@@ -289,7 +289,8 @@ function liveJobs(){
   if(map.camera().k>=levels.region*1.5)for(const place of map.placesInView(3))jobs.push({id:'s'+place.number,station:place.number,every:150});
   else{
     // The service allows about ten thousand requests a day: one every ten seconds goes round the country in five minutes.
-    if(Date.now()-rotationTime>10e3){rotationTime=Date.now();rotation++;}
+    // The busiest stations come first and faster, so delays show soon after opening.
+    if(Date.now()-rotationTime>(rotation<16?3e3:10e3)){rotationTime=Date.now();rotation++;}
     const place=places[rotation%Math.min(30,places.length)];
     if(place)jobs.push({id:'s'+place.number,station:place.number,every:240});
   }
