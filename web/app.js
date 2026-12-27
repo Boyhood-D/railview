@@ -301,19 +301,14 @@ function welcome(on,beside){
   const element=$('greeting'),from=element.hidden?0:element.offsetHeight,seen=from?+getComputedStyle(element).opacity:0;
   greets=on;folding?.cancel();folding=null;
   if(!on&&!beside&&!calm.matches&&from){
-    // The picture that fades keeps the small train where it was on its way.
-    const copy=element.cloneNode(true),train='.little svg';copy.querySelector(train).style.transform=getComputedStyle(element.querySelector(train)).transform;
-    vanish(element,element.getBoundingClientRect(),$('panel'),copy);
+    vanish(element,element.getBoundingClientRect(),$('panel'));
   }
-  if(on&&!from)element.classList.remove('arrived');
   element.hidden=!on&&(!beside||calm.matches);
   if(calm.matches||element.hidden)return;
   if(!beside){glide(element,{opacity:0,transform:'translateY(-10px)'});return;}
   const to=on?element.offsetHeight:0,fold=folding=element.animate([{height:from+'px',opacity:seen},{height:to+'px',opacity:on?1:0}],{duration:380,easing:curves.move,fill:'forwards'});
   fold.finished.then(()=>{element.hidden=!on;fold.cancel();},()=>{});
 }
-// The small train arrives once each time the start page comes, not when the device is turned.
-$('greeting').addEventListener('animationend',({animationName})=>{if(animationName==='pull-in')$('greeting').classList.add('arrived');});
 // The start page says three things: a welcome that leads to the search, how many trains run, how many are late. The late trains open on demand, here and on the map.
 let lateOpen=false,allLate=false;
 function drawHome(){
