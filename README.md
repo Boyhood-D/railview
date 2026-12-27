@@ -22,11 +22,16 @@
 | Map or satellite images, light or dark | Smooth movement along the real tracks |
 | Every train running, long-distance to rack railway | Late trains marked on the map, with their minutes |
 | Next departures for every station | Expected times, platform changes, cancellations and other trains to the same place |
-| Favorite stations, nearest station, shareable links | Follow mode that keeps a train centered |
+| Nearest station and shareable links | Follow mode that keeps a train centered |
+| Journeys from A to B, now or later, drawn on the map | Favorite stations, journeys and trains |
 
 **Follow a train.** Select **Suivre le train** to zoom in and keep it at the center of the map.
 
 ![Follow mode, zoomed in on a train](docs/readme/follow.png)
+
+**Plan a journey.** Choose two stations in **Trajet**. RailView finds the next connections on your device and warns you when a delay breaks a change.
+
+![A journey with two changes, drawn on the map](docs/readme/journey.png)
 
 **Recognise your train.** Each train is drawn with the usual vehicle and colours of its line, for more than 40 railway companies.
 
@@ -34,7 +39,7 @@
 
 ## Get started
 
-- **Online:** [open RailView](https://boyhood-d.github.io/railview/). There is nothing to install. On a phone, **Add to Home Screen** gives it its own icon.
+- **Online:** [open RailView](https://boyhood-d.github.io/railview/). There is nothing to install. On a phone, **Add to Home Screen** gives it its own icon. After a first visit it also opens without a connection: only delays and satellite images need one.
 - **Offline:** download the standalone HTML file from the [latest release](https://github.com/Boyhood-D/railview/releases/latest) and open it. The map and timetable are inside; delays and satellite images need a connection.
 - **On your own site:** host the contents of the website ZIP from the same page.
 
@@ -46,7 +51,8 @@ RailView reads the official Swiss timetable, refreshed twice a week, and finds t
 
 - Positions are calculated, not measured by GPS. Trains without live data follow the timetable.
 - Live delays come from a free shared service. RailView asks it for a few stations at a time, so not every train has a live delay.
-- No account, no advertising and no tracking. Your coordinates and your list of stations stay on your device. To show delays, the page asks transport.opendata.ch about the stations and trains on display, and satellite images come from swisstopo.
+- No account, no advertising and no tracking. Your coordinates and your favorites stay on your device. To show delays, the page asks transport.opendata.ch about the stations and trains on display, and satellite images come from swisstopo.
+- Journeys use trains and short walks between nearby stations only: no bus, tram or boat. The time needed to change is an estimate.
 - The drawings are simplified from photographs. Names and colours belong to their companies, which are not connected with this project.
 - Only passenger trains in the bundled timetable appear, while they are inside Switzerland.
 - **For personal observation only.** Check the official timetable before you travel.
