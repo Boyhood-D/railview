@@ -38,6 +38,12 @@ jobs:
             echo "::warning::The current timetable could not be used. Publishing the copy of the repository."
             rm -r web/data && cp -r "$RUNNER_TEMP/data" web/data
           fi
+      - name: Add the coaches and the expected crowding
+        # An extra: the site is published without it when a source does not answer.
+        run: |
+          cp -r web/data "$RUNNER_TEMP/timetable"
+          if ! timeout 6m npm run trains; then echo "::warning::Coaches or crowding are incomplete."; fi
+          if ! node --test; then rm -r web/data && cp -r "$RUNNER_TEMP/timetable" web/data; fi
       - run: node --test
       - run: node scripts/stamp.mjs web "$RUNNER_TEMP/site"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

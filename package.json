@@ -1,6 +1,6 @@
 {
   "name": "railview",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "Live map of passenger trains in Switzerland, in the browser.",
@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node scripts/serve.mjs",
     "data": "node scripts/update-data.mjs",
+    "trains": "node scripts/train-data.mjs",
     "test": "node --test"
   }
 }
