@@ -1,5 +1,5 @@
 // Draws the coaches of a train: class, equipment and expected crowding, one button for each coach.
-import {$,button,fill,icon,make,text} from './dom.js';
+import {$,button,fill,fromPlace,icon,make,text} from './dom.js';
 
 // A coach is [class, seats in first, seats in second, wheelchair spaces, bikes, restaurant, toilet, family, business, metres, quiet].
 // Class: 0 none, 1, 2 or 3 for both. Bikes: 0 none, 1 places. Toilet: 0 none, 1 toilet, 2 step-free toilet, -1 not published.
@@ -34,7 +34,7 @@ export function drawCoaches(state,redraw){
   const all=units?.flatMap((unit,u)=>unit.coaches.map((coach,c)=>({coach,unit,u,c,id:u+'-'+c})))??[],load=crowd??[0,0];
   $('crowd').hidden=!load.some(Boolean);
   if(load.some(Boolean)){
-    text($('crowd-where'),'Affluence prévue'+(to?' de '+from+' à '+to:''));
+    text($('crowd-where'),'Affluence prévue'+(to?' '+fromPlace(from)+' à '+to:''));
     fill($('crowd-list'),[0,1].filter(n=>load[n]),n=>n,n=>({signature:load[n],build:()=>[make('span','',(n?'2e':'1re')+' classe'),people(load[n]),make('b','',words[load[n]])]}));
   }
   $('coaches-block').hidden=!all.length;
@@ -56,7 +56,7 @@ export function drawCoaches(state,redraw){
   });
   const pick=all.find(({id})=>id===chosen?.id);
   text($('coach-facts'),pick?[classOf(pick.coach[0]),...facts(pick.coach)].join(', ')+'.':'Touchez un wagon pour voir ses places et ses équipements.');
-  const parts=units.map((unit,u)=>unit.since||unit.until?(units.length>1?'Rame '+(u+1):'Ces wagons')+(unit.since?' dès '+unit.since:'')+(unit.until?' jusqu’à '+unit.until:''):'').filter(Boolean);
+  const parts=units.map((unit,u)=>unit.until?(units.length>1?'Rame '+(u+1):'Ces wagons')+' jusqu’à '+unit.until:'').concat(state.later?'D’autres wagons dès '+state.later:'').filter(Boolean);
   const silent=all.some(({coach})=>coach[6]<0&&coach[0]),known=units.find(unit=>unit.toilets)?.toilets;
   text($('coaches-note'),[parts.length?parts.join('. ')+'.':'',(state.planned?'Composition prévue par les CFF.':'Composition habituelle (CFF, horaire '+state.year+').')+' Le sens et l’ordre peuvent changer.',load.some(Boolean)?'L’affluence est prévue par classe, pas par wagon.':'',silent?(known?'Toilettes : '+known+' par rame, dont une accessible ; leur wagon n’est pas publié.':'Toilettes : emplacement non publié pour certains wagons.'):''].filter(Boolean).join(' '));
 }

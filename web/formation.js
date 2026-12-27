@@ -2,10 +2,10 @@
 
 // Part of a trip served by a set of coaches: positions in its calls, or null when the times do not fit.
 export function sectionOf(calls,start,end){
-  const near=(time,minute)=>Math.abs(time/60-minute)<=3;
-  let from=0;while(from<calls.length&&!near(calls[from+2],start))from+=3;
-  let to=calls.length-3;while(to>from&&!near(calls[to+1],end))to-=3;
-  return to>from?{from,to}:null;
+  // The stop whose time is the closest, within three minutes.
+  const near=(minute,column)=>{let best=-1,least=3.001;for(let i=0;i<calls.length;i+=3){const gap=Math.abs(calls[i+column]/60-minute);if(gap<least){least=gap;best=i;}}return best;};
+  const from=near(start,2),to=near(end,1);
+  return from>=0&&to>from?{from,to}:null;
 }
 // Sets of coaches of a train on its day: [{coaches,toilets,from,to}], or null when the plan is unknown.
 export function unitsOf(file,train){
