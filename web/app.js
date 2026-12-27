@@ -155,7 +155,7 @@ function show(target,direction=1,words=''){
   if(typing&&$('leave-search').hidden&&!calm.matches){glide($('leave-search'),{opacity:0,transform:'scale(.6)'},{duration:420,easing:curves.spring});document.querySelector('.search').animate([{marginLeft:'-52px'},{marginLeft:0}],{duration:380,easing:curves.move});}
   $('leave-search').hidden=!typing;
   if(field&&!$('finder').hidden)glide($('finder'),{opacity:0,transform:'translateY(-10px)'});
-  if((main().name==='home'&&first.name!=='home')||(target.name==='search'&&(first.name!=='home'||words)&&direction>0))$('search').value=words;
+  if((main().name==='home'&&first.name!=='home')||(target.name==='search'&&(words||(first.name!=='home'&&direction>0))))$('search').value=words;
   // The phone's keyboard leaves with the search.
   if(first.name==='search'&&main().name!=='search'&&document.activeElement===$('search'))$('search').blur();
   // A message written on the way to this page is for this page.
