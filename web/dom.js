@@ -37,3 +37,5 @@ export function icon(path){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS(svg.namespaceURI,'path');
   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');line.setAttribute('d',path);svg.append(line);return svg;
 }
+// "de Berne", "d’Olten".
+export const fromPlace=name=>(/^[aeiouyàâäéèêîïôöûü]/i.test(name)?'d’':'de ')+name;

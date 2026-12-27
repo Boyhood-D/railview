@@ -320,7 +320,11 @@ test('journeys are possible, as early as they can be, and react to live data',()
   // A saved train is found again on its next day, and on the same day until it arrives.
   const {train}=journey.trains[0],trip=sessions.find(s=>s.day===train.day).trips.find(t=>t[0]===train.id),run=seconds=>nextRun([trip],index,'Lausanne',momentOf(day,seconds),edition);
   assert.deepEqual([run(now.seconds).days,run(journey.departure+60).days,run(now.seconds).train.key],[0,0,train.key]);
-  assert.ok(run(23*3600).days>0);assert.equal(nextRun([trip],index,'Nowhere',now,edition),null);
+  assert.ok(run(23*3600).days>0);
+  // The same row on two days has two names, and a late train stays until it really arrives.
+  const next=run(23*3600).train;assert.ok(next.key!==train.key&&next.key.startsWith(next.day));assert.equal(run(now.seconds).train.key,train.key);
+  const end=trip[4].at(-1)+60,delayed=new Map([[train.key,{calls:shift(trip[4],trip[4].filter((_,i)=>i%3===0).map(()=>30))}]]);
+  assert.ok(run(end).days>0);assert.equal(nextRun([trip],index,'Lausanne',momentOf(day,end),{...edition,live:delayed}).days,0);assert.equal(nextRun([trip],index,'Nowhere',now,edition),null);
 });
 
 test('coaches follow the official lists',()=>{
@@ -338,7 +342,7 @@ test('coaches follow the official lists',()=>{
   ],2026);
   assert.deepEqual([...plans],[[7,[[31,['RABe514',480,570],['RABe514',480,570]],[96,['RABe514',480,570]]]],[8,[[127,['A4(LBT)',1450,1500]]]]]);
   const index={stations:[['A',0,0,'',1],['B',0,0,'',2],['C',0,0,'',3]]},calls=[0,28800,28860,1,31000,31060,2,34200,34200],trip=[1,'S1',7,0,calls,'11'],file=encodeFormations(plans,[trip],2026);
-  assert.deepEqual(Object.keys(file.trains),['7']);assert.deepEqual([sectionOf(calls,480,570),sectionOf(calls,470,570),sectionOf(calls,480,590)],[{from:0,to:6},null,null]);
+  assert.deepEqual(Object.keys(file.trains),['7']);assert.deepEqual([sectionOf(calls,480,570),sectionOf(calls,470,570),sectionOf(calls,480,590),sectionOf([0,0,0,1,60,60,2,150,150,3,240,240],1,2.6)],[{from:0,to:6},null,null,{from:3,to:6}]);
   const train={owner:'11',number:7,day:'2027-01-04',calls,index};
   assert.deepEqual([train,{...train,day:'2027-01-09'},{...train,owner:'33'},{...train,number:8},{...train,calls:[0,0,0,1,60,60]}].map(t=>unitsOf(file,t)?.map(u=>u.coaches.length)??null),[[4,4],[4],null,null,null]);
   const section=(id,first,second)=>({departureStationId:String(id),expectedDepartureOccupancies:[{fareClass:'firstClass',occupancyLevel:first},{fareClass:'secondClass',occupancyLevel:second}]});
