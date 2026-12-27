@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Cut the first download: the timetable index shrinks from 8.5 MB to 1.1 MB for 2026 and from 2.1 MB to 0.3 MB for 2027, with exactly the same trains on every date.
+- Draw the map about ten times faster while dragging and zooming, and show it before the timetable has finished loading.
+- Zoom with two fingers on touch screens and select trains more easily with a finger.
+- Ignore accents in search, so “Zurich” finds Zürich.
+- Keep taps, focus and scroll position in the train list while it refreshes, and update “À quai” as soon as a train arrives.
+- Keep a followed train in place while zooming.
+- Retry automatically when the map cannot be loaded, and release timetables that are no longer needed.
+- Add a favicon, a page description and link previews.
+- Make `npm start` and `npm test` cover the published site instead of the old starter page.
+- Windows version: select the right timetable year when December begins on a Sunday.
+
 ## 0.4.0
 
 - Introduce a browser-based Swiss rail map and a standalone HTML release.
