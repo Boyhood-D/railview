@@ -61,7 +61,9 @@ test('the standalone page contains everything it needs',()=>{
     const output=join(directory,'RailView.html');
     execFileSync(process.execPath,[join(root,'scripts/bundle-web.mjs'),join(root,'web'),output]);
     const page=readFileSync(output,'utf8');
-    assert.doesNotMatch(page,/ src="[^"]+\.js"|href="app\.css"|^import |Content-Security-Policy/m);
+    assert.doesNotMatch(page,/ src="[^"]+\.js"|href="app\.css"|^import /m);
+    const policy=page.match(/Content-Security-Policy" content="([^"]+)"/)[1];
+    assert.doesNotMatch(policy,/unsafe|'self'/);assert.equal(policy.match(/'sha256-[\w+/=]+'/g).length,3);
     const embedded=JSON.parse(page.match(/const embedded = (\{.*\});/)[1]);
     assert.deepEqual(Object.keys(embedded).sort(),readdirSync(join(root,'web/data')).sort());
     for(const [name,content] of Object.entries(embedded))
