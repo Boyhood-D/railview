@@ -124,7 +124,7 @@ export function createPages(app){
     const shown=route.moment&&answer.list.length?dateOf(answer.list[0].day,answer.list[0].departure):now.day;
     fill($('journeys'),answer.list,j=>j.id,j=>journeyRow(j,now,shown));
     for(const [i,row] of [...$('journeys').children].entries())row.classList.toggle('ink',!i);
-    const {margin,changes}=app.rules(),limits=[changes===0?'Trajets directs seulement':changes===1?'1 changement au maximum':'',margin&&changes!==0?margin/60+' min de plus par changement':''].filter(Boolean).join(', ');
+    const {margin,changes}=app.rules(),limits=[changes===0?'Trajets directs seulement':changes===1?'1 changement au maximum':'',margin&&changes!==0?margin/60+'\u00a0min de plus par changement':''].filter(Boolean).join(', ');
     $('plan-rules').hidden=!limits||!complete;text($('plan-rules-text'),limits);
     $('later').hidden=answer.list.length<wanted||wanted>=30;
     text($('plan-day'),answer.list.length&&route.moment?'Départs '+dayName(shown,now.day):'');$('plan-day').hidden=!$('plan-day').textContent;
@@ -147,7 +147,7 @@ export function createPages(app){
     const form=[id,e.departure,e.arrival].join();if($('journey-shape').form!==form){$('journey-shape').form=form;$('journey-shape').replaceChildren(shape(e));}
     const day=dateOf(journey.day,e.departure);
     text($('journey-about'),[lasting(e.arrival-e.departure),journey.changes?plural(journey.changes,'changement'):'direct',from>=e.arrival?'terminé':from>=e.departure?'en route':wait<12*3600?(wait<60?'part maintenant':'dans '+countdown(wait)):dayName(day,now.day)].join(', '));
-    const status=e.problem==='cancelled'?'Un train de ce trajet est supprimé.':e.problem==='missed'?'Avec les retards actuels, un changement n’est plus possible.':e.tight?'Un changement est plus court que d’habitude.':e.known?(e.late>0?'En direct : arrivée '+e.late+' min plus tard.':'En direct : à l’heure.'):'Horaire prévu, pas de donnée en direct pour l’instant.';
+    const status=e.problem==='cancelled'?'Un train de ce trajet est supprimé.':e.problem==='missed'?'Avec les retards actuels, un changement n’est plus possible.':e.tight?'Un changement est plus court que d’habitude.':e.known?(e.late>0?'En direct\u00a0: arrivée '+e.late+'\u00a0min plus tard.':'En direct\u00a0: à l’heure.'):'Horaire prévu, pas de donnée en direct pour l’instant.';
     text($('journey-status'),status);$('journey-status').className='freshness '+(e.problem||e.tight||e.late>0?'late':e.known?'good':'');
     const parts=[];
     journey.legs.forEach((leg,n)=>{
@@ -160,7 +160,7 @@ export function createPages(app){
       if(walk)return {signature:'',build:()=>make('p','between walk','À pied jusqu’à '+walk.to+', '+walk.seconds/60+'\u00a0min')};
       if(change){
         const minutes=Math.floor(change.gap/60),state=change.missed?'missed':change.tight?'tight':'';
-        return {signature:minutes+state,build:()=>make('p','between '+(state?'late':''),change.missed?'Changement manqué à '+change.leg.from:minutes+' min pour changer'+(change.walk?', marche comprise':' à '+change.leg.from))};
+        return {signature:minutes+state,build:()=>make('p','between '+(state?'late':''),change.missed?'Changement manqué à '+change.leg.from:minutes+'\u00a0min pour changer'+(change.walk?', marche comprise':' à '+change.leg.from))};
       }
       const {leg,departure,arrival,board,leave}=train,stops=(leg.end-leg.start)/3-1;
       const stop=(name,time,planned,track)=>make('span','stop',[make('span','at',[...(time>planned?[make('time','old',clock(planned))]:[]),make('time',time>planned?'late':'',clock(time))]),make('strong','',name),make('small','',track.platform?make('span','track'+(track.changed?' late':''),'Voie '+track.platform+(track.changed?', changée':'')):'')]);
@@ -198,7 +198,7 @@ export function createPages(app){
       const all=()=>[...document.querySelectorAll('.edit .icon:last-child')].filter(b=>!b.closest('.ghost')),at=all().indexOf(event.currentTarget);
       const [gone]=values.splice(index,1);keepAll();app.refresh();
       const left=all();(left[at]??left[at-1]??document.querySelector('#favourites h2')).focus({preventScroll:true});
-      app.toast(title+' : retiré des favoris.',putBack(values,gone,index));})]);
+      app.toast(title+'\u00a0: retiré des favoris.',putBack(values,gone,index));})]);
   }
   // What was removed returns to its place, with its name.
   const keyFor=values=>values===stations?v=>v:values===routes?routeKey:trainKey;
@@ -256,7 +256,7 @@ export function createPages(app){
       const {train,start}=next,known=app.live().get(train.key),times=known?.calls??train.calls,time=times[start+2]-train.offset,late=Math.round((times[start+2]-train.calls[start+2])/60);
       const station=train.index.stations[train.calls[start]],platform=known?.platforms?.[station[0]]||station[3];
       const off=time<=now.seconds;
-      when=off?'en route':dayName(dateOf(train.day,times[start+2]),now.day);track=platform&&!off?', voie '+platform:'';delay=known?.cancelled?'supprimé':late>0?'+'+late+' min':known?'à l’heure':when;
+      when=off?'en route':dayName(dateOf(train.day,times[start+2]),now.day);track=platform&&!off?', voie '+platform:'';delay=known?.cancelled?'supprimé':late>0?'+'+late+'\u00a0min':known?'à l’heure':when;
       due=[make('time',late>0?'late':'',clock(times[start+2])),make('small',known?.cancelled||late>0?'late':known?'good':'',delay)];
       if(known&&when!=='aujourd’hui')track+=', '+when;
     }
@@ -278,7 +278,7 @@ export function createPages(app){
     const at=values.findIndex(v=>keyOf(v)===keyOf(item));
     if(at<0&&values.length>=LIMIT){app.toast('Vos favoris sont pleins. Retirez-en un d’abord.');return false;}
     const [gone]=at<0?[values.push(item)]:values.splice(at,1);
-    keepAll();app.toast(name+(at<0?' : ajouté aux favoris.':' : retiré des favoris.'),at<0?null:putBack(values,gone,at));return at<0;
+    keepAll();app.toast(name+(at<0?'\u00a0: ajouté aux favoris.':'\u00a0: retiré des favoris.'),at<0?null:putBack(values,gone,at));return at<0;
   }
   const toggleRoute=({from,to})=>toggle(routes,{from,to,label:''},routeKey,from+' → '+to);
 

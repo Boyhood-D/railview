@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.1
+
+- Small texts are larger: the names of the tabs, the platforms and the notes.
+- Long station names are written in full on small screens and with large text, on two lines when needed. The waiting time of a train no longer touches the edge of its card there.
+- The handle that carries a favourite is wider, so easier to catch with a finger.
+- Clearer words in the settings, and a page title that says what RailView is when a link is shared.
+- A question mark, a colon, a closing quote or “min” no longer starts a line alone.
+
 ## 0.12.0
 
 - The start page welcomes you: “Belle matinée, où allons-nous ?”, right above the search. The words follow the time of day.

@@ -7,17 +7,18 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#e0e7eb">
 <meta name="apple-mobile-web-app-title" content="RailView">
-<title>RailView Suisse</title>
-<meta name="description" content="Carte des trains voyageurs en Suisse : positions estimées d’après les horaires, recherche par gare, ligne ou destination et suivi d’un train.">
+<title>RailView : carte des trains en Suisse</title>
+<meta name="description" content="Carte des trains voyageurs en Suisse : positions estimées d’après les horaires, recherche par gare, ligne ou destination et suivi d’un train.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_CH">
 <meta property="og:site_name" content="RailView Suisse">
-<meta property="og:title" content="RailView Suisse">
-<meta property="og:description" content="Carte des trains voyageurs en Suisse : positions estimées d’après les horaires, recherche par gare, ligne ou destination et suivi d’un train.">
+<meta property="og:title" content="RailView : carte des trains en Suisse">
+<meta property="og:description" content="Carte des trains voyageurs en Suisse : positions estimées d’après les horaires, recherche par gare, ligne ou destination et suivi d’un train.">
 <meta property="og:url" content="https://boyhood-d.github.io/railview/">
 <meta property="og:image" content="https://raw.githubusercontent.com/Boyhood-D/railview/main/docs/readme/banner.png">
 <meta property="og:image:width" content="1920">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="RailView : la carte de la Suisse avec ses trains">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -47,7 +48,7 @@
   <aside id="panel" class="panel" aria-label="Recherche et informations">
     <i id="back" class="back"></i>
     <button id="grip" class="grip" aria-label="Agrandir le panneau" aria-expanded="false"><i></i></button>
-    <p id="greeting" class="greeting"><span id="greeting-text">Où allons-nous ?</span></p>
+    <p id="greeting" class="greeting"><span id="greeting-text">Où allons-nous ?</span></p>
     <div id="finder" class="finder">
       <button id="leave-search" class="icon" aria-label="Quitter la recherche" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input id="search" type="search" placeholder="Une gare ou un train" aria-label="Chercher une gare, une ligne ou une destination" autocomplete="off" enterkeyhint="search"></label>
@@ -56,7 +57,7 @@
       <section id="home" class="view">
         <p id="summary" class="summary"><strong id="total"></strong><span id="summary-text"></span><button id="summary-late" class="late-chip" aria-expanded="false" aria-controls="delayed-block" hidden></button></p>
         <div id="delayed-block" hidden><h2>Trains en retard</h2><ul id="delayed" class="rows"></ul><button id="delayed-all" class="text-button" aria-expanded="false" hidden>Tout voir</button><p id="delayed-note" class="note"></p></div>
-        <div id="motion-offer" class="offer" hidden><p>Votre appareil demande moins d’animations. Voulez-vous les réduire ici aussi ?</p><button id="motion-less" class="text-button">Les réduire</button><button id="motion-keep" class="text-button">Non merci</button></div>
+        <div id="motion-offer" class="offer" hidden><p>Votre appareil demande moins d’animations. Voulez-vous les réduire ici aussi ?</p><button id="motion-less" class="text-button">Les réduire</button><button id="motion-keep" class="text-button">Non merci</button></div>
         <div id="nearby-block" hidden><h2>Gares sur la carte</h2><ul id="nearby" class="rows"></ul></div>
         <div id="filters-block"><h2>Afficher sur la carte</h2><div id="filters" class="segments" role="group" aria-label="Trains affichés"></div></div>
         <p class="note">Positions calculées avec les horaires et les retards connus. Vérifiez votre train auprès de votre compagnie avant de partir.</p>
@@ -141,18 +142,18 @@
           <div class="switches"><button role="switch" aria-checked="true" data-switch="opening"><span>Animation d’ouverture</span><i></i></button><button id="reduce" role="switch" aria-checked="false"><span>Réduire les animations</span><i></i></button></div></div>
         <h3>Trajets</h3>
         <div class="group"><div class="setting"><h4>Temps pour changer de train</h4><div class="segments" role="group" aria-label="Temps pour changer de train" data-setting="margin"><button data-value="0">Normal</button><button data-value="3">+3 min</button><button data-value="6">+6 min</button></div></div><div class="setting"><h4>Changements dans un trajet</h4><div class="segments" role="group" aria-label="Changements dans un trajet" data-setting="changes"><button data-value="any">Sans limite</button><button data-value="1">1 au plus</button><button data-value="0">Direct</button></div></div>
-          <div class="switches"><button id="awake" role="switch" aria-checked="false" data-switch="awake"><span>Garder l’écran allumé quand je suis un train</span><i></i></button></div></div>
+          <div class="switches"><button id="awake" role="switch" aria-checked="false" data-switch="awake"><span>Garder l’écran allumé pendant le suivi d’un train</span><i></i></button></div></div>
         <h3>Trains sur la carte</h3>
         <ul class="legend"><li><i class="long"></i>Grandes lignes</li><li><i class="regional"></i>Régional</li><li><i class="suburban"></i>S-Bahn</li></ul>
         <div class="zoom-row"><button id="option-zoom-out">Éloigner</button><button id="option-zoom-in">Rapprocher</button></div>
         <p class="note">Site personnel et indépendant, sans lien avec la Confédération, les CFF ou une autre compagnie.</p>
-        <p class="note">Voies : Office fédéral des transports. Frontières et images : swisstopo. Horaires : Plateforme open data mobilité suisse. Retards : transport.opendata.ch. Composition des trains : CFF (data.sbb.ch). Affluence : Plateforme open data mobilité suisse.</p>
+        <p class="note">Voies : Office fédéral des transports. Frontières et images : swisstopo. Horaires et affluence : Plateforme open data mobilité suisse. Retards : transport.opendata.ch. Composition des trains : CFF (data.sbb.ch).</p>
         <h3>Hors ligne</h3>
         <p id="offline" class="note first">Après une première visite avec connexion, RailView garde la carte et les horaires sur cet appareil.</p>
-        <p class="note">Sans compte, sans publicité et sans traceur. Vos coordonnées, vos favoris, vos trajets récents et vos réglages restent sur votre appareil. Pour connaître les retards, l’application demande à transport.opendata.ch les gares et les trains affichés, dont vos favoris quand vous les ouvrez ; si vous utilisez votre position, c’est la gare la plus proche. Les images satellite viennent de swisstopo.</p>
+        <p class="note">Sans compte, sans publicité et sans traceur. Votre position, vos favoris, vos trajets récents et vos réglages restent sur votre appareil. Pour connaître les retards, l’application demande à transport.opendata.ch les gares et les trains affichés, dont vos favoris quand vous les ouvrez ; si vous utilisez votre position, c’est la gare la plus proche. Les images satellite viennent de swisstopo.</p>
         <button id="erase" class="quiet danger">Effacer mes données</button>
         <p class="note">Retire de cet appareil les favoris, les trajets récents et les réglages.</p>
-        <p class="note version">RailView 0.12.0, <time datetime="2026-12-27">27 décembre 2026</time></p>
+        <p class="note version">RailView 0.12.1, <time datetime="2026-12-27">27 décembre 2026</time></p>
       </section>
     </div>
     <i id="shade" class="shade-foot"></i>
