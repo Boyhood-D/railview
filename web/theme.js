@@ -15,5 +15,5 @@
   // The opening animation hides the page only while scripts run, and never for more than a few seconds.
   const root=document.documentElement;
   root.classList.add('opening');
-  setTimeout(()=>root.classList.remove('opening'),9000);
+  setTimeout(()=>root.classList.remove('opening'),12000);
 })();
