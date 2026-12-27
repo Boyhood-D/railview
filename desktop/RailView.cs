@@ -1286,7 +1286,7 @@ sealed class RailView : Form
             var swissNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, SwissTime);
             int year;
             var december = new DateTime(swissNow.Year, 12, 1);
-            var transition = december.AddDays((7 - (int)december.DayOfWeek) % 7 + 7);
+            var transition = december.AddDays(14 - (int)december.DayOfWeek);
             if (swissNow.Date >= transition) year = swissNow.Year + 1;
             else year = swissNow.Year;
             var candidate = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Swiss timetable " + year + ".rail");
