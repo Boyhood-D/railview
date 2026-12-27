@@ -205,7 +205,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     const target=selected?1:0;focus+=Math.max(-quick,Math.min(quick,target-focus));
     let busy=Math.abs(focus-target)>.001,fastest=false;shown=[];badges=[];
     // On opening, the trains appear in a wave from the middle of the country.
-    const age=performance.now()-born,opening=born&&!calm.matches&&age<1250,[mx,my]=middle(),reach=Math.hypot(width,height)/2;
+    const age=performance.now()-born,opening=born&&age<1250,[mx,my]=middle(),reach=Math.hypot(width,height)/2;
     if(opening)busy=true;
     const size=train=>{
       if(!opening)return 1;
