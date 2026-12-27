@@ -1,13 +1,13 @@
 <p align="center"><img src="docs/readme/banner.png" alt="RailView Switzerland: the Swiss passenger rail network, moving on a map"></p>
 
 <p align="center">
-<a href="https://github.com/Boyhood-D/railview-switzerland/releases/latest"><img src="https://img.shields.io/github/v/release/Boyhood-D/railview-switzerland?style=flat-square&labelColor=0d131e&color=6fe3cc&label=release" alt="Latest release"></a>
+<a href="https://github.com/Boyhood-D/railview/releases/latest"><img src="https://img.shields.io/github/v/release/Boyhood-D/railview?style=flat-square&labelColor=0d131e&color=6fe3cc&label=release" alt="Latest release"></a>
 <img src="https://img.shields.io/badge/platform-Browser-6fe3cc?style=flat-square&labelColor=0d131e" alt="Platform: browser">
 <img src="https://img.shields.io/badge/built%20with-JavaScript-6fe3cc?style=flat-square&labelColor=0d131e" alt="Built with JavaScript">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6fe3cc?style=flat-square&labelColor=0d131e" alt="MIT license"></a>
 </p>
 
-<p align="center"><a href="https://boyhood-d.github.io/railview-switzerland/"><strong>Open in your browser</strong></a> · <a href="https://github.com/Boyhood-D/railview-switzerland/releases/latest">Downloads</a> · <a href="CHANGELOG.md">Release notes</a> · <a href="https://github.com/Boyhood-D/railview-switzerland/issues">Report an issue</a></p>
+<p align="center"><a href="https://boyhood-d.github.io/railview/"><strong>Open in your browser</strong></a> · <a href="https://github.com/Boyhood-D/railview/releases/latest">Downloads</a> · <a href="CHANGELOG.md">Release notes</a> · <a href="https://github.com/Boyhood-D/railview/issues">Report an issue</a></p>
 
 ## Overview
 
@@ -34,8 +34,8 @@
 
 ## Get started
 
-- **Online:** [open RailView](https://boyhood-d.github.io/railview-switzerland/). There is nothing to install. On a phone, **Add to Home Screen** gives it its own icon.
-- **Offline:** download the standalone HTML file from the [latest release](https://github.com/Boyhood-D/railview-switzerland/releases/latest) and open it. The map and timetable are inside; delays and satellite images need a connection.
+- **Online:** [open RailView](https://boyhood-d.github.io/railview/). There is nothing to install. On a phone, **Add to Home Screen** gives it its own icon.
+- **Offline:** download the standalone HTML file from the [latest release](https://github.com/Boyhood-D/railview/releases/latest) and open it. The map and timetable are inside; delays and satellite images need a connection.
 - **On your own site:** host the contents of the website ZIP from the same page.
 
 ## How it works
@@ -70,4 +70,4 @@ The code is under the [MIT license](LICENSE). Data keep their providers' terms.
 
 ---
 
-<p align="center"><sub>Made by <a href="https://github.com/Boyhood-D"><strong>Boyhood</strong></a> · Passionate about technology and new solutions<br><a href="https://github.com/Boyhood-D/Airview">Airview</a> · <a href="https://github.com/Boyhood-D/railview-switzerland">RailView Switzerland</a> · <a href="https://github.com/Boyhood-D/Boyhood-Project-public">All projects</a></sub></p>
+<p align="center"><sub>Made by <a href="https://github.com/Boyhood-D"><strong>Boyhood</strong></a> · Passionate about technology and new solutions<br><a href="https://github.com/Boyhood-D/Airview">Airview</a> · <a href="https://github.com/Boyhood-D/railview">RailView Switzerland</a> · <a href="https://github.com/Boyhood-D/Boyhood-Project-public">All projects</a></sub></p>
