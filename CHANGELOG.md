@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 - Open with an animation: Switzerland draws itself, trains run on the main lines, then the drawing lands on the live map.
+- Keep the delays of the whole country up to date behind a train or station page, and reload them quickly after a long pause.
+- Keep the keyboard away from the controls until the opening is over, and stop its trains when motion is reduced.
+- Show timetable connection problems steadily during a slow retry.
+- Give the standalone page a strict content policy, and limit the time of the timetable download.
 
 ## 0.5.0
 
