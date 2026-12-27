@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.3
+
+- The opening waits until the page is really on screen, for pages that the browser prepares in advance or opens in a background tab.
+- With reduced motion, the opening stays still for a moment and fades, instead of flashing by.
+
 ## 0.8.2
 
 - The opening shows a small Swiss flag beside the name.
