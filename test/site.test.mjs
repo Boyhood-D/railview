@@ -89,6 +89,17 @@ test('published scripts carry one shared version',()=>{
   }finally{rmSync(directory,{recursive:true,force:true});}
 });
 
+test('the version and its date close the settings',()=>{
+  const {version}=JSON.parse(readFileSync(join(root,'package.json'),'utf8')),page=readFileSync(join(root,'web/index.html'),'utf8');
+  const shown=[...page.matchAll(/<p class="note version">RailView ([\d.]+), <time datetime="([\d-]+)">([^<]+)<\/time><\/p>\s*<\/section>/g)];
+  assert.equal(shown.length,1);
+  for(const [,number,date,words] of shown){
+    assert.equal(number,version);
+    assert.equal(words,new Date(date+'T12:00:00Z').toLocaleDateString('fr-CH',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}));
+  }
+  assert.ok(readFileSync(join(root,'CHANGELOG.md'),'utf8').includes('\n## '+version+'\n'));
+});
+
 const network=decodeNetwork(data('network')),border=createBorder(network.border);
 test('the map has a border, lakes and rail lines',()=>{
   assert.ok(network.border.length>0&&network.lakes.length>50&&network.rails.length>3000);

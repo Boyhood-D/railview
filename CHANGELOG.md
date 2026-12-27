@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 - The start page welcomes you: “Belle matinée, où allons-nous ?”, right above the search. The words follow the time of day.
 - The map can no longer be lost: it resists past the edge of the country and comes back by itself.
@@ -9,6 +9,7 @@
 - Figures turn digit by digit when they change. The settings button becomes a cross while its page is open, a copied link shows a tick, and the button that shows the whole country says its name.
 - With a mouse, the buttons of the map lean towards it and a soft light follows it in the panels.
 - The picture of the satellite view is the one of the plan, in colour.
+- The version and its date are written at the very bottom of the settings.
 
 ## 0.11.0
 
