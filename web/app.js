@@ -682,8 +682,8 @@ for(const b of document.querySelectorAll('[data-switch]'))b.addEventListener('cl
 const move=value=>{settings.set('motion',value);$('motion-offer').hidden=true;drawOptions();};
 $('reduce').addEventListener('click',()=>move(calm.matches?'full':'reduced'));
 // A device can ask for less without its owner knowing: the question comes once, until it is answered.
-$('motion-offer').hidden=!(calm.matches&&settings.get('motion')==='auto');
-$('motion-yes').addEventListener('click',()=>move('full'));$('motion-no').addEventListener('click',()=>move('reduced'));
+$('motion-offer').hidden=!(settings.get('motion')==='unasked'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+$('motion-less').addEventListener('click',()=>move('reduced'));$('motion-keep').addEventListener('click',()=>move('full'));
 answerTouch();
 $('awake').hidden=!('wakeLock' in navigator);
 // Erasing asks for a second tap. Only what belongs to this site goes: the address is shared with other pages.

@@ -389,3 +389,17 @@ test('the local server only exposes the site',async()=>{
   for(const path of ['/../package.json','/..%2fpackage.json','/..%5cpackage.json','/%2e%2e/scripts/serve.mjs','/data','/missing.js','/%'])
     assert.equal((await request(path)).statusCode,404,path);
 });
+
+test('shows the movements on every device until someone reduces them',()=>{
+  const code=readFileSync(new URL('../web/theme.js',import.meta.url),'utf8');
+  const motion=kept=>{
+    const dataset={},classList={add(){},remove(){},contains:()=>false},storage={getItem:name=>name==='railview-settings'?kept:null,setItem(){}};
+    const document={documentElement:{dataset,classList},visibilityState:'visible',querySelector:()=>({}),addEventListener(){},removeEventListener(){}};
+    // A device that asks for fewer movements.
+    new Function('window','document','localStorage','matchMedia','dispatchEvent','setTimeout',code)({},document,storage,()=>({matches:true,addEventListener(){}}),()=>{},()=>{});
+    return dataset.motion;
+  };
+  assert.equal(motion(null),'full');
+  assert.equal(motion('{"motion":"auto"}'),'full');
+  assert.equal(motion('{"motion":"reduced"}'),'reduced');
+});
