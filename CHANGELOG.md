@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.5
+
+- The opening no longer plays again when the page is reloaded within ten minutes, by the phone or by hand.
+
 ## 0.8.4
 
 - The opening is the same in every browser, even when the system reduces animations. It can still be turned off in the settings.
