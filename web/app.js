@@ -385,21 +385,22 @@ async function openPage(ready){
   opened=true;
   // The full drawing plays once per visit; a reload is shorter. A slow timetable never holds the map back.
   let seen=false;try{seen=Boolean(sessionStorage.getItem('railview-seen'));sessionStorage.setItem('railview-seen','1');}catch{}
-  await Promise.all([Promise.race([ready,wait(4000)]),wait(calm.matches?0:Math.max(0,(seen?900:2100)-performance.now()))]);
+  await Promise.all([Promise.race([ready,wait(4000)]),wait(calm.matches?0:Math.max(0,(seen?1200:2800)-performance.now()))]);
   const intro=$('intro'),drawing=$('intro-map'),late=!opening();
   document.documentElement.classList.remove('opening');
   // What waited behind the opening: the number that counts up, and the focus of a shared link.
   if(view.name==='home'&&sessions.length)drawHome();
   else if(['station','train'].includes(view.name))$(view.name).querySelector('h2').focus({preventScroll:true});
   const target=late||calm.matches?null:map.country();
-  map.reveal(late?0:target?520:200);
+  map.reveal(late?0:target?760:200);
   if(late){intro.remove();return;}
   intro.classList.add('leaving');
   if(target){
-    const from=drawing.getBoundingClientRect(),scale=target.width/from.width;
-    drawing.animate([{transform:'none'},{transform:`translate(${target.left-from.left}px,${target.top-from.top}px) scale(${scale})`}],{duration:760,easing:'cubic-bezier(.77,0,.175,1)',fill:'forwards'});
+    // The camera turns to face the map while it moves, from wherever it is.
+    const width=drawing.offsetWidth,x=target.left+target.width/2-drawing.offsetLeft-width/2,y=target.top+target.width*drawing.offsetHeight/width/2-drawing.offsetTop-drawing.offsetHeight/2;
+    for(const sheet of drawing.children)sheet.animate([{transform:getComputedStyle(sheet).transform},{transform:`translate(${x}px,${y}px) scale(${target.width/width})`}],{duration:980,easing:'cubic-bezier(.65,0,.2,1)',fill:'forwards'});
   }else intro.classList.add('plain');
-  setTimeout(()=>intro.remove(),1100);
+  setTimeout(()=>intro.remove(),1350);
 }
 async function start(){
   if(typeof DecompressionStream==='undefined'){problem='Mettez à jour votre navigateur';drawStatus();openPage();return;}
