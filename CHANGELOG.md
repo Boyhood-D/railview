@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0
+
+- Pages follow each other: the one that leaves and the one that comes move together, in the direction of the tabs or of the Back button.
+- On a computer, the second panel grows out of the row you touch and returns there. On a phone, the coloured card goes back to its row.
+- Glass answers the finger: it swells a little and lights up where it is pressed. The marker of a choice stretches on its way, and the edges of the glass catch more light.
+- The settings can reduce the movements. Without a choice they follow the device, and a device that asks for fewer movements gets the question once.
+- Live delays reach many more trains, much sooner after opening. The home page says how many trains are checked, and lists every late one.
+- One colour, one meaning: red, amber and blue only say the kind of train. Delays have their own colour, on the map as in the lists, and links and favourites stay neutral.
+- Switching between map and satellite works again when the map was just moved.
+
 ## 0.9.0
 
 - A new look. The next stop of a train, the next departure of a station and the first journey stand out on solid cards in the colour of the train.

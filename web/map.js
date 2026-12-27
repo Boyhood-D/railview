@@ -2,7 +2,8 @@
 import {mercator} from './geo.js';
 import {positionOf} from './trains.js';
 import {sample} from './paths.js';
-import {boundsOf,calm,createGround,levels,ramp} from './ground.js';
+import {boundsOf,createGround,levels,ramp} from './ground.js';
+import {calm,glide} from './motion.js';
 
 const $=id=>document.getElementById(id);
 const area=$('map'),world=$('world'),moving=$('moving'),ctx=moving.getContext('2d');
@@ -172,7 +173,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
         if(late.length){
           // A ring marks every late train at any scale, also when there is no room for its minutes.
           ctx.beginPath();for(const t of late){const r=5.5*(1-round)+(length*grow*.5+4)*round;ctx.moveTo(t.px+r,t.py);ctx.arc(t.px,t.py,r,0,Math.PI*2);}
-          ctx.lineWidth=1.8;ctx.strokeStyle=satellite?'#ff8d78':colors.late;ctx.stroke();
+          ctx.lineWidth=1.8;ctx.strokeStyle=satellite?colors.bright.late:colors.late;ctx.stroke();
         }
         for(const t of list)if(camera.k>=levels.detail||t.late>=(far?5:3)||t.key===hovered)badges.push(t);
       }
@@ -202,7 +203,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(taken.some(o=>box[0]<o[2]&&box[2]>o[0]&&box[1]<o[3]&&box[3]>o[1]))return null;
     ctx.save();ctx.beginPath();ctx.roundRect(left,top,a+b,17,6);ctx.clip();
     ctx.fillStyle=satellite?colors.bright[group]:colors[group];ctx.fillRect(left,top,a,17);
-    ctx.fillStyle=satellite?'#fff':colors.text;ctx.fillRect(left+a,top,b,17);
+    ctx.fillStyle=satellite?colors.bright.late:colors.late;ctx.fillRect(left+a,top,b,17);
     ctx.fillStyle=satellite?'#10191f':colors.casing;
     if(name)ctx.fillText(name,left+5,top+12.5);
     if(late)ctx.fillText(late,left+a+5,top+12.5);
@@ -320,7 +321,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(document.hidden||!width)return;
     const step=Math.min(60,time-lastFrame||16);lastFrame=time;
     if(flight){
-      const t=Math.min(1,(time-flight.start)/flight.duration),e=flight.soft?1-(1-t)**3:t<.5?4*t**3:1-(-2*t+2)**3/2,{from,to}=flight;
+      const t=Math.max(0,Math.min(1,(time-flight.start)/flight.duration)),e=flight.soft?1-(1-t)**3:t<.5?4*t**3:1-(-2*t+2)**3/2,{from,to}=flight;
       // Zoom moves evenly on a logarithmic scale; the centre follows what is seen on screen.
       camera.k=from.k*(to.k/from.k)**e;
       const p=Math.abs(to.k-from.k)<1e-6*from.k?e:(1/from.k-1/camera.k)/(1/from.k-1/to.k);
@@ -410,16 +411,16 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       if(Math.hypot(vx,vy)>.35){
         const from={...camera},reach=170;
         flight={from,to:{...camera,x:camera.x-vx*reach*1e6/camera.k,y:camera.y+vy*reach*1e6/camera.k},start:performance.now()-190,duration:640};
-        glide();
+        coast();
       }
     }
   }
   // A throw starts fast and only slows down, unlike a flight between two places.
-  function glide(){
+  function coast(){
     const {from,to}=flight,start=performance.now();flight=null;
-    const token=glide.token={};
+    const token=coast.token={};
     const move=time=>{
-      if(glide.token!==token||drag||pinch||flight)return;
+      if(coast.token!==token||drag||pinch||flight)return;
       const t=Math.min(1,Math.max(0,(time-start)/520)),e=1-(1-t)**3;
       camera.x=from.x+(to.x-from.x)*e;camera.y=from.y+(to.y-from.y)*e;cameraChanged();
       if(t<1)requestAnimationFrame(move);
@@ -433,7 +434,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   }
   area.addEventListener('pointerdown',event=>{
     if(event.button!==0)return;
-    glide.token=null;flight=zoom=null;area.setPointerCapture(event.pointerId);
+    coast.token=null;flight=zoom=null;area.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
     if(pointers.size>1){drag=null;pinch={...pinchState(),trail:[]};}
     else drag={x:event.clientX,y:event.clientY,travel:0,slop:event.pointerType==='touch'?8:3,trail:[]};
@@ -465,7 +466,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(!amount)return;
     // A mouse turns in notches, a trackpad sends small steps that are already smooth.
     const from=zoom?.k??flight?.to.k??camera.k,factor=Math.exp(-Math.max(-120,Math.min(120,amount))*(event.ctrlKey&&Math.abs(amount)<50?.01:.0022));
-    glide.token=null;touched();zoomTo(from*factor,event.clientX,event.clientY,Math.abs(amount)<50?28:80);
+    coast.token=null;touched();zoomTo(from*factor,event.clientX,event.clientY,Math.abs(amount)<50?28:80);
   },{passive:false});
   area.addEventListener('keydown',event=>{
     const step={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[event.key];
@@ -515,7 +516,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     setColors(value){colors=value;ground.set({colors:value});relabel=true;wake();},
     setSatellite(on){
       satellite=on;area.classList.toggle('satellite',on);
-      ground.set({satellite:on});relabel=true;wake();
+      ground.set({satellite:on});relabel=true;if(network)glide(world,{opacity:.2},{duration:420,easing:'ease-out'});wake();
     },
     setFilter(value){filter=value;wake();},
     setFree(value,keep=true){
