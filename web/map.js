@@ -14,7 +14,7 @@ export const levels={region:200,local:560,detail:1590};
 export function createMap({onSelectTrain,onSelectStation,onMove}){
   let width=1,height=1,ratio=1,camera={x:CENTRE[0],y:CENTRE[1],k:80},fitted=80,drawn=null;
   let network=null,places=[],trains=[],shown=[],labels=[],colors={},satellite=false;
-  let selected=null,station=null,route=null,routeStart=0,follow=false,filter='all',flight=null,born=0,settle=0,frame=0,timer=0;
+  let selected=null,station=null,route=null,routeStart=0,follow=false,filter='all',hovered=null,badges=[],flight=null,born=0,settle=0,frame=0,timer=0;
   let free={left:0,top:0,right:0,bottom:0},moved=false,clockBase=[0,0],homeY=CENTRE[1];
   const alphas={long:1,regional:0,suburban:0},labelAlpha=new Map(),bounds=new WeakMap(),images=new Map();
   let focus=0,lastFrame=0;
@@ -148,6 +148,12 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       image.onerror=()=>{image.failed=Date.now();image.remove();prune();};
       image.src=WMTS+key+'.jpeg';images.set(key,image);tiles.append(image);
     }
+    // The pictures stop a little outside the country: their edge fades into the background.
+    const fade=(edge,from,x,y,w,h)=>{const g=base.createLinearGradient(...edge);g.addColorStop(from,'#26343a');g.addColorStop(1-from,'#26343a00');base.fillStyle=g;base.fillRect(x,y,w,h);};
+    const [l,t]=toScreen(x0*span-180e6,180e6-y0*span),[r,b]=toScreen((x1+1)*span-180e6,180e6-(y1+1)*span),d=90,far=1e4;
+    base.globalCompositeOperation='source-over';
+    fade([0,t,0,t+d],0,-far,t-2,2*far,d+2);fade([0,b-d,0,b],1,-far,b-d,2*far,d+2);
+    fade([l,0,l+d,0],0,l-2,-far,d+2,2*far);fade([r-d,0,r,0],1,r-d,-far,d+2,2*far);
     images.wanted=wanted;prune();
     for(const [key,image] of images){
       const [tz,tx,ty]=key.split('/').map(Number),size=360e6/2**tz,[px,py]=toScreen(tx*size-180e6,180e6-ty*size),side=size*camera.k/1e6;
@@ -165,7 +171,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     labels=[];
     const boxes=[...document.querySelectorAll('#status,.cluster,#credits')].map(e=>e.getBoundingClientRect()).filter(b=>b.width).map(b=>[b.left-4,b.top-2,b.right+4,b.bottom+2]);
     const s=camera.k/1e6,edge=free.left>20?free.left-4:4,stops=selected&&route?new Set(route.names):null;
-    const limit=camera.k<levels.region?14:camera.k<levels.local?40:camera.k<levels.detail?90:240;
+    const limit=camera.k<levels.region?(width<720?9:14):camera.k<levels.local?40:camera.k<levels.detail?90:240;
     const list=stops?places.filter(p=>stops.has(p.name)):places;
     const first=station?[station,...list.filter(p=>p!==station)]:list;
     ctx.font='600 13px system-ui,sans-serif';
@@ -182,7 +188,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
         if(left<edge||left+w>width-4||boxes.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))continue;
         boxes.push(box);side=option;break;
       }
-      if(side)labels.push({place,side,strong:place.rank>places[Math.min(12,places.length-1)]?.rank||place===station});
+      if(side)labels.push({place,side,w,strong:place.rank>places[Math.min(12,places.length-1)]?.rank||place===station});
     }
   }
   function capsule(target,px,py,angle,length,breadth){
@@ -194,10 +200,10 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   }
   const sizes={long:[12,5.4],regional:[9.5,5],suburban:[7.5,4.8]};
   function drawTrains(now,step){
-    const far=camera.k<levels.region,grow=far?.72:camera.k<levels.local?.92:camera.k<levels.detail?1.2:1.7;
+    const far=camera.k<levels.region,grow=far?(width<720?.6:.72):camera.k<levels.local?.92:camera.k<levels.detail?1.2:1.7;
     const quick=calm.matches?1:step/170;
     const target=selected?1:0;focus+=Math.max(-quick,Math.min(quick,target-focus));
-    let busy=Math.abs(focus-target)>.001,fastest=false;shown=[];
+    let busy=Math.abs(focus-target)>.001,fastest=false;shown=[];badges=[];
     // On opening, the trains appear in a wave from the middle of the country.
     const age=performance.now()-born,opening=born&&!calm.matches&&age<1250,[mx,my]=middle(),reach=Math.hypot(width,height)/2;
     if(opening)busy=true;
@@ -233,7 +239,14 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
         }
         ctx.lineWidth=far?1.5:2.2;ctx.strokeStyle=satellite?'#0b1216':colors.casing;ctx.stroke();
         ctx.fillStyle=satellite?colors.bright[group]:colors[group];ctx.fill();
-        if(alpha===1&&!opening)for(const train of list)if(camera.k>=levels.detail||(train.late>=3&&camera.k>=levels.region))pill(train,group);
+        if(alpha!==1||opening)continue;
+        const late=list.filter(t=>t.late>=3);
+        if(late.length){
+          // A ring marks every late train at any scale, also when there is no room for its minutes.
+          ctx.beginPath();for(const t of late){const r=far?5.5:length*grow*.5+4;ctx.moveTo(t.px+r,t.py);ctx.arc(t.px,t.py,r,0,Math.PI*2);}
+          ctx.lineWidth=1.8;ctx.strokeStyle=satellite?'#ff8d78':colors.late;ctx.stroke();
+        }
+        for(const t of list)if(camera.k>=levels.detail||t.late>=(far?5:3)||t.key===hovered)badges.push(t);
       }
       ctx.globalAlpha=1;
     }
@@ -243,18 +256,29 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     for(let i=train.pos;i<train.calls.length;i+=3)if(train.index.stations[train.calls[i]][0]===station.name)return true;
     return false;
   };
-  function pill(train,group){
+  // The minutes of the latest trains first; one that would cover another is left out.
+  function drawBadges(){
+    const taken=[];
+    if(selected&&focus>.6){ctx.globalAlpha=(focus-.6)*2.5;taken.push(pill(selected,selected.group));ctx.globalAlpha=1;}
+    if(selected)return;
+    // Names of towns stay readable: a badge moves below its train, or leaves only the ring.
+    for(const {place,side,w} of labels){const [px,py]=toScreen(place.x,place.y),left=side>0?px+7:px-w-7;taken.push([left,py-8,left+w,py+8]);}
+    const rank=t=>t.key===hovered?1e4:t.late;
+    for(const train of badges.sort((a,b)=>rank(b)-rank(a))){const box=pill(train,train.group,taken)??pill(train,train.group,taken,37);if(box)taken.push(box);}
+  }
+  function pill(train,group,taken=[],down=0){
     ctx.font='700 11px system-ui,sans-serif';
     // The line, and next to it the delay in minutes. Further out only the delay is shown.
-    const name=camera.k>=levels.detail||train===selected?train.line:'',late=train.late>0?'+'+train.late:'';
-    const a=name?ctx.measureText(name).width+10:0,b=late?ctx.measureText(late).width+10:0,left=train.px-(a+b)/2,top=train.py-(train===selected?39:27);
+    const name=train.key===hovered&&train!==selected?train.line+'  '+train.destination:camera.k>=levels.detail||train===selected?train.line:'',late=train.late>0?'+'+train.late:'';
+    const a=name?ctx.measureText(name).width+10:0,b=late?ctx.measureText(late).width+10:0,left=train.px-(a+b)/2,top=train.py-(train===selected?39:27)+down,box=[left-2,top-2,left+a+b+2,top+19];
+    if(taken.some(o=>box[0]<o[2]&&box[2]>o[0]&&box[1]<o[3]&&box[3]>o[1]))return null;
     ctx.save();ctx.beginPath();ctx.roundRect(left,top,a+b,17,6);ctx.clip();
     ctx.fillStyle=satellite?colors.bright[group]:colors[group];ctx.fillRect(left,top,a,17);
     ctx.fillStyle=satellite?'#fff':colors.text;ctx.fillRect(left+a,top,b,17);
     ctx.fillStyle=satellite?'#10191f':colors.casing;
     if(name)ctx.fillText(name,left+5,top+12.5);
     if(late)ctx.fillText(late,left+a+5,top+12.5);
-    ctx.restore();
+    ctx.restore();return box;
   }
   function drawRoute(time){
     if(!route||!selected)return false;
@@ -302,7 +326,6 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     const size=1.3+.6*focus;
     ctx.beginPath();capsule(ctx,px,py,angle,12*size,5.6*size);
     ctx.lineWidth=3;ctx.strokeStyle=satellite?'#fff':colors.casing;ctx.stroke();ctx.fillStyle=color;ctx.fill();
-    if(focus>.6){ctx.globalAlpha=(focus-.6)*2.5;pill(selected,selected.group);ctx.globalAlpha=1;}
   }
   function drawLabels(step){
     const wanted=new Map(labels.map(l=>[l.place.name,l])),quick=calm.matches?1:step/160;
@@ -354,7 +377,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(!network)return;
     const growing=drawRoute(time),{busy,fastest}=drawTrains(seconds(),step);
     drawSelected();
-    const fading=drawLabels(step);
+    const fading=drawLabels(step);drawBadges();
     if(flight||growing||busy||fading||(selected?focus<1:focus>0))wake();
     else if((fastest||selected)&&!calm.matches){
       // At 140 km/h a train covers about 0.0005 degree a second: wait until that shows on screen.
@@ -371,7 +394,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   }
   function pan(dx,dy){camera.x-=dx*1e6/camera.k;camera.y+=dy*1e6/camera.k;}
   function leaveFollow(){if(follow){follow=false;onMove?.({moved:true,follow});}}
-  function pick(px,py,touch){
+  function hit(px,py,touch){
     let nearest=touch?24:14,train=null,place=null;
     for(const item of shown){
       const distance=Math.hypot(item.px-px,item.py-py);
@@ -386,9 +409,19 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       const [x,y]=toScreen(p.x,p.y),w=ctx.measureText(p.name).width+14;
       if(near>8&&Math.abs(py-y)<13&&(px-x)*side>4&&(px-x)*side<w&&(!train||nearest>9)){place=p;near=0;}
     }
-    if(place&&(!train||near<nearest))onSelectStation(place.name);
-    else if(train&&train.key!==selected?.key)onSelectTrain(train.key);
+    return place&&(!train||near<nearest)?{place}:train&&train.key!==selected?.key?{train}:{};
   }
+  function pick(px,py,touch){
+    const {place,train}=hit(px,py,touch);
+    if(place)onSelectStation(place.name);else if(train)onSelectTrain(train.key);
+  }
+  // A mouse shows what a click would open.
+  function hover(event){
+    const {place,train}=event?hit(event.clientX,event.clientY,false):{};
+    area.classList.toggle('over',Boolean(place||train));
+    if(hovered!==(train?.key??null)){hovered=train?.key??null;wake();}
+  }
+  area.addEventListener('pointerleave',()=>hover(null));
   function release(event){
     if(!pointers.delete(event.pointerId))return;
     if(pointers.size>1){pinch=pinchState();return;}
@@ -438,7 +471,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   });
   area.addEventListener('pointermove',event=>{
     const pointer=pointers.get(event.pointerId);
-    if(!pointer)return;
+    if(!pointer){if(event.pointerType==='mouse')hover(event);return;}
     pointer.x=event.clientX;pointer.y=event.clientY;
     if(pinch){
       const next=pinchState();

@@ -20,13 +20,17 @@
 | Map | Trains |
 | --- | --- |
 | Map or satellite images, light or dark | Smooth movement along the real tracks |
-| More trains and stations appear as you zoom in | Live delays, platforms and cancellations when known |
-| Next departures for every station | Every stop, and a drawing of the usual train |
+| Every train running, long-distance to rack railway | Late trains marked on the map, with their minutes |
+| Next departures for every station | Expected times, platform changes, cancellations and other trains to the same place |
 | Favorite stations, nearest station, shareable links | Follow mode that keeps a train centered |
 
 **Follow a train.** Select **Suivre le train** to zoom in and keep it at the center of the map.
 
-![Follow mode, zoomed in on a train near Zürich](docs/readme/follow.png)
+![Follow mode, zoomed in on a train](docs/readme/follow.png)
+
+**Recognise your train.** Each train is drawn with the usual vehicle and colours of its line, for more than 40 railway companies.
+
+![Side views of trains in the colours of their companies](docs/readme/trains.png)
 
 ## Get started
 
@@ -41,7 +45,9 @@ RailView reads the official Swiss timetable, refreshed twice a week, and finds t
 ## Good to know
 
 - Positions are calculated, not measured by GPS. Trains without live data follow the timetable.
-- Live delays come from a free shared service, so RailView asks only for what is on screen.
+- Live delays come from a free shared service. RailView asks it for a few stations at a time, so not every train has a live delay.
+- No account, no advertising and no tracking. Your coordinates and your list of stations stay on your device. To show delays, the page asks transport.opendata.ch about the stations and trains on display, and satellite images come from swisstopo.
+- The drawings are simplified from photographs. Names and colours belong to their companies, which are not connected with this project.
 - Only passenger trains in the bundled timetable appear, while they are inside Switzerland.
 - **For personal observation only.** Check the official timetable before you travel.
 

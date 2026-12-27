@@ -71,6 +71,7 @@ async function download(year,directory){
   const response=await fetch('https://data.opentransportdata.swiss/en/dataset/timetable-'+year+'-gtfs2020/permalink');
   if(response.status===404)return null; // The next timetable is not published yet.
   if(!response.ok)throw Error('Timetable '+year+': the server answered '+response.status);
+  if(!response.url.startsWith('https://'))throw Error('The timetable must come over HTTPS');
   const file=join(directory,year+'.zip');
   await pipeline(Readable.fromWeb(response.body),createWriteStream(file));
   return file;

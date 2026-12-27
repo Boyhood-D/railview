@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://wmts.geo.admin.ch; connect-src 'self' https://transport.opendata.ch; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types railview">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://wmts.geo.admin.ch; connect-src 'self' https://transport.opendata.ch; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types railview">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#dbe2e6">
 <meta name="apple-mobile-web-app-title" content="RailView">
@@ -24,6 +24,7 @@
 <link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="app.css">
 <script src="theme.js"></script>
+<link rel="modulepreload" href="geo.js"><link rel="modulepreload" href="data.js"><link rel="modulepreload" href="paths.js"><link rel="modulepreload" href="trains.js"><link rel="modulepreload" href="live.js"><link rel="modulepreload" href="map.js"><link rel="modulepreload" href="sheet.js"><link rel="modulepreload" href="art.js"><link rel="modulepreload" href="liveries.js">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -33,7 +34,7 @@
     <div id="world" class="world"><div id="tiles" class="tiles"></div><canvas id="still"></canvas></div>
     <canvas id="moving" class="moving"></canvas>
   </section>
-  <p id="status" class="status" role="status"><i></i><span id="status-text">Chargement de la carte…</span></p>
+  <p id="status" class="status" role="status"><i></i><span id="status-text">Chargement de la carte…</span><small id="status-share" aria-hidden="true"></small></p>
   <div class="tools" role="group" aria-label="Commandes de la carte">
     <div class="cluster"><button id="open-options" class="tool" aria-label="Choisir la carte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 9l9 5 9-5zM4 13.5l8 4.5 8-4.5"/></svg></button>
     <button id="locate" class="tool" aria-label="Aller à ma position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 11l7 2 2 7z"/></svg></button></div>
@@ -51,7 +52,7 @@
     <div id="scroller" class="scroller">
       <section id="home" class="view">
         <div id="filters" class="segments" role="group" aria-label="Trains affichés"></div>
-        <p id="summary" class="summary"><strong id="total"></strong><span id="summary-text"></span><small id="summary-live"></small></p>
+        <p id="summary" class="summary"><strong id="total"></strong><span id="summary-text"></span><small id="summary-live"></small><button id="summary-late" class="late-chip" hidden></button></p>
         <div id="delayed-block" hidden><h2>Retards en direct <span id="delayed-count" class="count"></span></h2><ul id="delayed" class="rows"></ul></div>
         <div id="favourites-block" hidden><h2>Mes gares</h2><ul id="favourites" class="rows"></ul></div>
         <div id="nearby-block" hidden><h2>Gares sur la carte</h2><ul id="nearby" class="rows"></ul></div>
@@ -66,13 +67,14 @@
         <header class="head"><button class="icon" data-back aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="station-name" tabindex="-1"></h2><button id="favourite" class="icon" aria-label="Ajouter à mes gares" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.7-5 2.7 1.1-5.5L4 9.7 9.6 9z"/></svg></button><button class="icon" data-share aria-label="Partager cette gare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4 4-4 4 4M6 12v7h12v-7"/></svg></button></header>
         <p id="station-status" class="freshness"></p>
         <ul id="departures" class="rows departures"></ul>
-        <p id="no-departures" class="empty" hidden>Aucun départ dans la prochaine heure et demie.</p>
+        <p id="no-departures" class="empty" hidden>Aucun départ prévu dans les prochaines heures.</p>
       </section>
       <section id="train" class="view" hidden>
         <header class="head"><button class="icon" data-back aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="title"><span id="train-line" class="pill"></span><h2 id="train-destination" tabindex="-1"></h2></div><button class="icon" data-share aria-label="Partager ce train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4 4-4 4 4M6 12v7h12v-7"/></svg></button></header>
         <figure class="portrait"><div id="train-art"></div><figcaption id="train-model"></figcaption></figure>
-        <div class="next"><div><div><span id="next-label"></span><strong id="next-stop"></strong><span id="next-platform"></span></div><div class="when"><strong id="next-wait"></strong><span id="next-time"></span></div></div><div id="leg" class="leg" aria-hidden="true"><i></i></div></div>
+        <div class="next"><div><div><span id="next-label"></span><strong id="next-stop"></strong><span id="next-platform"></span></div><div class="when"><strong id="next-wait"></strong><span id="next-time"></span><b id="next-late" class="late-chip" hidden></b></div></div><div id="leg" class="leg" aria-hidden="true"><i></i></div></div>
         <p id="train-status" class="freshness"></p>
+        <div id="others-block" hidden><h2 id="others-title"></h2><ul id="others" class="rows departures"></ul></div>
         <button id="follow" class="main-action" aria-pressed="false">Suivre le train</button>
         <ol id="stops" class="stops"></ol>
       </section>
@@ -88,7 +90,7 @@
         <ul class="legend"><li><i class="long"></i>Grandes lignes</li><li><i class="regional"></i>Régional</li><li><i class="suburban"></i>S-Bahn</li></ul>
         <div class="zoom-row"><button id="option-zoom-out">Éloigner</button><button id="option-zoom-in">Rapprocher</button></div>
         <p class="note">Voies : Office fédéral des transports. Frontières et images : swisstopo. Horaires : Plateforme open data mobilité suisse. Retards : transport.opendata.ch.</p>
-        <p class="note">Sans compte, sans publicité et sans traceur. Votre position et vos gares restent sur votre appareil.</p>
+        <p class="note">Sans compte, sans publicité et sans traceur. Vos coordonnées et la liste de vos gares restent sur votre appareil. Pour connaître les retards, l’application demande à transport.opendata.ch les gares et les trains affichés. Les images satellite viennent de swisstopo.</p>
       </section>
     </div>
   </aside>

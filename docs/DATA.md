@@ -14,7 +14,7 @@
 - Trains are the passenger trains of the timetable (GTFS route types 2 and 100 to 117). Metros, trams, funiculars, freight and special trains are not included. Trips that never enter Switzerland are left out.
 - A train appears only while its position is inside Switzerland.
 - Platforms are the planned ones until the live service announces another.
-- The train drawing shows the usual vehicle of a line. The timetable does not say which one runs.
+- The train drawing shows the usual vehicle of a line, in colours taken from photographs. The timetable names the company but not the vehicle, so another one may run. `web/liveries.js` lists the vehicles and the lines.
 
 ## Positions
 
@@ -28,7 +28,7 @@ The live service is shared by many applications, so each page sends one request 
 
 - the open train every 45 seconds, and the open station every 50 seconds;
 - up to three stations in view when zoomed in, at most every 150 seconds each;
-- one of the thirty busiest stations every 10 seconds in the national view, and every 3 seconds just after opening.
+- in the national view, one station every 10 seconds, or 2.5 seconds just after opening. The page picks the thirty stations whose boards together name the most running trains.
 
 That stays below the limit of about 10,000 requests a day that the service sets for each visitor.
 
@@ -47,7 +47,7 @@ The website does this by itself on Tuesdays and Fridays before publishing. The c
 The files in `web/data/` are gzip-compressed JSON. `manifest.json` lists the timetable years and the name of each file, which contains a hash of its content.
 
 - `index-YEAR` holds the stations `[name, longitude, latitude, platform, station number]` and the services `[first day, last day, weekday bits from Monday, exceptions]`. Coordinates are in millionths of a degree.
-- `trips-YEAR-BUCKET` holds the trips of a six-hour period as columns, with shared stop lists and rhythms.
+- `trips-YEAR-BUCKET` holds the trips of a six-hour period as columns, with shared stop lists and rhythms. Each line comes with the number of its company.
 - `paths-YEAR` lists, for two consecutive stops, the rail lines between them.
 - `network` holds the border, the lakes and the rail lines, simplified to one metre and stored as differences.
 
