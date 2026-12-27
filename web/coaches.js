@@ -41,7 +41,7 @@ export function drawCoaches(state,redraw){
   if(!all.length)return;
   const seats=all.reduce((sum,{coach})=>sum+coach[1]+coach[2],0),length=Math.round(all.reduce((sum,{coach})=>sum+coach[9],0)/10)*10;
   text($('coaches-title'),plural(all.length,'wagon'));
-  text($('coaches-about'),[units.length>1?units.length+' rames':'',all.every(({coach})=>coach[1]+coach[2]||coach[5]||!coach[0])&&seats?seats+' places assises':'',length?'environ '+length+' m':''].filter(Boolean).join(', '));
+  text($('coaches-about'),[units.length>1?units.length+' rames':'',all.every(({coach})=>coach[1]+coach[2]||coach[5]||!coach[0])&&seats?seats+' places assises':'',length?'environ '+length+'\u00a0m':''].filter(Boolean).join(', '));
   fill($('coaches'),all,({id})=>key+id,({coach,unit,u,c,id})=>{
     const [type,,,wheelchair,bikes,food,toilet,family,business]=coach,level=loadOf(type,load),on=chosen?.id===id;
     const signs=[food&&type&&'food',wheelchair&&'wheelchair',bikes&&'bike',family&&'family',business&&'business'].filter(Boolean),front=c===0,back=c===unit.coaches.length-1;
