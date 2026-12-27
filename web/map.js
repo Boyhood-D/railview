@@ -43,22 +43,29 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     camera.x=wx-(px-width/2)*1e6/camera.k;camera.y=wy+(py-height/2)*1e6/camera.k;
     cameraChanged();
   }
-  // A turn of the wheel sets where the zoom goes; the map gets there evenly, around the point under the mouse.
-  function zoomTo(k,px,py,time){
+  // The wheel and the buttons only set where the zoom goes. A spring without bounce takes the map there, around a point
+  // of the screen: it starts softly, and another turn or tap goes on at the speed the map already has.
+  function zoomTo(k,px,py,time,speed=0){
     if(follow)[px,py]=middle();
-    const [x,y]=toWorld(px,py);
-    zoom={k:Math.max(minimum(),Math.min(maximum(),k)),x,y,px,py,time,last:0};wake();
+    const [x,y]=toWorld(px,py),pull=2/(calm.matches?Math.min(45,time):time);
+    k=Math.max(minimum(),Math.min(maximum(),k));
+    const left=Math.log(k/camera.k);
+    if(speed*left>0)speed=Math.sign(left)*Math.min(Math.abs(speed),pull*Math.abs(left));
+    zoom={k,x,y,px,py,pull,speed,last:0,beat:16};wake();
   }
   const cameraOf=({x,y,px,py},k)=>({k,x:x-(px-width/2)*1e6/k,y:y+(py-height/2)*1e6/k});
   function zoomStep(time){
-    const left=Math.log(zoom.k/camera.k),done=calm.matches||Math.abs(left)<.0015,k=done?zoom.k:camera.k*Math.exp(left*(1-Math.exp(-Math.min(50,zoom.last?time-zoom.last:16)/zoom.time)));
-    zoom.last=time;Object.assign(camera,cameraOf(zoom,k));if(done)zoom=null;
+    // One late image does not make the map leap; a device that is always slow still arrives in time.
+    const {pull,speed}=zoom,beat=zoom.last?Math.max(0,time-zoom.last):16,past=Math.min(beat,Math.max(34,zoom.beat*2)),away=Math.log(camera.k/zoom.k),push=speed+pull*away,fade=Math.exp(-pull*past),next=(away+push*past)*fade;
+    zoom.speed=(speed-pull*push*past)*fade;zoom.last=time;zoom.beat=beat;
+    const done=Math.abs(next)<.001&&Math.abs(zoom.speed)<.0001;
+    Object.assign(camera,cameraOf(zoom,done?zoom.k:Math.max(minimum(),Math.min(maximum(),zoom.k*Math.exp(next)))));if(done)zoom=null;
     cameraChanged();
   }
-  function flyTo(target,duration=520,soft=false){
+  function flyTo(target,duration=520){
     zoom=null;
     if(calm.matches){Object.assign(camera,target);flight=null;cameraChanged();return;}
-    flight={from:{...camera},to:{...camera,...target},start:performance.now(),duration,soft};wake();
+    flight={from:{...camera},to:{...camera,...target},start:performance.now(),duration};wake();
   }
   // The world point that puts (x, y) in the centre of the part not covered by the panel.
   function aim(x,y,k){
@@ -321,7 +328,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(document.hidden||!width)return;
     const step=Math.min(60,time-lastFrame||16);lastFrame=time;
     if(flight){
-      const t=Math.max(0,Math.min(1,(time-flight.start)/flight.duration)),e=flight.soft?1-(1-t)**3:t<.5?4*t**3:1-(-2*t+2)**3/2,{from,to}=flight;
+      const t=Math.max(0,Math.min(1,(time-flight.start)/flight.duration)),e=t<.5?4*t**3:1-(-2*t+2)**3/2,{from,to}=flight;
       // Zoom moves evenly on a logarithmic scale; the centre follows what is seen on screen.
       camera.k=from.k*(to.k/from.k)**e;
       const p=Math.abs(to.k-from.k)<1e-6*from.k?e:(1/from.k-1/camera.k)/(1/from.k-1/to.k);
@@ -333,7 +340,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       if(follow&&selected){
         // The train stays in the middle; when the free space changes, the map slides instead of jumping.
         const [x,y]=positionOf(selected,seconds()),next=aim(x,y,camera.k),away=Math.hypot(next.x-camera.x,next.y-camera.y)*camera.k/1e6;
-        if(away>.25){const part=away>2&&!zoom&&!calm.matches?1-Math.exp(-step/90):1;camera.x+=(next.x-camera.x)*part;camera.y+=(next.y-camera.y)*part;cameraChanged();}
+        if(away>.25){const part=away>2&&!calm.matches?1-Math.exp(-step/90):1;camera.x+=(next.x-camera.x)*part;camera.y+=(next.y-camera.y)*part;if(zoom)[zoom.x,zoom.y]=toWorld(zoom.px,zoom.py);cameraChanged();}
       }
     }
     const still=ground.follow(camera,rested&&!flight&&!zoom,flight?.to??(zoom?cameraOf(zoom,zoom.k):null));
@@ -394,7 +401,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(pinch){
       // A quick pinch goes on a little after the fingers leave.
       const [rest]=pointers.values(),{x,y}=pinch,trail=pinch.trail.filter(p=>event.timeStamp-p.t<90),pace=trail.length>1?Math.log(trail.at(-1).k/trail[0].k)/Math.max(16,trail.at(-1).t-trail[0].t):0;
-      if(Math.abs(pace)>.0007&&!calm.matches)zoomTo(camera.k*Math.exp(Math.max(-.7,Math.min(.7,pace*120))),x,y,110);
+      if(Math.abs(pace)>.0007&&!calm.matches)zoomTo(camera.k*Math.exp(Math.max(-.7,Math.min(.7,pace*120))),x,y,110,pace);
       pinch=null;drag={...rest,travel:Infinity,slop:0,trail:[]};return;}
     const last=drag;drag=null;area.classList.remove('drag');
     if(!last||event.type!=='pointerup')return;
@@ -429,8 +436,8 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   }
   function zoomBy(factor,px,py){
     if(px===undefined)[px,py]=middle();
-    const k=Math.max(minimum(),Math.min(maximum(),(flight?.to.k??camera.k)*factor)),[wx,wy]=toWorld(px,py);
-    touched();flyTo(follow&&selected?aim(...positionOf(selected,seconds()).slice(0,2),k):{k,x:wx-(px-width/2)*1e6/k,y:wy+(py-height/2)*1e6/k},320,true);
+    const from=zoom?.k??flight?.to.k??camera.k,speed=zoom?.speed;
+    coast.token=null;touched();zoomTo(from*factor,px,py,120,speed);
   }
   area.addEventListener('pointerdown',event=>{
     if(event.button!==0)return;
@@ -465,8 +472,8 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     const amount=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?200:1);
     if(!amount)return;
     // A mouse turns in notches, a trackpad sends small steps that are already smooth.
-    const from=zoom?.k??flight?.to.k??camera.k,factor=Math.exp(-Math.max(-120,Math.min(120,amount))*(event.ctrlKey&&Math.abs(amount)<50?.01:.0022));
-    coast.token=null;touched();zoomTo(from*factor,event.clientX,event.clientY,Math.abs(amount)<50?28:80);
+    const from=zoom?.k??flight?.to.k??camera.k,speed=zoom?.speed,factor=Math.exp(-Math.max(-120,Math.min(120,amount))*(event.ctrlKey&&Math.abs(amount)<50?.01:.0022));
+    coast.token=null;touched();zoomTo(from*factor,event.clientX,event.clientY,Math.abs(amount)<50?28:80,speed);
   },{passive:false});
   area.addEventListener('keydown',event=>{
     const step={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[event.key];

@@ -1,7 +1,7 @@
 // How things move: one set of curves, pages that follow each other, glass that answers the finger.
 // Everything here can be interrupted: a movement starts from what is on the screen.
 
-// Fewer movements, as chosen in the settings or, without a choice, as the device asks.
+// Fewer movements, as chosen in the settings.
 export const calm={get matches(){return document.documentElement.dataset.motion==='reduced';}};
 const spring=globalThis.CSS?.supports?.('transition-timing-function','linear(0,1)')?'linear(0,.103,.311,.526,.705,.836,.922,.974,1.001,1.012,1.015,1.014,1.01,1.007,1.004,1.002,1.001,1)':'cubic-bezier(.3,1.25,.4,1)';
 export const curves={out:'cubic-bezier(.23,1,.32,1)',move:'cubic-bezier(.32,.72,0,1)',spring};
