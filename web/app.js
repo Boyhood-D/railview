@@ -722,6 +722,20 @@ function applyColors(){
 // Tab passes through the field; a click or typing opens the search, or raises it when the panel was lowered.
 const seek=()=>{if(main().name!=='search')open({name:'search'});else if(!['side','full'].includes(sheet.stop()))sheet.set('full');};
 $('search').addEventListener('click',seek);
+// A phone scrolls the page to the place where the field is when it is touched, low on the screen, while the panel carries it to the top.
+// So the field is touched for the browser, and is far above for that instant: there is nothing to scroll to.
+let touch=null;
+const field=document.querySelector('.search');
+field.addEventListener('touchstart',({touches:[{clientX,clientY}],touches,timeStamp})=>{touch=touches.length>1?null:{x:clientX,y:clientY,time:timeStamp};},{passive:true});
+field.addEventListener('touchend',event=>{
+  const input=$('search'),{clientX,clientY}=event.changedTouches[0],from=touch;touch=null;
+  if(!from||!event.cancelable||document.activeElement===input||event.timeStamp-from.time>500||Math.hypot(clientX-from.x,clientY-from.y)>9)return;
+  // The cross that empties the field keeps its own touch.
+  if(input.value&&clientX>input.getBoundingClientRect().right-48)return;
+  event.preventDefault();
+  input.style.transform='translateY(-2000px)';input.focus({preventScroll:true});requestAnimationFrame(()=>{input.style.transform='';});
+  seek();
+},{passive:false});
 $('search').addEventListener('input',()=>{results=50;seek();$('scroller').scrollTop=0;soften('results',drawResults);});
 $('search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(!$('search').value.trim())return;$('results').querySelector('.rows button')?.click();if(view.name!=='plan')$('search').blur();}});
 $('leave-search').addEventListener('click',()=>{$('search').blur();leave();});

@@ -103,10 +103,18 @@ export function createSheet({onChange}){
   for(const area of [scroller,$('detail-scroller')])area.addEventListener('scroll',()=>area.parentElement.classList.toggle('scrolled',area.scrollTop>6),{passive:true});
   // Focus must never scroll the page itself, only the content of the panel.
   const app=panel.parentElement;app.addEventListener('scroll',()=>{app.scrollTop=app.scrollLeft=0;});
-  // The iPhone keyboard covers the page without resizing it.
-  visualViewport?.addEventListener('resize',()=>{
-    const hidden=Math.max(0,innerHeight-visualViewport.height-visualViewport.offsetTop);
-    scroller.style.marginBottom=isSheet()&&stop==='full'&&hidden>80?hidden+'px':'';});
+  // A phone's keyboard covers the page without resizing it, and may push the whole page up to show the field.
+  // The end of the list stays above it (the panel is 40px longer than the screen). The page goes back to its place; as long as the phone holds it higher, the app moves down by as much.
+  const seen=visualViewport;
+  function fitKeyboard(){
+    if(!seen||seen.scale>1.02)return;
+    const covered=innerHeight-seen.height,typing=covered>80&&document.activeElement?.matches('input');
+    if(scrollY||seen.offsetTop>.5)scrollTo(0,0);
+    app.style.translate=typing&&seen.offsetTop>.5?`0 ${seen.offsetTop}px`:'';
+    scroller.style.marginBottom=typing&&(!isSheet()||stop==='full')?covered+(isSheet()?40:0)+'px':'';
+  }
+  for(const type of ['resize','scroll'])seen?.addEventListener(type,fitKeyboard);
+  for(const type of ['focusin','focusout'])app.addEventListener(type,()=>requestAnimationFrame(fitKeyboard));
   addEventListener('resize',()=>set(stop,{instant:true}));
   set('peek');
   return {set,stop:()=>isSheet()?stop:'side'};

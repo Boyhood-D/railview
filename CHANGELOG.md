@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.3
+
+- On a phone, touching the search keeps the field in view above the keyboard: the page is no longer pushed off the top of the screen.
+
 ## 0.14.2
 
 - The small train beside “où allons-nous ?” now pulls its coaches, which fade towards the words.
