@@ -17,7 +17,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   let selected=null,station=null,route=null,routeStart=0,follow=false,filter='all',hovered=null,badges=[],flight=null,born=0,open=false,settle=0,frame=0,timer=0;
   let free={left:0,top:0,right:0,bottom:0},moved=false,clockBase=[0,0],homeY=CENTRE[1];
   const alphas={long:1,regional:0,suburban:0},labelAlpha=new Map(),bounds=new WeakMap(),images=new Map();
-  let focus=0,lastFrame=0;
+  let focus=0,lastFrame=0,trip=null,tripStart=0;
 
   const seconds=()=>clockBase[0]+(Date.now()-clockBase[1])/1000;
   const middle=()=>[(free.left+width-free.right)/2,(free.top+height-free.bottom)/2];
@@ -170,7 +170,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   function layoutLabels(){
     labels=[];
     const boxes=[...document.querySelectorAll('#status,.cluster,#credits')].map(e=>e.getBoundingClientRect()).filter(b=>b.width).map(b=>[b.left-4,b.top-2,b.right+4,b.bottom+2]);
-    const s=camera.k/1e6,edge=free.left>20?free.left-4:4,stops=selected&&route?new Set(route.names):null;
+    const s=camera.k/1e6,edge=free.left>20?free.left-4:4,stops=selected&&route?new Set(route.names):trip?trip.names:null;
     const limit=camera.k<levels.region?(width<720?9:14):camera.k<levels.local?40:camera.k<levels.detail?90:240;
     const list=stops?places.filter(p=>stops.has(p.name)):places;
     const first=station?[station,...list.filter(p=>p!==station)]:list;
@@ -225,7 +225,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
         if(px<-20||py<-20||px>width+20||py>height+20)continue;
         if(!train.atPlatform)fastest=true;
         train.px=px;train.py=py;if(goal)shown.push(train);
-        (selected||(station&&!callsAt(train))?faint:strong).push(train);
+        (selected||trip||(station&&!callsAt(train))?faint:strong).push(train);
       }
       for(const [list,alpha] of [[faint,selected?1-.76*focus:.22],[strong,1]]){
         if(!list.length)continue;
@@ -318,6 +318,24 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     ctx.globalAlpha=1;
     return progress<1;
   }
+  // A whole journey: each train in the colour of its kind, a white dot at every change.
+  function drawJourney(time){
+    if(!trip||selected)return false;
+    const progress=calm.matches?1:Math.min(1,(time-tripStart)/900),eased=1-(1-progress)**3;let left=trip.length*eased;
+    ctx.lineCap=ctx.lineJoin='round';
+    for(const {group,points,along} of trip.legs){
+      if(left<=0)break;
+      ctx.beginPath();points.forEach((p,i)=>{if(i&&along[i-1]>left)return;const [px,py]=toScreen(...p);if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);});
+      ctx.strokeStyle=satellite?'#0b1216':colors.casing;ctx.lineWidth=8;ctx.stroke();
+      ctx.strokeStyle=satellite?colors.bright[group]:colors[group];ctx.lineWidth=4.5;ctx.stroke();left-=along.at(-1);
+    }
+    trip.stops.forEach(([x,y,at],i)=>{
+      if(at>trip.length*eased+1)return;
+      const end=i===0||i===trip.stops.length-1,[px,py]=toScreen(x,y);
+      ctx.beginPath();ctx.arc(px,py,end?6.5:5,0,Math.PI*2);ctx.fillStyle=satellite?'#fff':colors.land;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=satellite?'#10191f':colors.text;ctx.stroke();
+    });
+    return progress<1;
+  }
   function drawSelected(){
     if(!selected)return;
     const [x,y,angle]=positionOf(selected,seconds()),[px,py]=toScreen(x,y),color=satellite?colors.bright[selected.group]:colors[selected.group];
@@ -375,7 +393,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     }
     ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
     if(!network)return;
-    const growing=drawRoute(time),{busy,fastest}=drawTrains(seconds(),step);
+    const growing=drawRoute(time)||drawJourney(time),{busy,fastest}=drawTrains(seconds(),step);
     drawSelected();
     const fading=drawLabels(step);drawBadges();
     if(flight||growing||busy||fading||(selected?focus<1:focus>0))wake();
@@ -562,6 +580,30 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
         reveal(train.x,train.y,levels.region*1.6);
       }
       if(changed){drawn=null;wake();}
+    },
+    showJourney(journey){
+      if((journey?.id??null)===(trip?.id??null))return;
+      trip=null;drawn=null;
+      if(journey){
+        const legs=[],stops=[],names=new Set();let length=0;
+        for(const {train:{index,calls,group},start,end} of journey.trains){
+          const points=[],along=[];
+          const add=(x,y)=>{along.push(points.length?along.at(-1)+Math.hypot(x-points.at(-1)[0],y-points.at(-1)[1]):0);points.push([x,y]);};
+          for(let i=start;i<=end;i+=3){
+            const way=i>start?index.path?.(calls[i-3],calls[i]):null,s=index.stations[calls[i]];
+            if(way)way.x.forEach((x,n)=>add(x,way.y[n]));else add(s[1],s[2]);
+            if(i===start||i===end)names.add(s[0]);
+          }
+          if(!stops.length)stops.push([...points[0],0]);
+          length+=along.at(-1);stops.push([...points.at(-1),length]);legs.push({group,points,along});
+        }
+        trip={id:journey.id,legs,stops,names,length};tripStart=performance.now();selected=null;station=null;follow=false;
+        const xs=legs.flatMap(l=>l.points.map(p=>p[0])),ys=legs.flatMap(l=>l.points.map(p=>p[1]));
+        let west=Infinity,east=-Infinity,south=Infinity,north=-Infinity;for(const x of xs){west=Math.min(west,x);east=Math.max(east,x);}for(const y of ys){south=Math.min(south,y);north=Math.max(north,y);}
+        const k=Math.min(levels.detail,(width-free.left-free.right-90)*1e6/Math.max(1,east-west),(height-free.top-free.bottom-90)*1e6/Math.max(1,north-south));
+        moved=true;flyTo(aim((west+east)/2,(south+north)/2,Math.max(minimum(),k)),700);onMove?.({moved,follow});
+      }
+      wake();
     },
     selectStation(place){
       selected=null;follow=false;station=place;drawn=null;

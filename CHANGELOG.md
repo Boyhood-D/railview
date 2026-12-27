@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
+- Three tabs: **Carte**, **Trajet** and **Favoris**, at the foot of the screen on phones.
+- Plan a journey between two stations, now or at another time: changes, platforms, walks between nearby stations, live delays and the whole way drawn on the map. A warning shows a missed or short change, with the next journeys from there. It is calculated on the device.
+- Keep stations, journeys and trains as favourites, with their next departures in view. Give them a name, change their order and turn a journey round. Stations already kept are still there.
+- Open without a connection after a first visit: the map, the timetable and the journeys stay on the device.
 - New opening in relief: light runs through the network, Switzerland rises under it, a train passes under the name, then the camera comes down to the exact place of the live map. It always plays to its end.
 
 ## 0.5.1
