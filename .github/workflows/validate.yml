@@ -13,4 +13,4 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-      - run: node --check web/app.js
+      - run: for file in web/*.js scripts/*.mjs; do node --check "$file"; done

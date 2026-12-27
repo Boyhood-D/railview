@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {existsSync,mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs';
+import {existsSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
 import {get} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -8,33 +8,50 @@ import {after,before,test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {gunzipSync} from 'node:zlib';
 import {compactServices,editionDays,operatingDays} from '../scripts/compact-services.mjs';
+import {parseRow} from '../scripts/gtfs.mjs';
 import {site} from '../scripts/serve.mjs';
+import {encodeTrips,simplify,delta} from '../scripts/web-data.mjs';
+import {families,trainArt,trainFamily} from '../web/art.js';
+import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
+import {createBorder,inside,mercator} from '../web/geo.js';
+import {matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
+import {pathIndex,sample} from '../web/paths.js';
+import {calculate,clock,countdown,createStations,departures,groupOf,rankStations,runs,searchable,searchStations,searchTrains,targetsFor,timeNow} from '../web/trains.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=file=>readFileSync(join(root,file),'utf8');
-const data=name=>JSON.parse(gunzipSync(readFileSync(join(root,'web/data',name+'.gz'))));
-const html=read('web/index.html'),app=read('web/app.js'),editions=JSON.parse(read('web/data/editions.json'));
+const manifest=JSON.parse(read('web/data/manifest.json')),{files,editions}=manifest;
+const data=name=>JSON.parse(gunzipSync(readFileSync(join(root,'web/data',files[name]))));
+const html=read('web/index.html'),modules=readdirSync(join(root,'web')).filter(name=>name.endsWith('.js'));
 
-// app.js starts on load, so its pure functions are taken from the source by name.
-function fromApp(...names){
-  const sources=names.map(name=>app.match(new RegExp('^function '+name+'\\(.*?^}|^function '+name+'\\(.*}$','ms'))[0]);
-  return Function(sources.join('\n')+'\nreturn {'+names+'};')();
-}
-
-test('every id used by the app exists once in the page',()=>{
+test('every id used by the scripts exists once in the page',()=>{
   const ids=[...html.matchAll(/ id="([^"]+)"/g)].map(match=>match[1]);
   assert.equal(new Set(ids).size,ids.length);
-  for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);
+  for(const name of modules)for(const [,id] of read('web/'+name).matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),name+': '+id);
 });
 
-test('local assets and the social image exist',()=>{
+test('local assets, icons and the social image exist',()=>{
   const assets=[...html.matchAll(/(?:href|src)="([^":#]+)"/g)].map(match=>match[1]);
-  assert.deepEqual(assets.sort(),['app.css','app.js']);
-  for(const file of assets)assert.ok(existsSync(join(root,'web',file)),file);
+  const icons=JSON.parse(read('web/app.webmanifest')).icons.map(icon=>icon.src);
+  assert.ok(assets.includes('app.webmanifest')&&icons.length>2);
+  for(const file of [...assets,...icons])assert.ok(existsSync(join(root,'web',file)),file);
   const image=html.match(/og:image" content="https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/([^"]+)"/)[1];
   assert.ok(existsSync(join(root,image)));
   assert.match(html,/<meta name="description" content="[^"]{50,}">/);
-  assert.match(html,/<link rel="icon" href="data:image\/svg\+xml,/);
+  assert.match(html,/Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self';/);
+});
+
+test('both themes define the same colours with enough contrast',()=>{
+  const css=read('web/app.css'),tokens=block=>Object.fromEntries([...block.matchAll(/--([\w-]+):(#[0-9a-f]{6})\b/g)].map(([,name,value])=>[name,value]));
+  const light=tokens(css.match(/:root\{([^}]*)\}/)[1]),dark=tokens(css.match(/:root\[data-theme=dark\]\{([^}]*)\}/)[1]);
+  assert.deepEqual(Object.keys(light).sort(),Object.keys(dark).sort());
+  const luminance=color=>[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
+  const contrast=(a,b)=>{const [x,y]=[luminance(a),luminance(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05);};
+  for(const [theme,t] of [['light',light],['dark',dark]]){
+    for(const ink of ['text','muted','good','late'])for(const ground of ['panel','raised'])assert.ok(contrast(t[ink],t[ground])>=4.5,theme+' '+ink+' on '+ground+': '+contrast(t[ink],t[ground]).toFixed(2));
+    for(const group of ['long','regional','suburban'])assert.ok(contrast(t[group],t.casing)>=4.5&&contrast(t[group],t.land)>=4.5&&contrast(t[group],t.water)>=3,theme+' '+group);
+    assert.ok(contrast(t['on-action'],t.action)>=4.5&&contrast(t.text,t.halo)>=4.5&&contrast(t.muted,t.halo)>=4.5&&contrast(t.muted,t.outside)>=4.5,theme);
+  }
 });
 
 test('the standalone page contains everything it needs',()=>{
@@ -43,19 +60,50 @@ test('the standalone page contains everything it needs',()=>{
     const output=join(directory,'RailView.html');
     execFileSync(process.execPath,[join(root,'scripts/bundle-web.mjs'),join(root,'web'),output]);
     const page=readFileSync(output,'utf8');
-    assert.doesNotMatch(page,/fetch\('data\/|src="app\.js"|href="app\.css"/);
-    assert.equal(page.match(/<script/g).length,1);
+    assert.doesNotMatch(page,/ src="[^"]+\.js"|href="app\.css"|^import |Content-Security-Policy/m);
     const embedded=JSON.parse(page.match(/const embedded = (\{.*\});/)[1]);
     assert.deepEqual(Object.keys(embedded).sort(),readdirSync(join(root,'web/data')).sort());
     for(const [name,content] of Object.entries(embedded))
       assert.ok(Buffer.from(content,'base64').equals(readFileSync(join(root,'web/data',name))),name);
+    const script=join(directory,'page.mjs');
+    writeFileSync(script,page.match(/<script type="module">([\s\S]*)<\/script>/)[1]);
+    execFileSync(process.execPath,['--check',script]);
   }finally{rmSync(directory,{recursive:true,force:true});}
 });
 
-test('the map has a border and rail lines',()=>{
-  const network=data('network');
-  assert.ok(network.b.length>0&&network.r.length>3000);
-  for(const line of [...network.b,...network.r])assert.ok(line.length>=4&&line.length%2===0);
+test('published scripts carry one shared version',()=>{
+  const directory=mkdtempSync(join(tmpdir(),'railview-'));
+  try{
+    execFileSync(process.execPath,[join(root,'scripts/stamp.mjs'),join(root,'web'),directory]);
+    const versions=new Set();
+    for(const name of ['index.html',...modules])
+      for(const [,file,version] of readFileSync(join(directory,name),'utf8').matchAll(/["']\.?\/?([\w-]+\.(?:js|css))(\?v=\w+)?["']/g)){assert.ok(version,name+': '+file);versions.add(version);}
+    assert.equal(versions.size,1);
+  }finally{rmSync(directory,{recursive:true,force:true});}
+});
+
+const network=decodeNetwork(data('network')),border=createBorder(network.border);
+test('the map has a border, lakes and rail lines',()=>{
+  assert.ok(network.border.length>0&&network.lakes.length>50&&network.rails.length>3000);
+  for(const line of [...network.border,...network.lakes,...network.rails])assert.ok(line.length>=4&&line.length%2===0&&line.every(Number.isFinite));
+  const at=(lon,lat)=>inside(border,lon*1e6,mercator(lat*1e6));
+  assert.deepEqual([at(7.4391,46.9488),at(6.1424,46.2102),at(8.9396,46.0055),at(7.7528,48.585),at(9.19,45.4642)],[true,true,true,false,false]);
+});
+
+test('simplified lines keep their ends and stay within the tolerance',()=>{
+  const line=[];for(let i=0;i<400;i++)line.push(8000000+i*40,47000000+Math.round(Math.sin(i/25)*900));
+  const short=simplify(line,1);
+  assert.ok(short.length<line.length/2);
+  assert.deepEqual([...short.slice(0,2),...short.slice(-2)],[...line.slice(0,2),...line.slice(-2)]);
+  for(let i=0;i<line.length;i+=2){
+    let best=Infinity;
+    for(let j=2;j<short.length;j+=2){
+      const kx=.1113*Math.cos(47*Math.PI/180),ky=.1111,ax=(line[i]-short[j-2])*kx,ay=(line[i+1]-short[j-1])*ky,bx=(short[j]-short[j-2])*kx,by=(short[j+1]-short[j-1])*ky;
+      const t=Math.max(0,Math.min(1,(ax*bx+ay*by)/(bx*bx+by*by)));best=Math.min(best,Math.hypot(ax-t*bx,ay-t*by));
+    }
+    assert.ok(best<1.05,'point '+i/2+' moved by '+best);
+  }
+  assert.deepEqual(undelta(delta(line)),line);
 });
 
 for(const [position,edition] of editions.entries())test('timetable '+edition.year+' is coherent',()=>{
@@ -64,12 +112,12 @@ for(const [position,edition] of editions.entries())test('timetable '+edition.yea
     assert.equal(edition.first,new Date(next).toISOString().slice(0,10));
   }
   const {services,stations}=data('index-'+edition.year);
-  for(const [name,lon,lat] of stations)assert.ok(name&&Number.isInteger(lon)&&Number.isInteger(lat));
+  for(const [name,lon,lat,platform,number] of stations)assert.ok(name&&Number.isInteger(lon)&&Number.isInteger(lat)&&typeof platform==='string'&&Number.isInteger(number));
   const used=new Set();
   edition.buckets.forEach((count,bucket)=>{
-    const file='trips-'+edition.year+'-'+bucket;
-    if(!count){assert.ok(!existsSync(join(root,'web/data',file+'.gz')));return;}
-    const trips=data(file);
+    const name='trips-'+edition.year+'-'+bucket;
+    if(!count){assert.ok(!files[name]);return;}
+    const trips=decodeTrips(data(name));
     assert.equal(trips.length,count);
     assert.equal(new Set(trips.map(trip=>trip[0])).size,count);
     for(const [id,,,service,calls] of trips){
@@ -85,8 +133,20 @@ for(const [position,edition] of editions.entries())test('timetable '+edition.yea
   assert.equal(new Set(services.map(service=>operatingDays(service,days).join(''))).size,services.length,'duplicate services');
 });
 
+test('trip tables decode to the original rows',()=>{
+  const rows=[[3,'IC1',713,0,[0,100,160,1,400,400,2,900,960]],[4,'S3',18300,1,[2,86300,86400,1,86700,86710]],[9,'IC1',715,0,[0,3700,3760,1,4000,4000,2,4500,4560]]];
+  const encoded=JSON.parse(JSON.stringify(encodeTrips(rows)));
+  assert.equal(encoded.routes.length,2);assert.equal(encoded.rhythms.length,2);
+  assert.deepEqual(decodeTrips(encoded),rows);
+  assert.deepEqual(decodeTrips(encoded,service=>service===1),[rows[1]]);
+});
+
+test('timetable rows with quotes and commas are read',()=>{
+  assert.deepEqual(parseRow('"8503000:0:3","Zürich, HB",8.54,"a ""b"""'),['8503000:0:3','Zürich, HB','8.54','a "b"']);
+  assert.equal(parseRow('"open'),null);
+});
+
 test('exceptions override the weekly calendar',()=>{
-  const {runs}=fromApp('runs');
   // Mondays and Sundays of January 2026, without Monday 12 and with Tuesday 13.
   const services=[['2026-01-01','2026-01-31',0b1000001,{'20260112':0,'20260113':1,'20260202':1}]];
   const on=day=>runs(services,0,day);
@@ -95,7 +155,6 @@ test('exceptions override the weekly calendar',()=>{
 });
 
 test('compacting services keeps every operating day',()=>{
-  const {runs}=fromApp('runs');
   const [first,last]=['2025-12-14','2026-12-12'],days=editionDays(first,last);
   let seed=7;
   const random=limit=>(seed=seed*48271%2147483647)%limit;
@@ -111,10 +170,69 @@ test('compacting services keeps every operating day',()=>{
   for(const [id,,,service] of trips)for(const {iso} of days)assert.equal(runs(compact,service,iso),runs(services,id,iso));
 });
 
-test('clock wraps after midnight and search ignores accents',()=>{
-  const {clock,searchable}=fromApp('clock','searchable');
+test('times, search and train kinds',()=>{
   assert.deepEqual([0,3599,86400+3660].map(clock),['00:00','00:59','01:01']);
+  assert.deepEqual([-5,59,60,3599,3660].map(countdown),['maintenant','maintenant','1 min','59 min','1 h 01']);
   assert.equal(searchable('Zürich HB → Genève'),'zurich hb → geneve');
+  assert.equal(searchable('IC 1'),'ic1');
+  assert.deepEqual(['IC1','RE33','S3','R70','PE','TER','4012'].map(groupOf),['long','regional','suburban','regional','long','regional','regional']);
+  const winter=timeNow(new Date('2026-12-27T23:30:00Z')),summer=timeNow(new Date('2027-07-01T10:00:00Z'));
+  assert.deepEqual([winter.day,winter.yesterday,winter.seconds],['2026-12-28','2026-12-27',1800]);
+  assert.deepEqual([summer.day,summer.seconds],['2027-07-01',43200]);
+  for(const line of ['IC1','IC5','IC2','ICE','TGV','RJX','NJ','GEX','IR35','RE33','S3','R70','TER',''])assert.match(trainArt(trainFamily(line)),/^<svg[\s\S]*<\/svg>$/);
+  assert.equal(Object.keys(families).length,12);
+  assert.doesNotMatch(trainArt('tgv'),/style=|undefined|NaN/);
+});
+
+test('a complete day can be shown: trains on rails, stations, departures and live delays',()=>{
+  const edition=editions.at(-1),now={day:'',yesterday:'',seconds:17.25*3600};
+  now.day=new Date(Date.parse(edition.first)+40*86400000).toISOString().slice(0,10);now.yesterday=new Date(Date.parse(now.day)-86400000).toISOString().slice(0,10);
+  const index=data('index-'+edition.year);createStations(index);
+  const path=pathIndex(data('paths-'+edition.year),network.rails);
+  const at=seconds=>targetsFor({...now,seconds},editions).map(({day,offset,buckets})=>{
+    const trips=new Map();
+    for(const b of buckets)for(const trip of decodeTrips(data('trips-'+edition.year+'-'+b),service=>runs(index.services,service,day)))trips.set(trip[0],trip);
+    return {day,offset,index,path,trips:[...trips.values()]};
+  });
+  const sessions=at(now.seconds),trains=calculate(sessions,now,border);
+  assert.ok(trains.length>400&&trains.length<1200,String(trains.length));
+  assert.equal(new Set(trains.map(t=>t.key)).size,trains.length);
+  assert.ok(trains.every(t=>Number.isFinite(t.x)&&Number.isFinite(t.y)&&Number.isFinite(t.angle)&&t.destination&&t.next));
+  assert.ok(trains.filter(t=>t.way).length>trains.length*.9,'trains on rails');
+  // A decoded way starts and ends close to its stops: at most about a kilometre and a half, a large station.
+  for(const t of trains)if(t.way&&t.pos){
+    const [x,y]=sample(t.way,1);assert.ok(Math.hypot(x-t.to[1],y-t.to[2])<20000,t.line+' '+t.to[0]);
+  }
+  const night=calculate(at(600),{...now,seconds:600},border);
+  assert.ok(night.some(t=>t.day===now.yesterday),'trains of the day before after midnight');
+
+  const places=rankStations(sessions,border);
+  assert.equal(places[0].name,'Zürich HB');
+  assert.equal(searchStations(places,'geneve')[0].name,'Genève');
+  assert.ok(searchTrains(trains,'IC 1').slice(0,3).every(t=>t.line==='IC1'));
+  const list=departures(sessions,now,'Lausanne');
+  assert.ok(list.length>10&&list.every((d,i)=>d.time>=now.seconds&&(!i||d.time>=list[i-1].time)));
+
+  const train=trains.find(t=>t.line==='IC1'&&t.pos>3&&t.pos+6<t.calls.length),i=train.pos,station=index.stations[train.calls[i]];
+  const iso=seconds=>train.day+'T'+new Date(seconds*1000).toISOString().slice(11,19)+'+0100';
+  const [found]=matchBoard([{name:String(train.number).padStart(6,'0'),number:'1',stop:{departure:iso(train.calls[i+2]),delay:4,platform:'9',prognosis:{platform:null}}}],sessions,station[4]);
+  assert.equal(found.key,train.key);assert.equal(found.platforms[station[0]],'9');
+  const delayed=calculate(sessions,now,border,new Map([[train.key,found]])).find(t=>t.key===train.key);
+  assert.equal(delayed.times[delayed.pos+1]-delayed.calls[delayed.pos+1],240);
+  const passList=[];for(let j=0;j<train.calls.length;j+=3)passList.push({station:{id:String(index.stations[train.calls[j]][4])},departure:iso(train.calls[j+2]),arrival:null,delay:j<i?0:2,platform:'1',prognosis:{platform:null}});
+  const complete=matchTrip([{passList:passList.slice(0,1)},{passList,cancelled:false}],train);
+  assert.equal(complete.calls[1]-train.calls[1],0);assert.equal(complete.calls.at(-1)-train.calls.at(-1),120);
+  assert.equal(calculate(sessions,now,border,new Map([[train.key,{...complete,cancelled:true}]])).some(t=>t.key===train.key),false);
+});
+
+test('delays shift stops without going back in time',()=>{
+  const calls=[0,0,0,1,600,660,2,900,900];
+  assert.deepEqual(shift(calls,[null,null,null]),calls);
+  assert.deepEqual(shift(calls,[null,2,null]),[0,120,120,1,720,780,2,1020,1020]);
+  const result=shift(calls,[10,0,0]);
+  assert.deepEqual(result,[0,600,600,1,600,660,2,900,900]);
+  assert.ok(shift(calls,[20,0,0]).filter((_,i)=>i%3).every((time,i,all)=>!i||time>=all[i-1]));
+  assert.equal(secondsOf('2026-12-28T00:10:00+0100','2026-12-27'),87000);
 });
 
 let base;
@@ -125,7 +243,7 @@ const request=path=>new Promise((done,fail)=>get({...base,path,agent:false},resp
 
 test('the local server only exposes the site',async()=>{
   for(const [path,type] of [['/','text/html'],['/app.js?x=1','text/javascript'],['/app.css','text/css'],
-    ['/data/editions.json','application/json'],['/data/network.gz','application/gzip']]){
+    ['/data/manifest.json','application/json'],['/data/'+files.network,'application/gzip'],['/icons/icon.svg','image/svg+xml'],['/app.webmanifest','application/manifest+json']]){
     const response=await request(path);
     assert.equal(response.statusCode,200,path);
     assert.ok(response.headers['content-type'].startsWith(type),path);
