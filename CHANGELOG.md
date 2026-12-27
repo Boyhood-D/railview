@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- See the coaches of SBB trains: how many, first or second class, seats, restaurant, bikes, wheelchair spaces, family and business zones, and toilets where they are documented. Coupled trains show every set, and coaches that leave on the way say so.
+- See how full a train should be, in first and second class and for each section, for SBB, BLS, Thurbo, SOB and Zentralbahn.
+
 ## 0.6.0
 
 - Three tabs: **Carte**, **Trajet** and **Favoris**, at the foot of the screen on phones.

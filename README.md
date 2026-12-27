@@ -23,6 +23,7 @@
 | Every train running, long-distance to rack railway | Late trains marked on the map, with their minutes |
 | Next departures for every station | Expected times, platform changes, cancellations and other trains to the same place |
 | Nearest station and shareable links | Follow mode that keeps a train centered |
+| Coaches of SBB trains: class, seats, restaurant, bikes, wheelchairs | Expected crowding by class, section by section |
 | Journeys from A to B, now or later, drawn on the map | Favorite stations, journeys and trains |
 
 **Follow a train.** Select **Suivre le train** to zoom in and keep it at the center of the map.
@@ -52,6 +53,7 @@ RailView reads the official Swiss timetable, refreshed twice a week, and finds t
 - Positions are calculated, not measured by GPS. Trains without live data follow the timetable.
 - Live delays come from a free shared service. RailView asks it for a few stations at a time, so not every train has a live delay.
 - No account, no advertising and no tracking. Your coordinates and your favorites stay on your device. To show delays, the page asks transport.opendata.ch about the stations and trains on display, and satellite images come from swisstopo.
+- Coaches are the planned ones, or those of the previous timetable until the new list is published. Their order and direction can change, and the crowding is a forecast for each class, not for each coach.
 - Journeys use trains and short walks between nearby stations only: no bus, tram or boat. The time needed to change is an estimate.
 - The drawings are simplified from photographs. Names and colours belong to their companies, which are not connected with this project.
 - Only passenger trains in the bundled timetable appear, while they are inside Switzerland.
