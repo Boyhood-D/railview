@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.6
+
+- The name no longer appears a second time over the map when a link opens a train or a station.
+- The opening plays at every visit again, without the ten-minute rule of 0.8.5.
+
 ## 0.8.5
 
 - The opening no longer plays again when the page is reloaded within ten minutes, by the phone or by hand.
