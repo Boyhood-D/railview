@@ -20,7 +20,7 @@
 | Map | Trains |
 | --- | --- |
 | The Swiss rail network and its stations | Estimated positions, updated every three seconds |
-| Zoom and recenter controls | Search by station, line or destination |
+| Zoom with the buttons, the wheel or two fingers | Search by station, line or destination |
 | Labels limited to the selected train's stops | Next stop, upcoming stops and scheduled times |
 | Works in any modern browser | Follow mode that keeps a train centered |
 
@@ -49,7 +49,7 @@ RailView reads the bundled Swiss timetable, finds the trains running now, and es
 JavaScript · Canvas · GTFS · Node.js 22 or later
 
 ```sh
-npm start
+npm start    # serves web/ at http://127.0.0.1:4173
 npm test
 ```
 

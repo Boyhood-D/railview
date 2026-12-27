@@ -1,5 +1,7 @@
 # Data and coverage
 
+The website uses the rail geometries, the national border and the 2026 and 2027 timetables below. It does not use live data. Real-time forecasts, service alerts, train formations, populated places and track-following positions belong to the earlier Windows version in `desktop/`.
+
 - Rail geometries come from the Federal Office of Transport (FOT), [Swiss railway network](https://www.bav.admin.ch/de/schienennetz-id-981). The release map includes all 3,486 features in the downloaded Segment layer, including standard, narrow-gauge and rack infrastructure represented by that dataset. Source snapshot reports 25 October 2026.
 - The national outline and location labels come from [swissBOUNDARIES3D](https://www.swisstopo.admin.ch/en/landscape-model-swissboundaries3d) and [swissNAMES3D](https://opendata.swiss/en/dataset/swissnames3d), © swisstopo. RailView includes 55,013 populated places, progressively reveals labels and hides collisions. The geometry is converted from LV95 using the Swiss approximation formula and simplified at screen scale when drawn.
 - [Swiss timetable 2026](https://data.opentransportdata.swiss/en/dataset/timetable-2026-gtfs2020) and [Swiss timetable 2027](https://data.opentransportdata.swiss/en/dataset/timetable-2027-gtfs2020) are published by Business office SKI for the Federal Office of Transport. The optional packaged snapshots contain only timetable rail rows from the exports dated 2 December 2026. Import a newer GTFS ZIP when available.
@@ -20,3 +22,20 @@ node desktop/import-map.mjs railway.gpkg names.csv boundaries.gpkg desktop/map.g
 
 - The Swiss boundary dataset filters each estimated position. An international service is displayed only while its estimated position is inside Switzerland.
 - The map recalculates positions every three seconds using the latest timetable and prediction data. The official forecast feed is polled every 35 seconds by default to stay below its limit of two requests per minute.
+
+## Regenerate the website data
+
+Place `Swiss timetable 2026.rail` and `Swiss timetable 2027.rail`, exported by the Windows version, in one folder and run:
+
+```text
+node scripts/prepare-web-data.mjs . path/to/rail-folder web/data
+```
+
+The files in `web/data/` are gzip-compressed JSON:
+
+- `editions.json` lists each timetable year, its dates and the number of trips per six-hour bucket.
+- `index-YEAR.gz` holds the stations `[name, longitude, latitude, platform]` and the services `[first day, last day, weekday bits from Monday, exceptions]`. Coordinates are in millionths of a degree.
+- `trips-YEAR-BUCKET.gz` holds `[id, line, number, service, calls]`, where `calls` repeats station, arrival and departure in seconds.
+- `network.gz` holds the border rings and the rail lines.
+
+`scripts/compact-services.mjs` merges services that run on the same days and stores each with the fewest exceptions. The preparation script applies it. It can also be run on an existing folder: `node scripts/compact-services.mjs web/data`.
