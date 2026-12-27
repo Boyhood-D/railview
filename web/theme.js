@@ -20,17 +20,22 @@
   window.railviewSettings={get:name=>settings[name],set(name,value){
     if(!choices[name]?.includes(value))return;
     settings[name]=value;size();
+    if(name==='opening')try{sessionStorage.removeItem('railview-opened');}catch{}
     try{localStorage.setItem('railview-settings',JSON.stringify(settings));}catch{}
   }};
   size();
   // The opening animation hides the page only while scripts run, and never for more than a few seconds.
   const root=document.documentElement;
-  if(settings.opening==='on')root.classList.add('opening');
+  // A phone can load the page again by itself: the opening does not play twice within ten minutes in the same tab.
+  let again=false;
+  try{const age=Date.now()-(sessionStorage.getItem('railview-opened')??NaN);again=age>=0&&age<6e5;}catch{}
+  if(settings.opening==='on'&&!again)root.classList.add('opening');
   // A page prepared in advance or opened in a background tab waits to be seen before it starts.
   window.railviewSeen=new Promise(done=>{
     const seen=()=>{
       if(document.visibilityState!=='visible')return;
       document.removeEventListener('visibilitychange',seen);
+      if(root.classList.contains('opening'))try{sessionStorage.setItem('railview-opened',Date.now());}catch{}
       const waited=root.classList.contains('unseen');
       root.classList.remove('unseen');setTimeout(()=>root.classList.remove('opening'),12000);
       done(waited?performance.now():null);
