@@ -26,7 +26,7 @@ const joined=order.map(file=>{
 }).join('\n');
 const files=Object.fromEntries(readdirSync(join(directory,'data')).map(name=>[name,readFileSync(join(directory,'data',name)).toString('base64')]));
 const script='const embedded = '+JSON.stringify(files)+';\n'+swap(joined,
-  "await fetch('data/'+path,{cache:cacheMode,signal:AbortSignal.timeout(30000)})",
+  "await fetch('data/'+path,{cache:cacheMode,signal:AbortSignal.timeout(120000)})",
   'new Response(Uint8Array.from(atob(embedded[path]),c=>c.charCodeAt(0)))');
 const icon='data:image/svg+xml;base64,'+readFileSync(join(directory,'icons/icon.svg')).toString('base64');
 let html=load('index.html').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/,'').replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>\n/g,'');

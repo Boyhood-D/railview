@@ -13,6 +13,7 @@ import {readRail} from './gtfs.mjs';
 import {buildPaths} from './paths.mjs';
 import {encodeNetwork,encodeTrips,simplify,writeSite} from './web-data.mjs';
 import {createBorder,inside} from '../web/geo.js';
+import {timeNow} from '../web/trains.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const network={borders:[],lakes:[],lines:[]};
@@ -31,7 +32,7 @@ function bucketsOf(trips){
 }
 // A trip matters when a stop, or the way between two stops, is in Switzerland.
 function crossesSwitzerland(stations){
-  const at=stations.map(({row})=>inside(border,row[1],row[2])),pairs=new Map();
+  const at=stations.map(({row,number})=>inside(border,row[1],row[2])||String(number).startsWith('85')&&number>=8500000),pairs=new Map();
   return ({4:calls})=>{
     for(let i=0;i<calls.length;i+=3)if(at[calls[i]])return true;
     for(let i=3;i<calls.length;i+=3){
@@ -68,7 +69,8 @@ function edition(archive,data){
 }
 async function download(year,directory){
   const response=await fetch('https://data.opentransportdata.swiss/en/dataset/timetable-'+year+'-gtfs2020/permalink');
-  if(!response.ok)return null;
+  if(response.status===404)return null; // The next timetable is not published yet.
+  if(!response.ok)throw Error('Timetable '+year+': the server answered '+response.status);
   const file=join(directory,year+'.zip');
   await pipeline(Readable.fromWeb(response.body),createWriteStream(file));
   return file;
@@ -90,5 +92,7 @@ try{
   const data={network:encodeNetwork({b:network.borders,l:network.lakes,r:network.lines.map(line=>line.points)},0)},editions=[];
   for(const archive of archives)editions.push(await edition(archive,data));
   editions.sort((a,b)=>a.year-b.year);
+  const today=timeNow().day;
+  if(process.argv.length<3&&!editions.some(e=>today>=e.first&&today<=e.last))throw Error('No timetable covers today: nothing was replaced');
   writeSite(join(root,'web/data'),data,editions);
 }finally{rmSync(directory,{recursive:true,force:true});}
