@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.2
+
+- The small train beside “où allons-nous ?” now pulls its coaches, which fade towards the words.
+
 ## 0.14.1
 
 - The small train beside “où allons-nous ?” is now whole, and it rolls: the track runs under it. It stands still when animations are reduced.
