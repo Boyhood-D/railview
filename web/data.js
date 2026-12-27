@@ -4,7 +4,7 @@ import {mercator} from './geo.js';
 const cache=new Map();
 let manifest;
 async function request(path,cacheMode){
-  const response=await fetch('data/'+path,{cache:cacheMode,signal:AbortSignal.timeout(30000)});
+  const response=await fetch('data/'+path,{cache:cacheMode,signal:AbortSignal.timeout(120000)});
   if(!response.ok)throw Object.assign(Error('Data request failed'),{status:response.status});
   return response;
 }
@@ -44,7 +44,7 @@ export function decodeNetwork({b,l,r}){
   };
   return {border:b.map(decode),lakes:l.map(decode),rails:r.map(decode)};
 }
-// Rebuilds [id, line, number, service, calls] for the accepted services; calls repeats station, arrival, departure.
+// Rebuilds [id, line, number, service, calls, company] for the accepted services; calls repeats station, arrival, departure.
 export function decodeTrips({lines,routes,rhythms,columns},accept=()=>true){
   const [ids,lineIds,numbers,services,routeIds,starts,rhythmIds]=columns,rows=[];
   let id=0;
@@ -58,7 +58,8 @@ export function decodeTrips({lines,routes,rhythms,columns},accept=()=>true){
       calls[3*i+1]=time+=times[2*i];
       calls[3*i+2]=time+=times[2*i+1];
     }
-    rows.push([id,lines[lineIds[n]],numbers[n],services[n],calls]);
+    const [line,owner]=lines[lineIds[n]];
+    rows.push([id,line,numbers[n],services[n],calls,owner]);
   }
   return rows;
 }

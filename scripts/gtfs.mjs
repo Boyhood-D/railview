@@ -59,15 +59,15 @@ const isoDate=value=>value.slice(0,4)+'-'+value.slice(4,6)+'-'+value.slice(6);
 
 export async function readRail(path){
   const zip=await openZip(path),routes=new Map(),trips=new Map(),stops=new Map(),services=[],serviceIds=new Map();
-  await readTable(zip,'routes.txt',['route_id','route_type','route_short_name','route_long_name'],([id,type,short,long])=>{
-    if(type&&isRail(Number(type)))routes.set(id,short||long);
+  await readTable(zip,'routes.txt',['route_id','route_type','route_short_name','route_long_name','agency_id'],([id,type,short,long,agency])=>{
+    if(type&&isRail(Number(type)))routes.set(id,[short||long,agency]);
   });
   const service=id=>{
     if(!serviceIds.has(id)){serviceIds.set(id,services.length);services.push(['','',0,{}]);}
     return serviceIds.get(id);
   };
   await readTable(zip,'trips.txt',['trip_id','route_id','service_id','trip_short_name'],([id,route,sid,number])=>{
-    if(routes.has(route))trips.set(id,{line:routes.get(route),number:/^\d+$/.test(number)?Number(number):0,service:service(sid),calls:[]});
+    if(routes.has(route))trips.set(id,{line:routes.get(route)[0],owner:routes.get(route)[1],number:/^\d+$/.test(number)?Number(number):0,service:service(sid),calls:[]});
   });
   await readTable(zip,'stops.txt',['stop_id','stop_name','stop_lon','stop_lat','platform_code','didok'],([id,name,lon,lat,platform,didok])=>{
     if(lon&&lat)stops.set(id,{id,number:Number(didok)||0,row:[name,Math.round(lon*1e6),Math.round(lat*1e6),platform]});
@@ -96,7 +96,7 @@ export async function readRail(path){
     return !lastKeep;
   }});
   const stations=new Map(),list=[];
-  for(const {line,number,service,calls} of trips.values()){
+  for(const {line,owner,number,service,calls} of trips.values()){
     if(calls.length<2)continue;
     calls.sort((a,b)=>a[0]-b[0]);
     const flat=[];
@@ -104,7 +104,7 @@ export async function readRail(path){
       if(!stations.has(station))stations.set(station,stations.size);
       flat.push(stations.get(station),arrival,departure);
     }
-    list.push([list.length,line,number,service,flat]);
+    list.push([list.length,line,number,service,flat,owner]);
   }
   if(!list.length||first>last)throw Error('No usable rail timetable in '+path);
   return {first:isoDate(first),last:isoDate(last),services,stations:[...stations.keys()],trips:list};
