@@ -44,7 +44,14 @@ export function groupOf(line){
   return longDistance.has(type)?'long':type==='S'||type==='SN'?'suburban':'regional';
 }
 // Accents, case, punctuation, the space in "IC 1" and the spelling of Saint are ignored.
+// The same few thousand names come back at each letter: what they become is remembered.
+const plain=new Map();
 export function searchable(text){
+  let found=plain.get(text);
+  if(found===undefined)plain.set(text,found=simplify(text));
+  return found;
+}
+function simplify(text){
   return text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
     .replace(/\b(saint|sainte|sankt|santa|san|ste)\b/g,'st').replace(/\bhbf\b/g,'hb').replace(/([a-z]) (?=\d)/g,'$1');
 }
@@ -54,7 +61,7 @@ const otherNames={bale:'basel',basle:'basel',basilea:'basel',berne:'bern',berna:
   sitten:'sion',siders:'sierre',zoug:'zug',glaris:'glarus',bellinzone:'bellinzona',morat:'murten',neuenburg:'neuchatel',delsberg:'delemont',losanna:'lausanne',milan:'milano',
   'zurich aeroport':'zurich flughafen','zurich airport':'zurich flughafen','geneva airport':'geneve aeroport'};
 function spellings(query){
-  const text=searchable(query);
+  const text=simplify(query);
   if(!text)return [];
   const others=Object.entries(otherNames).filter(([name])=>name===text||(text.length>2&&name.startsWith(text))||text.startsWith(name+' '))
     .map(([name,official])=>[name===text,text.startsWith(name)?official+text.slice(name.length):official]);

@@ -372,7 +372,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
         if(away>.25){const part=away>2&&!calm.matches?1-Math.exp(-step/90):1;camera.x+=(next.x-camera.x)*part;camera.y+=(next.y-camera.y)*part;if(zoom)[zoom.x,zoom.y]=toWorld(zoom.px,zoom.py);cameraChanged();}
       }
     }
-    const still=ground.follow(camera,rested&&!flight&&!zoom,flight?.to??(zoom?cameraOf(zoom,zoom.k):null));
+    const still=ground.follow(camera,rested&&!flight&&!zoom,flight?.to??(zoom?cameraOf(zoom,zoom.k):null),follow&&Boolean(selected));
     // The names are chosen again as the scale changes, so that they never pile up.
     if(still.fresh||relabel||Math.abs(Math.log(camera.k/labelled))>.12){relabel=false;labelled=camera.k;layoutLabels();}
     ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);

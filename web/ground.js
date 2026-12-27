@@ -249,7 +249,9 @@ export function createGround(){
     },
     renew(){stale=true;job=null;under.view=null;},
     // One frame: the sheets follow the camera, and the next one goes on. Says whether there is more to do.
-    follow(camera,rest,goal){
+    follow(camera,rest,goal,steady=false){
+      // Behind a followed train the sheet slides with the map: it is drawn again after 24 pixels, not at each step.
+      const good=view=>same(view,camera)||steady&&view.k===camera.k&&Math.hypot(...offset(view,camera).slice(0,2))<24;
       if(!home)return {fresh:false,busy:false};
       // A slow device draws fewer frames: each one takes a larger part of the work.
       const now=performance.now(),beat=Math.max(16,Math.min(100,last?now-last.time:16));let fresh=false;
@@ -264,10 +266,10 @@ export function createGround(){
         if(satellite)placePictures(front.view);
       }
       if(fading&&now>=fading){fading=0;back.canvas.style.opacity=0;}
-      if(rest&&job&&job.layer===back&&!same(job.view,camera)&&covers(front.view,camera))job=null;
+      if(rest&&job&&job.layer===back&&!good(job.view)&&covers(front.view,camera))job=null;
       if(!job&&!fading){
         const f=camera.k/front.view.k,near=goal&&Math.abs(Math.log(goal.k/camera.k))<.3;
-        if(rest?!same(front.view,camera):!near&&(f>1.25||f<.85||!covers(front.view,camera,Math.min(width,height)*.1)))start(rest?camera:ahead(camera,goal));
+        if(rest?!good(front.view):!near&&(f>1.25||f<.85||!covers(front.view,camera,Math.min(width,height)*.1)))start(rest?camera:ahead(camera,goal));
         // The end of the movement is known: its sheet is ready when the map gets there.
         else if(near&&!same(front.view,goal))start(goal);
         else if(rest&&!under.view&&network)start(home,under);
@@ -281,7 +283,7 @@ export function createGround(){
       place(front.canvas,front.view,camera);if(back.view)place(back.canvas,back.view,camera);
       if(tileView){place(tiles,tileView,camera);place(floor,home,camera);}
       const bare=Boolean(under.view)&&!covers(front.view,camera);under.canvas.style.opacity=bare?1:0;if(bare)place(under.canvas,under.view,camera);
-      return {fresh,busy:Boolean(fading)||Boolean(job&&!job.done)||(rest&&!same(front.view,camera))};
+      return {fresh,busy:Boolean(fading)||Boolean(job&&!job.done)||(rest&&!good(front.view))};
     }
   };
 }
