@@ -9,7 +9,8 @@ import {drawCoaches} from './coaches.js';
 import {describe} from './journeys.js';
 import {createPages,dateOf,shortDay} from './pages.js';
 import {createMap} from './map.js';
-import {calm,levels} from './ground.js';
+import {levels} from './ground.js';
+import {answerTouch,calm,curves,dropPage,glide,keepPage,leavePage,slideThumb} from './motion.js';
 import {createSheet} from './sheet.js';
 import {companyOf,liveryOf,trainArt} from './art.js';
 import {liveries} from './liveries.js';
@@ -42,7 +43,12 @@ const map=createMap({
   }
 });
 const sheet=createSheet({onChange:free=>map.setFree(free)});
-const live=createLive({sessions:()=>sessions,wanted:liveJobs,onChange:()=>update()});
+const live=createLive({sessions:()=>sessions,wanted:liveJobs,onChange:()=>refresh()});
+// A row drawn again under a finger would lose the tap: news waits until the finger is up.
+let pressing=false,waiting=false;
+function refresh(){if(pressing)waiting=true;else update();}
+addEventListener('pointerdown',()=>{pressing=true;},{capture:true,passive:true});
+for(const type of ['pointerup','pointercancel'])addEventListener(type,()=>setTimeout(()=>{pressing=false;if(waiting){waiting=false;update();}}),{capture:true,passive:true});
 const settings=window.railviewSettings;
 const pages=createPages({problem:()=>problem,rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,sessions:()=>sessions,place:name=>byName.get(name),editions:()=>editions,
   loadSessions:(targets,used)=>loadSessions(targets,used),loadNumber,openRules(){
@@ -113,17 +119,24 @@ function show(target,direction=1){
   // A list that stays where it is keeps its place and is not drawn as new.
   const kept=same(first,main())&&(left||split),origin=!left&&!split&&direction>0&&['train','station','journey'].includes(target.name)?placeOf(tapped):null;
   const beside=$('detail'),leaving=split&&!left?$(sections[before.name]):null;
+  // The page that leaves goes on moving while the new one comes.
+  const turning=!kept&&!leaving&&sections[first.name]!==sections[main().name],gone=turning?$(sections[first.name]):null,from=tapped?.getBoundingClientRect();
+  dropPage();if(turning)keepPage(gone,$('scroller'));
   clearTimeout(closing);beside.classList.toggle('on',Boolean(left));
   const settle=()=>{for(const name of details){const place=left&&name===view.name?$('detail-scroller'):$('scroller'),section=$(name);if(section.parentElement!==place)place.append(section);}};
   if(leaving&&target.name!==before.name)closing=setTimeout(()=>{leaving.hidden=true;settle();},calm.matches?0:240);else settle();
-  for(const [name,id] of Object.entries(sections))if($(id)!==leaving||name===target.name)$(id).hidden=!shown(name);
+  for(const [name,id] of Object.entries(sections))if($(id)!==leaving||name===target.name)$(id).hidden=!shown(name)&&!$(id).classList.contains('gone');
   if(tabs.includes(main().name))tab=main().name;
   for(const b of document.querySelectorAll('[data-tab]')){if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
-  if(tab!==opened&&!calm.matches)document.querySelector(`[data-tab=${tab}] svg`).animate([{transform:'scale(.82)'},{transform:'scale(1.08)'},{transform:'none'}],{duration:340,easing:'cubic-bezier(.23,1,.32,1)'});
+  if(tab!==opened&&!calm.matches)document.querySelector(`[data-tab=${tab}] svg`).animate([{transform:'scale(.8)'},{transform:'none'}],{duration:520,easing:curves.spring});
+  $('open-options').setAttribute('aria-expanded',target.name==='options');
+  const field=$('finder').hidden,typing=main().name==='search';
   if(!shown('favourites'))pages.leave();
   $('finder').hidden=!['home','search'].includes(main().name);
   $('search').placeholder={from:'Gare de départ',to:'Gare d’arrivée'}[main().pick]??'Gare ou train';
-  $('leave-search').hidden=main().name!=='search';
+  if(typing&&$('leave-search').hidden&&!calm.matches){glide($('leave-search'),{opacity:0,transform:'scale(.6)'},{duration:420,easing:curves.spring});document.querySelector('.search').animate([{marginLeft:'-52px'},{marginLeft:0}],{duration:380,easing:curves.move});}
+  $('leave-search').hidden=!typing;
+  if(field&&!$('finder').hidden)glide($('finder'),{opacity:0,transform:'translateY(-10px)'});
   if((main().name==='home'&&first.name!=='home')||(target.name==='search'&&first.name!=='home'&&direction>0))$('search').value='';
   if(tabs.includes(target.name)&&before.name!==target.name)$('toast').classList.remove('on');
   if(!kept)$('scroller').scrollTop=0;
@@ -140,10 +153,17 @@ function show(target,direction=1){
   }
   if(target.name==='train'){map.showJourney(null);drawPortrait(target.train);const train=trains.find(t=>t.key===target.key);if(train)map.selectTrain(train,pathOf(train));}
   update(false);
-  if(left&&!split&&!calm.matches)beside.animate([{transform:'translateX(-56px) scale(.97)',opacity:0},{transform:'none',opacity:1}],{duration:460,easing:'cubic-bezier(.23,1,.32,1)'});
+  if(left&&!split&&!calm.matches){
+    // The second panel comes out of the row that was touched, and returns there when it closes.
+    const {top,height}=beside.getBoundingClientRect();
+    beside.style.transformOrigin=`-28px ${from?Math.max(0,Math.min(height,from.top+from.height/2-top)):height/3}px`;
+    beside.animate([{transform:'scale(.72)',opacity:0},{opacity:1,offset:.3},{transform:'none',opacity:1}],{duration:560,easing:curves.spring});
+  }
   if(left||!kept?before.name!==target.name||target.name==='train'||target.name==='station':false){
     const section=$(sections[target.name]);
-    section.animate(calm.matches?[{opacity:0},{opacity:1}]:[{opacity:0,transform:tabs.includes(target.name)&&tabs.includes(before.name)?'translateY(8px)':origin?'none':`translateX(${28*direction}px)`},{opacity:1,transform:'none'}],{duration:calm.matches?120:320,easing:'cubic-bezier(.32,.72,0,1)'});
+    // Between tabs, the pages move the way the tabs lie; deeper goes to the left, back to the right.
+    const side=tabs.includes(target.name)&&tabs.includes(before.name)?Math.sign(tabs.indexOf(target.name)-tabs.indexOf(before.name)):direction;
+    if(!left||split)glide(section,{opacity:0,...(origin?{}:{transform:`translateX(${48*side}px)`})},{duration:origin?260:420});
     if(origin&&!calm.matches)fly(origin,target.name);
     if(direction>0&&['station','train','journey'].includes(target.name))enter(section.querySelectorAll('.rows>li,.stops>li,.legs>li'));
     // At once, not in the next frame: a phone only opens its keyboard during the tap.
@@ -154,6 +174,10 @@ function show(target,direction=1){
       if(last&&!kept&&['side','full'].includes(sheet.stop()))$('scroller').scrollTop=last.scroll;
       // The focus moves once the panel has started, so opening stays fluid.
       requestAnimationFrame(()=>{if(view===target)(row??(['home','search'].includes(target.name)?null:section.querySelector('h2')))?.focus({preventScroll:true});});
+    }
+    if(turning){
+      const row=direction<0&&['train','journey'].includes(before.name)?rowOf(visits[depth])?.closest('li'):null,box=row?.getBoundingClientRect(),list=$('scroller').getBoundingClientRect();
+      leavePage({x:origin?0:-34*side,...(box&&box.top>=list.top-8&&box.bottom<=list.bottom?{row,card:gone.querySelector('.next,.overview')}:{})});
     }
   }else if(split&&!left){
     // The page on the right has closed: the focus returns to the row that opened it.
@@ -228,6 +252,7 @@ function stationRow(place){
     else open({name:'station',station:place.name});
   })};
 }
+let allLate=false;
 function drawHome(){
   const visible=map.counts().visible,known=trains.filter(t=>t.live&&(filter==='all'||t.group===filter)).length;
   roll($('total'),sessions.length?visible:null);
@@ -237,7 +262,9 @@ function drawHome(){
   $('summary-late').hidden=!delayed.length;text($('summary-late'),delayed.length+' en retard');
   $('delayed-block').hidden=!delayed.length;
   text($('delayed-count'),String(delayed.length));
-  fill($('delayed'),delayed.slice(0,5),t=>t.key,trainRow);
+  fill($('delayed'),allLate?delayed:delayed.slice(0,5),t=>t.key,trainRow);
+  $('delayed-all').hidden=delayed.length<6;text($('delayed-all'),allLate?'Réduire':'Voir les '+delayed.length+' retards');
+  text($('delayed-note'),known?'Retards connus en direct pour '+known+(known>1?' trains':' train')+' sur '+trains.filter(t=>filter==='all'||t.group===filter).length+'.':'');
   const near=map.placesInView(sheet.stop()==='side'?Math.max(6,Math.floor((innerHeight-430)/57)):6);$('nearby-block').hidden=!near.length;
   fill($('nearby'),near,p=>p.name,stationRow);
 }
@@ -417,7 +444,9 @@ function drawFollow(){
   text($('follow'),followed?'Arrêter le suivi':'Suivre le train');$('follow').setAttribute('aria-pressed',followed);
   // On the map, one button puts the open train in the middle or lets it go.
   const centre=$('centre'),name=followed?'Décentrer le train':'Centrer le train';
-  centre.hidden=view.name!=='train'||$('follow').hidden;centre.setAttribute('aria-pressed',followed);centre.setAttribute('aria-label',name);centre.title=name;
+  const absent=centre.hidden,alone=$('recentre').hidden;centre.hidden=view.name!=='train'||$('follow').hidden;
+  if(absent&&!centre.hidden&&!alone&&!calm.matches)centre.animate([{height:0,opacity:0},{height:'48px',opacity:1}],{duration:320,easing:curves.move});
+ centre.setAttribute('aria-pressed',followed);centre.setAttribute('aria-label',name);centre.title=name;
   $('recentre-block').hidden=centre.hidden&&$('recentre').hidden;
 }
 function drawStatus(){
@@ -465,11 +494,11 @@ function liveJobs(){
   for(const open of [view,left])if(open)jobs.push(...pages.jobs(open,timeNow()));
   const close=map.camera().k>=levels.region*1.5;
   if(close)for(const place of map.placesInView(3))jobs.push({id:'s'+place.number,station:place.number,every:150});
-  // The service allows about ten thousand requests a day: one every ten seconds goes round the country in five minutes.
+  // The service allows about ten thousand requests a day: one every ten seconds goes round thirty stations in five minutes.
   // The round continues, a little slower, behind a train or a station: a known delay is kept for eight minutes only.
   // The most useful boards come first and faster, so delays show soon after opening.
   if(Date.now()-watchedAt>5*60e3&&trains.length){watched=watchList(trains,timeNow().seconds);watchedAt=Date.now();}
-  if(Date.now()-rotationTime>(rotation<30?2.5e3:10e3+(close?2.5e3:0)+(['train','station'].includes(view.name)?2.5e3:0))){rotationTime=Date.now();rotation++;for(const number of watched)jobs.push({id:'s'+number,station:number,every:280});}
+  if(Date.now()-rotationTime>(rotation<30?1.8e3:10e3+(close?2.5e3:0)+(['train','station'].includes(view.name)?2.5e3:0))){rotationTime=Date.now();rotation++;for(const number of watched)jobs.push({id:'s'+number,station:number,every:300});}
   return jobs;
 }
 
@@ -525,7 +554,7 @@ async function tick(){
   if(document.hidden)return;
   try{if(Date.now()>=retryAt){if(await refreshSessions(timeNow())){retries=0;if(problem==='Horaires indisponibles, nouvel essai…')problem='';}}}
   catch{retryAt=Date.now()+Math.min(120e3,3e3*2**retries++);if(!sessions.length)problem='Horaires indisponibles, nouvel essai…';}
-  update();
+  refresh();
 }
 // Opening: the drawn country glides to its exact place on the live map, then the trains appear.
 const wait=time=>new Promise(done=>setTimeout(done,time));
@@ -598,9 +627,7 @@ function placeThumbs(){
     if(!chosen?.offsetWidth)continue;
     // The first placement, or one after a resize, does not travel.
     const still=thumb.width!==group.offsetWidth;thumb.width=group.offsetWidth;
-    if(still)thumb.style.transition='none';
-    thumb.style.width=chosen.offsetWidth+'px';thumb.style.transform=`translateX(${chosen.offsetLeft}px)`;
-    if(still){thumb.offsetWidth;thumb.style.transition='';}
+    slideThumb(thumb,chosen.offsetLeft,chosen.offsetWidth,still);
   }
 }
 addEventListener('resize',placeThumbs);
@@ -610,6 +637,7 @@ function drawOptions(){
   for(const b of document.querySelectorAll('[data-theme-choice]'))b.setAttribute('aria-pressed',b.dataset.themeChoice===window.railviewTheme.read());
   for(const group of document.querySelectorAll('[data-setting]'))for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.value===settings.get(group.dataset.setting));
   for(const b of document.querySelectorAll('[data-switch]'))b.setAttribute('aria-checked',settings.get(b.dataset.switch)==='on');
+  $('reduce').setAttribute('aria-checked',calm.matches);
   placeThumbs();
   text($('credits'),ground==='satellite'?'Images © swisstopo, voies OFT':'© swisstopo, voies OFT, horaires opentransportdata.swiss');
 }
@@ -617,7 +645,7 @@ function applyColors(){
   const style=getComputedStyle(document.documentElement),get=name=>style.getPropertyValue('--'+name).trim();
   map.setColors({...Object.fromEntries(['outside','land','water','border','rail','dot','halo','casing','late','text','muted','long','regional','suburban'].map(n=>[n,get(n)])),
     shade:document.documentElement.dataset.theme==='dark'?'#000000b0':'#2d42503d',shore:document.documentElement.dataset.theme==='dark'?'#1d4a69':'#86bcdc',
-    bright:{long:'#ff9c82',regional:'#f5cf6a',suburban:'#8fcdf8'}});
+    bright:{long:'#ff9c82',regional:'#f5cf6a',suburban:'#8fcdf8',late:'#ffa6cf'}});
 }
 // Tab passes through the field; a click or typing opens the search.
 $('search').addEventListener('click',()=>{if(main().name!=='search')open({name:'search'});});
@@ -651,6 +679,12 @@ for(const group of document.querySelectorAll('[data-setting]'))group.addEventLis
   if(value){settings.set(group.dataset.setting,value);drawOptions();}
 });
 for(const b of document.querySelectorAll('[data-switch]'))b.addEventListener('click',()=>{settings.set(b.dataset.switch,settings.get(b.dataset.switch)==='on'?'off':'on');drawOptions();keepAwake();});
+const move=value=>{settings.set('motion',value);$('motion-offer').hidden=true;drawOptions();};
+$('reduce').addEventListener('click',()=>move(calm.matches?'full':'reduced'));
+// A device can ask for less without its owner knowing: the question comes once, until it is answered.
+$('motion-offer').hidden=!(calm.matches&&settings.get('motion')==='auto');
+$('motion-yes').addEventListener('click',()=>move('full'));$('motion-no').addEventListener('click',()=>move('reduced'));
+answerTouch();
 $('awake').hidden=!('wakeLock' in navigator);
 // Erasing asks for a second tap. Only what belongs to this site goes: the address is shared with other pages.
 let erasing=0;
@@ -663,6 +697,7 @@ $('erase').addEventListener('click',()=>{
 });
 addEventListener('themechange',()=>{applyColors();drawOptions();});
 for(const [id,factor] of [['zoom-in',1.6],['zoom-out',1/1.6],['option-zoom-in',1.6],['option-zoom-out',1/1.6]])$(id).addEventListener('click',()=>map.zoomBy(factor));
+$('delayed-all').addEventListener('click',()=>{allLate=!allLate;$('delayed-all').setAttribute('aria-expanded',allLate);drawHome();});
 $('summary-late').addEventListener('click',()=>{sheet.set('half');$('delayed-block').scrollIntoView({block:'nearest',behavior:calm.matches?'auto':'smooth'});});
 $('recentre').addEventListener('click',()=>map.home());
 $('centre').addEventListener('click',()=>map.setFollow(!followed,false));

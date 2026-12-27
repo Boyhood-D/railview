@@ -1,5 +1,6 @@
 // Small helpers to build the page without any HTML text.
 import {groupOf} from './trains.js';
+import {calm} from './motion.js';
 
 export const $=id=>document.getElementById(id);
 export const stored=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('railview-'+key))??fallback;}catch{return fallback;}};
@@ -25,13 +26,13 @@ if(globalThis.document){
   for(const type of ['click','pointercancel'])addEventListener(type,()=>{pressed=null;},true);
   addEventListener('pointerup',()=>setTimeout(()=>{pressed=null;}),true);
 }
-// The first rows of a page arrive one after the other; the bar of a journey draws itself from its departure.
+// The first rows of a page arrive as a wave: each follows the one before a little sooner; the bar of a journey draws itself from its departure.
 export function enter(rows){
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(calm.matches)return;
   [...rows].slice(0,8).forEach((row,i)=>{
-    if(row.getAnimations().length)return;
-    const delay=40+i*25,easing='cubic-bezier(.23,1,.32,1)';
-    row.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:320,delay,easing,fill:'backwards'});
+    if(row.wave?.playState==='running')return;
+    const delay=Math.round(190*(1-.78**i)),easing='cubic-bezier(.23,1,.32,1)';
+    row.wave=row.animate([{opacity:0,transform:`translateY(${16-i}px)`},{opacity:1,transform:'none'}],{duration:400,delay,easing,fill:'backwards'});
     row.querySelector('.shape')?.animate([{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],{duration:620,delay:delay+90,easing,fill:'backwards'});
   });
 }
@@ -48,9 +49,9 @@ export function fill(list,items,keyOf,draw){
       const focused=row?.contains(document.activeElement)?[...row.querySelectorAll('button')].indexOf(document.activeElement):-1;
       if(row){
         // An entrance under way goes on in the new row.
-        const entrance=row.getAnimations()[0];
+        const entrance=row.wave?.playState==='running'?row.wave:null;
         if(cursor===row)cursor=fresh;row.replaceWith(fresh);
-        if(entrance)fresh.animate(entrance.effect.getKeyframes(),entrance.effect.getTiming()).currentTime=entrance.currentTime;
+        if(entrance)(fresh.wave=fresh.animate(entrance.effect.getKeyframes(),entrance.effect.getTiming())).currentTime=entrance.currentTime;
       }
       rows.set(key,row=fresh);
       if(focused>=0){const buttons=fresh.querySelectorAll('button');const near=buttons[focused]?.disabled?buttons[focused?focused-1:1]:buttons[focused];(near??buttons[0])?.focus({preventScroll:true});}

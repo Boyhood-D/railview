@@ -1,11 +1,11 @@
 // The ground of the map: satellite pictures, country, lakes, rails and station dots.
 // It is drawn piece by piece on a hidden sheet while the last sheet follows the gesture, so a zoom never waits for it.
 import {mercator} from './geo.js';
+import {calm} from './motion.js';
 
 const WMTS='https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/';
 const MARGIN=.22,PIXELS=16e6;
 export const levels={region:200,local:560,detail:1590};
-export const calm=matchMedia('(prefers-reduced-motion: reduce)');
 // Sizes grow evenly with the scale: nothing jumps from one level to the next.
 export function ramp(k,steps){
   if(k<=steps[0][0])return steps[0][1];
