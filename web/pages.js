@@ -1,5 +1,5 @@
 // The Trajet and Favoris tabs: journeys between two stations, and everything the visitor keeps.
-import {$,button,fill,icon,make,pill,store,stored,text} from './dom.js';
+import {$,button,fill,fromPlace,icon,make,pill,store,stored,text} from './dom.js';
 import {changeTime,createPlanner,expect,nextRun} from './journeys.js';
 import {clock,countdown,departures,momentOf,offsetOf,targetsFor,timeNow} from './trains.js';
 
@@ -17,6 +17,9 @@ const dayName=(day,today)=>{
   const days=(Date.parse(day)-Date.parse(today))/86400000;
   return days===0?'aujourd’hui':days===1?'demain':new Intl.DateTimeFormat('fr-CH',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(Date.parse(day));
 };
+
+// The date of a time counted from the midnight of another day: night trains keep the day they started.
+const dateOf=(day,seconds)=>new Date(Date.parse(day)+Math.floor(seconds/86400)*86400000).toISOString().slice(0,10);
 
 export function createPages(app){
   let stations=unique(list('favourites',isText,v=>v),v=>v),routes=unique(list('routes',isRoute,({from,to,label:l})=>({from,to,label:label(l)})),routeKey);
@@ -61,15 +64,15 @@ export function createPages(app){
   }
 
   // Rows ---------------------------------------------------------------------------------------------------------
-  function journeyRow(journey,now){
+  function journeyRow(journey,now,shown=now.day){
     const e=expect(journey,app.live()),from=now.seconds+offsetOf(now.day,journey.day),wait=e.departure-from,platform=e.trains[0].board.platform;
     const note=e.problem==='cancelled'?'Train supprimé':e.problem==='missed'?'Changement manqué':e.tight?'Changement court':'';
-    const soon=wait<3600?countdown(wait):'',late=e.lateStart>0,arrives=e.late>0;
-    const signature=[e.departure,e.arrival,platform,note,soon,e.known].join();
+    const date=dateOf(journey.day,e.departure),soon=wait<0?(from<e.arrival?'en route':'terminé'):wait<60?'part maintenant':wait<3600?'dans '+countdown(wait):'',late=e.lateStart>0,arrives=e.late>0;
+    const signature=[e.departure,e.arrival,platform,note,soon,date===shown,e.known].join();
     return {signature,build:()=>button('journey'+(e.problem?' broken':''),[
       make('span','times',[make('span','',[...(late?[make('time','old',clock(journey.departure))]:[]),make('time',late?'late':'',clock(e.departure)),make('i','arrow','→'),...(arrives?[make('time','old',clock(journey.arrival))]:[]),make('time',arrives?'late':'',clock(e.arrival))]),make('b','',lasting(e.arrival-e.departure))]),
       make('span','lines',journey.trains.map(leg=>pill(leg.train.line))),
-      make('small',note?'late':'',[note||(journey.changes?plural(journey.changes,'changement'):'Direct'),platform?'voie '+platform:'',soon?(wait<60?'part maintenant':'dans '+soon):''].filter(Boolean).join(', '))
+      make('small',note?'late':'',[note||(journey.changes?plural(journey.changes,'changement'):'Direct'),platform?'voie '+platform:'',soon||(date===shown?'':dayName(date,now.day))].filter(Boolean).join(', '))
     ],()=>app.open({name:'journey',key:journey.id}))};
   }
 
@@ -92,12 +95,13 @@ export function createPages(app){
     for(const b of document.querySelectorAll('[data-when]'))b.setAttribute('aria-pressed',(b.dataset.when==='later')===Boolean(route.moment));
     $('plan-moment').hidden=!route.moment;
     const answer=complete?ask(route.from,route.to,moment(),wanted):{list:[]};
-    fill($('journeys'),answer.list,j=>j.id,j=>journeyRow(j,now));
+    const shown=route.moment&&answer.list.length?dateOf(answer.list[0].day,answer.list[0].departure):now.day;
+    fill($('journeys'),answer.list,j=>j.id,j=>journeyRow(j,now,shown));
     $('later').hidden=answer.list.length<wanted||wanted>=30;
-    text($('plan-day'),answer.list.length&&route.moment?'Départs '+dayName(route.moment.day,now.day):'');$('plan-day').hidden=!$('plan-day').textContent;
+    text($('plan-day'),answer.list.length&&route.moment?'Départs '+dayName(shown,now.day):'');$('plan-day').hidden=!$('plan-day').textContent;
     $('plan-empty').hidden=!complete||answer.list.length>0;
     text($('plan-empty'),answer.waiting?'Recherche des trajets…':answer.failed?(navigator.onLine?'Horaires indisponibles, nouvel essai…':'Cet horaire n’est pas encore sur votre appareil. Il se chargera avec une connexion.'):'Aucun trajet en train trouvé dans les 12 heures. Essayez une autre heure.');
-    const earlier=complete?[]:unique([...routes,...recent],routeKey).slice(0,6);
+    const earlier=complete?[]:recent;
     $('recent-block').hidden=!earlier.length;
     fill($('recent'),earlier,routeKey,r=>({signature:'',build:()=>button('',[make('i','sign'),make('span','text',[make('strong','',r.to),make('small','','depuis '+r.from)])],()=>{setRoute(r.from,r.to);app.routeChanged();})}));
   }
@@ -110,8 +114,8 @@ export function createPages(app){
     text($('journey-title'),journey.from+' → '+journey.to);
     mark($('journey-keep'),routes.some(r=>routeKey(r)===routeKey(journey)),'ce trajet');
     text($('journey-times'),clock(e.departure)+' → '+clock(e.arrival));
-    const day=momentOf(journey.day,0).day;
-    text($('journey-about'),[lasting(e.arrival-e.departure),journey.changes?plural(journey.changes,'changement'):'direct',from>=e.arrival?'terminé':from>=e.departure?'en route':wait<12*3600&&day===now.day?(wait<60?'part maintenant':'dans '+countdown(wait)):dayName(day,now.day)].join(', '));
+    const day=dateOf(journey.day,e.departure);
+    text($('journey-about'),[lasting(e.arrival-e.departure),journey.changes?plural(journey.changes,'changement'):'direct',from>=e.arrival?'terminé':from>=e.departure?'en route':wait<12*3600?(wait<60?'part maintenant':'dans '+countdown(wait)):dayName(day,now.day)].join(', '));
     const status=e.problem==='cancelled'?'Un train de ce trajet est supprimé.':e.problem==='missed'?'Avec les retards actuels, un changement n’est plus possible.':e.tight?'Un changement est plus court que d’habitude.':e.known?(e.late>0?'En direct : arrivée '+e.late+' min plus tard.':'En direct : à l’heure.'):'Horaire prévu, pas de donnée en direct pour l’instant.';
     text($('journey-status'),status);$('journey-status').className='freshness '+(e.problem||e.tight||e.late>0?'late':e.known?'good':'');
     const parts=[];
@@ -152,7 +156,11 @@ export function createPages(app){
     field.addEventListener('input',()=>{rename(field.value.trim());keepAll();});
     field.addEventListener('keydown',event=>{if(event.key==='Enter')field.blur();});
     const tool=(name,path,action,off)=>{const b=button('icon',icon(path),action);b.setAttribute('aria-label',name+' '+title);b.disabled=off;return b;};
-    return make('div','edit',[field,tool('Monter',icons.up,()=>{move(-1);keepAll();app.refresh();},index===0),tool('Descendre',icons.down,()=>{move(1);keepAll();app.refresh();},index===length-1),tool('Retirer',icons.remove,()=>{remove();keepAll();app.refresh();app.toast(title+' : retiré des favoris.');})]);
+    return make('div','edit',[field,tool('Monter',icons.up,()=>{move(-1);keepAll();app.refresh();},index===0),tool('Descendre',icons.down,()=>{move(1);keepAll();app.refresh();},index===length-1),tool('Retirer',icons.remove,event=>{
+      const all=()=>[...document.querySelectorAll('.edit .icon:last-child')],at=all().indexOf(event.currentTarget);
+      remove();keepAll();app.refresh();
+      const left=all();(left[at]??left[at-1]??document.querySelector('#favourites h2')).focus({preventScroll:true});
+      app.toast(title+' : retiré des favoris.');})]);
   }
   const shift=(values,index,by)=>{const [item]=values.splice(index,1);values.splice(index+by,0,item);};
   function stationCard(name,index,now){
@@ -190,7 +198,7 @@ export function createPages(app){
       app.loadNumber(edition.year,Math.floor(t.time/21600),t.number,t.line,entry.files).then(found=>{Object.assign(entry,found);},()=>{entry.failed=Date.now();}).finally(app.refresh);
     }
     if(entry.rows&&entry.minute!==minute){
-      entry.minute=minute;entry.next=nextRun(entry.rows,entry.index,t.at,now,entry.edition);
+      entry.minute=minute;entry.next=nextRun(entry.rows,entry.index,t.at,now,{...entry.edition,live:app.live()});
       if(entry.next)trains.set(entry.next.train.key,entry.next.train);
     }
     return entry;
@@ -204,11 +212,11 @@ export function createPages(app){
       const {train,start}=next,known=app.live().get(train.key),times=known?.calls??train.calls,time=times[start+2]-train.offset,late=Math.round((times[start+2]-train.calls[start+2])/60);
       const station=train.index.stations[train.calls[start]],platform=known?.platforms?.[station[0]]||station[3];
       const off=time<=now.seconds;
-      when=off?'en route':dayName(train.day,now.day);track=platform&&!off?', voie '+platform:'';delay=known?.cancelled?'supprimé':late>0?'+'+late+' min':known?'à l’heure':when;
+      when=off?'en route':dayName(dateOf(train.day,times[start+2]),now.day);track=platform&&!off?', voie '+platform:'';delay=known?.cancelled?'supprimé':late>0?'+'+late+' min':known?'à l’heure':when;
       due=[make('time',late>0?'late':'',clock(times[start+2])),make('small',known?.cancelled||late>0?'late':known?'good':'',delay)];
       if(known&&when!=='aujourd’hui')track+=', '+when;
     }
-    return {signature:[t.label,next?.train.key,due.map(d=>d.textContent),track,delay,Boolean(entry.rows)].join(),build:()=>button('',[pill(t.line),make('span','text',[make('strong','',t.label||t.to),make('small','','de '+t.at+(t.label?' vers '+t.to:'')+(next?track:entry.rows?', aucun départ ces 14 prochains jours':''))]),make('span','due',due)],
+    return {signature:[t.label,next?.train.key,due.map(d=>d.textContent),track,delay,Boolean(entry.rows)].join(),build:()=>button('',[pill(t.line),make('span','text',[make('strong','',t.label||t.to),make('small','',fromPlace(t.at)+(t.label?' vers '+t.to:'')+(next?track:entry.rows?', aucun départ ces 14 prochains jours':''))]),make('span','due',due)],
       ()=>next?app.open({name:'train',key:next.train.key,at:t.at}):app.toast('Ce train ne circule pas ces prochains jours.'))};
   }
   function drawFavourites(now){
@@ -234,6 +242,7 @@ export function createPages(app){
   $('plan-swap').addEventListener('click',()=>{setRoute(route.to,route.from);app.routeChanged();$('plan-swap').firstElementChild.animate(app.calm()?[]:[{transform:'rotate(0)'},{transform:'rotate(180deg)'}],{duration:320,easing:'cubic-bezier(.32,.72,0,1)'});});
   const pop=element=>{if(!app.calm())element.animate([{transform:'scale(1)'},{transform:'scale(1.3)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});};
   $('plan-keep').addEventListener('click',()=>{if(toggleRoute(route))pop($('plan-keep'));app.refresh();});
+  $('forget').addEventListener('click',()=>{recent=[];store('recent',recent);app.refresh();app.toast('Trajets récents effacés.');});
   $('later').addEventListener('click',()=>{wanted+=5;app.refresh();});
   $('edit').addEventListener('click',()=>{editing=!editing;app.refresh();});
   $('empty-station').addEventListener('click',()=>app.open({name:'search'}));
@@ -269,7 +278,8 @@ export function createPages(app){
     // Files the open pages still need, so that they stay in memory.
     files:()=>[...planners.values(),...runs.values()].flatMap(entry=>[...entry.files]),
     // The site was published again: numbers of the old files mean nothing in the new ones.
-    forget(){planners.clear();answers.clear();runs.clear();journeys.clear();trains.clear();},
+    // Journeys and trains already shown carry their own stations, so an open page goes on.
+    forget(){planners.clear();answers.clear();runs.clear();},
     // Live questions of the open tab: the trains that leave soon, then the boards of the stations.
     jobs(view,now){
       const jobs=[],soon=(train,time,every)=>{const wait=time-now.seconds-offsetOf(now.day,train.day);if(train.number&&wait<2*3600&&train.calls.at(-1)-offsetOf(now.day,train.day)>now.seconds)jobs.push({id:'t'+train.key,train,every});};

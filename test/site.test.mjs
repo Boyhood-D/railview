@@ -16,6 +16,9 @@ import {companies,liveries} from '../web/liveries.js';
 import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
 import {createBorder,inside,mercator} from '../web/geo.js';
 import {changeTime,createPlanner,expect,nextRun} from '../web/journeys.js';
+import {crowdOf,sectionOf,unitsOf} from '../web/formation.js';
+import {coaches,formations,toilets} from '../scripts/rolling-stock.mjs';
+import {encodeFormations,encodeOccupancy,periodStart,planFormations} from '../scripts/train-data.mjs';
 import {matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
 import {pathIndex,sample} from '../web/paths.js';
 import {alternatives,calculate,clock,countdown,createStations,departures,groupOf,rankStations,runs,momentOf,offsetOf,searchable,searchStations,searchTrains,targetsFor,timeNow,watchList} from '../web/trains.js';
@@ -317,7 +320,39 @@ test('journeys are possible, as early as they can be, and react to live data',()
   // A saved train is found again on its next day, and on the same day until it arrives.
   const {train}=journey.trains[0],trip=sessions.find(s=>s.day===train.day).trips.find(t=>t[0]===train.id),run=seconds=>nextRun([trip],index,'Lausanne',momentOf(day,seconds),edition);
   assert.deepEqual([run(now.seconds).days,run(journey.departure+60).days,run(now.seconds).train.key],[0,0,train.key]);
-  assert.ok(run(23*3600).days>0);assert.equal(nextRun([trip],index,'Nowhere',now,edition),null);
+  assert.ok(run(23*3600).days>0);
+  // The same row on two days has two names, and a late train stays until it really arrives.
+  const next=run(23*3600).train;assert.ok(next.key!==train.key&&next.key.startsWith(next.day));assert.equal(run(now.seconds).train.key,train.key);
+  const end=trip[4].at(-1)+60,delayed=new Map([[train.key,{calls:shift(trip[4],trip[4].filter((_,i)=>i%3===0).map(()=>30))}]]);
+  assert.ok(run(end).days>0);assert.equal(nextRun([trip],index,'Lausanne',momentOf(day,end),{...edition,live:delayed}).days,0);assert.equal(nextRun([trip],index,'Nowhere',now,edition),null);
+});
+
+test('coaches follow the official lists',()=>{
+  const seats=name=>formations[name].reduce(([first,second],key)=>[first+coaches[key][1],second+coaches[key][2]],[0,0]);
+  for(const [name,list] of Object.entries(formations))for(const key of list)assert.equal(coaches[key]?.length,11,name+' '+key);
+  for(const name of Object.keys(toilets))assert.ok(formations[name]);
+  assert.deepEqual([seats('RABe501'),seats('RABDe502_IC'),seats('RABe502_IR-L'),seats('RABe502_IR')],[[117,288],[176,401],[181,501],[47,283]]);
+  assert.deepEqual(['RABe501','ICN: Bt B WRA A AD B Bt','RABe503','RABe524-L','RABe512'].map(name=>formations[name].length),[11,7,7,6,6]);
+  assert.deepEqual([2026,2027,2028].map(year=>new Date(periodStart(year)).toISOString().slice(0,10)),['2025-12-14','2026-12-13','2027-12-12']);
+  const row=(zug,tl,tl_vp,block_bezeichnung,von='08:00:12',bis='09:30:00',von0=null,bis0=null)=>({zug,umlauf:'1',tl,tl_vp,von,bis,von0,bis0,block_bezeichnung});
+  const plans=planFormations([
+    row(7,1,15,'RABe514'),row(7,2,15,'RABe514'),row(7,2,15,'RABe514','08:00:42'), // Two coupled sets, one of them listed twice.
+    row(7,1,67,'RABe514'),row(7,3,66,'RABe511-SBZ-L','08:00:12','09:30:00','2026-05-01 00:00:00','2026-06-01 00:00:00'), // A short season does not count.
+    row(8,1,17,'Re460'),row(8,2,17,'A4(LBT)','1 00:10:00','1 01:00:00'),row(9,1,17,'Unknown block'),row(10,1,-4154,'RABe514'),row(11,1,17,'Re460')
+  ],2026);
+  assert.deepEqual([...plans],[[7,[[31,['RABe514',480,570],['RABe514',480,570]],[96,['RABe514',480,570]]]],[8,[[127,['A4(LBT)',1450,1500]]]]]);
+  const index={stations:[['A',0,0,'',1],['B',0,0,'',2],['C',0,0,'',3]]},calls=[0,28800,28860,1,31000,31060,2,34200,34200],trip=[1,'S1',7,0,calls,'11'],file=encodeFormations(plans,[trip],2026);
+  assert.deepEqual(Object.keys(file.trains),['7']);assert.deepEqual([sectionOf(calls,480,570),sectionOf(calls,470,570),sectionOf(calls,480,590),sectionOf([0,0,0,1,60,60,2,150,150,3,240,240],1,2.6)],[{from:0,to:6},null,null,{from:3,to:6}]);
+  const train={owner:'11',number:7,day:'2027-01-04',calls,index};
+  assert.deepEqual([train,{...train,day:'2027-01-09'},{...train,owner:'33'},{...train,number:8},{...train,calls:[0,0,0,1,60,60]}].map(t=>unitsOf(file,t)?.map(u=>u.coaches.length)??null),[[4,4],[4],null,null,null]);
+  const section=(id,first,second)=>({departureStationId:String(id),expectedDepartureOccupancies:[{fareClass:'firstClass',occupancyLevel:first},{fareClass:'secondClass',occupancyLevel:second}]});
+  const forecast={11:encodeOccupancy([{trainNumber:'7',sections:[section(1,'manySeatsAvailable','standingRoomOnly'),section(2,'unknown','fewSeatsAvailable')]},{trainNumber:'x',sections:[section(1,'unknown','fewSeatsAvailable')]}])};
+  assert.deepEqual(forecast,{11:{7:[1,7,2,2]}});assert.deepEqual(crowdOf(forecast,train),[[1,3],[0,2],[0,2]]);assert.equal(crowdOf(forecast,{...train,number:8}),null);assert.equal(crowdOf(null,train),null);
+  for(const {year} of editions){
+    if(!files['formation-'+year])continue;
+    const plan=data('formation-'+year);
+    for(const [number,days] of Object.entries(plan.trains))for(const [mask,...units] of days)assert.ok(mask>0&&mask<128&&units.length&&units.every(([block,a,b])=>plan.blocks[block]&&b>a),number);
+  }
 });
 
 test('delays shift stops without going back in time',()=>{

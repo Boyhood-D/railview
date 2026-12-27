@@ -14,7 +14,11 @@ export function momentOf(day,seconds){
 // Seconds between midnight of a trip's day and midnight today: trips count from their own day.
 export const offsetOf=(today,day)=>(Date.parse(today)-Date.parse(day))/1000;
 // Names a trip in the same way after the timetable has been published again.
-export const keyOf=(day,trip)=>trip.key??=[day,trip[2],trip[4][2],trip[1]].join('_');
+export function keyOf(day,trip){
+  // The same row can serve several days: the last name is kept with its day.
+  if(trip.day!==day){trip.day=day;trip.key=[day,trip[2],trip[4][2],trip[1]].join('_');}
+  return trip.key;
+}
 export function clock(value){
   const minutes=((Math.floor(value/60)%1440)+1440)%1440;
   return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
