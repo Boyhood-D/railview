@@ -36,7 +36,8 @@ const map=createMap({
 });
 const sheet=createSheet({onChange:free=>map.setFree(free)});
 const live=createLive({sessions:()=>sessions,wanted:liveJobs,onChange:()=>update()});
-const pages=createPages({open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,sessions:()=>sessions,place:name=>byName.get(name),editions:()=>editions,
+const settings=window.railviewSettings;
+const pages=createPages({rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,sessions:()=>sessions,place:name=>byName.get(name),editions:()=>editions,
   loadSessions:(targets,used)=>loadSessions(targets,used),loadNumber,routeChanged(){history.replaceState(history.state,'',hashOf(view));update(false);live.now();}});
 
 // A short message --------------------------------------------------------------------------------
@@ -303,7 +304,22 @@ function drawOthers(now,train,from,needed){
   if(list.length)text($('others-title'),'Autres trains '+fromPlace(from)+' à '+to);
   fill($('others'),list,d=>d.key,d=>departureRow(d,now,from));
 }
+// The screen stays on while a train is followed, for those who chose it. The browser lets go when the page is hidden.
+let awake=null;
+async function keepAwake(){
+  const wanted=followed&&settings.get('awake')==='on'&&!document.hidden;
+  if(!wanted){awake?.release?.().catch(()=>{});awake=null;return;}
+  if(awake)return;
+  const mine=awake={};
+  try{
+    const lock=await navigator.wakeLock.request('screen');
+    if(awake!==mine){lock.release().catch(()=>{});return;}
+    awake=lock;lock.addEventListener('release',()=>{if(awake===lock)awake=null;});
+  }catch{if(awake===mine)awake=null;}
+}
+document.addEventListener('visibilitychange',keepAwake);
 function drawFollow(){
+  keepAwake();
   text($('follow'),followed?'Arrêter le suivi':'Suivre le train');$('follow').setAttribute('aria-pressed',followed);
 }
 function drawStatus(){
@@ -397,7 +413,7 @@ async function refreshSessions(now){
     sessions=ready;sessionKey=key;keepOnly([...used,...pages.files()]);
     places=rankStations(sessions,border);byName=new Map(places.map(p=>[p.name,p]));
     map.setPlaces(places);problem=targets.length?'':'Aucun horaire pour cette date';
-    if(first){update();if(location.hash)fromHash();else show(view);}
+    if(first){update();if(location.hash)fromHash();else if(view.name==='home'&&settings.get('start')!=='home')open({name:settings.get('start')});else show(view);}
     return true;
   }finally{if(loading===key)loading=null;}
 }
@@ -417,7 +433,7 @@ async function openPage(ready){
   // The train always finishes its way under the name, counted from the moment the page appeared, however late that was.
   // A slow timetable never holds the map back.
   const appeared=performance.getEntriesByName('first-contentful-paint')[0]?.startTime??performance.now();
-  await Promise.all([Promise.race([ready,wait(4500)]),wait(calm.matches?0:Math.max(0,appeared+4100-performance.now()))]);
+  await Promise.all([Promise.race([ready,wait(4500)]),wait(calm.matches||!opening()?0:Math.max(0,appeared+4100-performance.now()))]);
   const intro=$('intro'),drawing=$('intro-map'),late=!opening();
   document.documentElement.classList.remove('opening');
   // What waited behind the opening: the number that counts up, and the focus of a shared link.
@@ -483,6 +499,8 @@ addEventListener('resize',placeThumbs);
 function drawOptions(){
   for(const b of document.querySelectorAll('[data-ground]'))b.setAttribute('aria-pressed',b.dataset.ground===ground);
   for(const b of document.querySelectorAll('[data-theme-choice]'))b.setAttribute('aria-pressed',b.dataset.themeChoice===window.railviewTheme.read());
+  for(const group of document.querySelectorAll('[data-setting]'))for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.value===settings.get(group.dataset.setting));
+  for(const b of document.querySelectorAll('[data-switch]'))b.setAttribute('aria-checked',settings.get(b.dataset.switch)==='on');
   placeThumbs();
   text($('credits'),ground==='satellite'?'Images © swisstopo, voies OFT':'© swisstopo, voies OFT, horaires opentransportdata.swiss');
 }
@@ -516,6 +534,19 @@ $('follow').addEventListener('click',()=>map.setFollow(!followed));
 $('open-options').addEventListener('click',()=>view.name==='options'?back():open({name:'options'}));
 for(const b of document.querySelectorAll('[data-ground]'))b.addEventListener('click',()=>{ground=b.dataset.ground;store('ground',ground);map.setSatellite(ground==='satellite');drawOptions();});
 for(const b of document.querySelectorAll('[data-theme-choice]'))b.addEventListener('click',()=>window.railviewTheme.choose(b.dataset.themeChoice));
+for(const group of document.querySelectorAll('[data-setting]'))group.addEventListener('click',({target})=>{
+  const value=target.closest('button')?.dataset.value;
+  if(value){settings.set(group.dataset.setting,value);drawOptions();}
+});
+for(const b of document.querySelectorAll('[data-switch]'))b.addEventListener('click',()=>{settings.set(b.dataset.switch,settings.get(b.dataset.switch)==='on'?'off':'on');drawOptions();keepAwake();});
+$('awake').hidden=!('wakeLock' in navigator);
+// Erasing asks for a second tap. Only what belongs to this site goes: the address is shared with other pages.
+let erasing=0;
+$('erase').addEventListener('click',()=>{
+  if(!erasing){text($('erase'),'Confirmer l’effacement');erasing=setTimeout(()=>{erasing=0;text($('erase'),'Effacer mes données');},5000);return;}
+  try{for(const key of Object.keys(localStorage))if(key.startsWith('railview-'))localStorage.removeItem(key);}catch{}
+  history.replaceState(null,'',location.pathname);location.reload();
+});
 addEventListener('themechange',()=>{applyColors();drawOptions();});
 for(const [id,factor] of [['zoom-in',1.6],['zoom-out',1/1.6],['option-zoom-in',1.6],['option-zoom-out',1/1.6]])$(id).addEventListener('click',()=>map.zoomBy(factor));
 $('summary-late').addEventListener('click',()=>{sheet.set('half');$('delayed-block').scrollIntoView({block:'nearest',behavior:calm.matches?'auto':'smooth'});});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- New settings: text size, opening page, more time to change trains, fewer changes, screen kept on while following a train, opening animation, and one button that erases your data from the device.
+
 ## 0.7.0
 
 - See the coaches of SBB trains: how many, first or second class, seats, restaurant, bikes, wheelchair spaces, family and business zones, and toilets where they are documented. Coupled trains show every set, and coaches that leave on the way say so.
