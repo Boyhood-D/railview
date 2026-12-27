@@ -24,7 +24,7 @@
 <link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="app.css">
 <script src="theme.js"></script>
-<link rel="modulepreload" href="dom.js"><link rel="modulepreload" href="geo.js"><link rel="modulepreload" href="data.js"><link rel="modulepreload" href="paths.js"><link rel="modulepreload" href="trains.js"><link rel="modulepreload" href="live.js"><link rel="modulepreload" href="journeys.js"><link rel="modulepreload" href="pages.js"><link rel="modulepreload" href="map.js"><link rel="modulepreload" href="sheet.js"><link rel="modulepreload" href="art.js"><link rel="modulepreload" href="liveries.js">
+<link rel="modulepreload" href="dom.js"><link rel="modulepreload" href="geo.js"><link rel="modulepreload" href="data.js"><link rel="modulepreload" href="paths.js"><link rel="modulepreload" href="trains.js"><link rel="modulepreload" href="live.js"><link rel="modulepreload" href="journeys.js"><link rel="modulepreload" href="pages.js"><link rel="modulepreload" href="formation.js"><link rel="modulepreload" href="coaches.js"><link rel="modulepreload" href="map.js"><link rel="modulepreload" href="sheet.js"><link rel="modulepreload" href="art.js"><link rel="modulepreload" href="liveries.js">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -75,6 +75,15 @@
         <figure class="portrait"><div id="train-art"></div><figcaption id="train-model"></figcaption></figure>
         <div class="next"><div><div><span id="next-label"></span><strong id="next-stop"></strong><span id="next-platform"></span></div><div class="when"><strong id="next-wait"></strong><span id="next-time"></span><b id="next-late" class="late-chip" hidden></b></div></div><div id="leg" class="leg" aria-hidden="true"><i></i></div></div>
         <p id="train-status" class="freshness"></p>
+        <div id="formation" hidden>
+          <div id="crowd" class="crowd" hidden><p id="crowd-where"></p><ul id="crowd-list"></ul></div>
+          <div id="coaches-block" hidden>
+            <p class="coaches-head"><strong id="coaches-title"></strong><span id="coaches-about"></span></p>
+            <ul id="coaches" class="coaches" aria-label="Wagons du train"></ul>
+            <p id="coach-facts" class="coach-facts" role="status"></p>
+            <p id="coaches-note" class="note"></p>
+          </div>
+        </div>
         <div id="others-block" hidden><h2 id="others-title"></h2><ul id="others" class="rows departures"></ul></div>
         <button id="follow" class="main-action" aria-pressed="false">Suivre le train</button>
         <ol id="stops" class="stops"></ol>

@@ -4,6 +4,8 @@ import {decodeNetwork,decodeTrips,keepOnly,loadFile,loadManifest} from './data.j
 import {pathIndex} from './paths.js';
 import {alternatives,calculate,clock,countdown,createStations,departures,groupOf,keyOf,offsetOf,rankStations,runs,searchStations,searchTrains,targetsFor,timeNow,watchList} from './trains.js';
 import {createLive} from './live.js';
+import {crowdOf,unitsOf} from './formation.js';
+import {drawCoaches} from './coaches.js';
 import {describe} from './journeys.js';
 import {createPages} from './pages.js';
 import {createMap,levels} from './map.js';
@@ -218,6 +220,23 @@ function drawPortrait(train){
   text($('train-model'),(company?company+'. ':'')+'Train habituel : '+liveries[livery].name);
   if(!calm.matches)$('train-art').animate([{transform:'translateX(-105%)'},{transform:'none'}],{duration:950,easing:'cubic-bezier(.16,1,.3,1)'});
 }
+// Coaches and expected crowding, read once for the open train.
+let formation=null;
+function drawFormation(train,at){
+  const {key,day,calls,index}=train,name=i=>index.stations[calls[i]][0];
+  if(formation?.key!==key){
+    const mine=formation={key},edition=editions.find(e=>day>=e.first&&day<=e.last),read=file=>loadFile(file).catch(()=>null);
+    $('formation').hidden=true;
+    if(edition)Promise.all([read('formation-'+edition.year),read('occupancy-'+day)]).then(([plan,forecast])=>{
+      const units=unitsOf(plan,train);
+      Object.assign(mine,{units:units?.map(({from,to,...unit})=>({...unit,since:from?name(from):'',until:to<calls.length-3?name(to):''}))??null,crowds:crowdOf(forecast,train),year:plan?.year,planned:plan?.year===edition.year,ready:true});
+      update(false);
+    });
+  }
+  if(!formation.ready)return;
+  const stop=Math.min(at,calls.length-6);
+  drawCoaches({...formation,crowd:formation.crowds?.[stop/3]??null,from:name(stop),to:name(stop+3)},()=>update(false));
+}
 function drawTrain(now){
   const running=trains.find(t=>t.key===view.key),train=running??findTrip(view.key);
   if(!train)return;
@@ -243,6 +262,9 @@ function drawTrain(now){
   if($('next-time').told!==told){$('next-time').told=told;$('next-time').replaceChildren(...(gone||over?[]:[...(late>0?[make('s','',clock(planned))]:[]),(atPlatform?'Départ ':'')+clock(time)]));}
   $('next-late').hidden=!(late>0);text($('next-late'),'+'+late+' min');
   drawOthers(now,train,stop[0],gone||(late>=10&&!over));
+  // The crowding is the one of the section under way, or of the one that starts where the visitor gets on.
+  let board=0;while(board<calls.length-3&&index.stations[calls[board]][0]!==view.at)board+=3;
+  drawFormation(train,view.at&&board>=pos&&board<calls.length-3?board:atPlatform||early?pos:Math.max(0,pos-3));
   $('train-status').className='freshness '+(known?.cancelled||late>0?'late':known?'good':'');
   text($('train-status'),known?.cancelled?'En direct : ce train est supprimé.':known?'En direct : '+(late>0?late+' min de retard':'à l’heure')+(known.load?', affluence '+['','faible','moyenne','forte'][known.load]+' en 2e classe.':'.'):
     over?'Ce train est arrivé.':!running&&!early?'Ce train est hors de Suisse.':'Horaire prévu, pas de donnée en direct pour l’instant.');
