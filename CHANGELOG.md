@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.12.0
+
+- The start page welcomes you: “Belle matinée, où allons-nous ?”, right above the search. The words follow the time of day.
+- The map can no longer be lost: it resists past the edge of the country and comes back by itself.
+- Favourites are put in order by carrying them with a finger or the mouse. The arrows and the keyboard still work.
+- A removed favourite, or the recent journeys, come back with “Annuler”.
+- Figures turn digit by digit when they change. The settings button becomes a cross while its page is open, a copied link shows a tick, and the button that shows the whole country says its name.
+- With a mouse, the buttons of the map lean towards it and a soft light follows it in the panels.
+- The picture of the satellite view is the one of the plan, in colour.
+- The version and its date are written at the very bottom of the settings.
+- Every page was gone through with tests at phone and computer sizes, and about thirty defects are gone. Among them:
+  - what you type stays in the search when the timetable arrives late, and touching the field raises a lowered panel;
+  - a date can be typed on the keyboard, and the list keeps its place when the window changes width;
+  - a train opened from a journey no longer leaves an empty panel behind, and a shared link finds a train that has not left yet;
+  - every Swiss station can be searched at any hour, also at night;
+  - the name of the train under the mouse shows at every zoom, and short messages no longer cover the title.
+- Less work for the device: following a train takes less than half as much, each letter typed in the search about a third less, and Favourites open with shorter pauses.
+
 ## 0.11.0
 
 - The start page says three things: search, how many trains run, and what to do next. The late trains open with one tap on their number, the kinds of trains moved lower down, and the list of stations is shorter.

@@ -75,14 +75,14 @@ export function reflow(page,change){
   // Further than a screen away is not a slide any more: it fades there and comes up here.
   const far=(before,box)=>Math.abs(before.top-box.top)>to-from;
   const old=new Map(all().map(element=>[element,Object.assign(boxOf(element),{list:element.parentElement})])),rows=new Map();
-  for(const [element,box] of old)if(element.rowKey!==undefined)rows.set(box.list.id+'/'+element.rowKey,element);
+  for(const [element,{list}] of old)if(element.rowKey!==undefined){if(!rows.has(list))rows.set(list,new Map());rows.get(list).set(element.rowKey,element);}
   change();
   const now=all(),boxes=new Map(now.map(element=>[element,boxOf(element)])),shifts=new Map(),fresh=new Set(),counts=new Map();
   const above=element=>{let sum=0;for(let up=element.parentElement;up&&up!==page;up=up.parentElement)sum+=shifts.get(up)??0;return sum;};
   for(const element of now){
     const box=boxes.get(element);
     if(!box.height)continue;
-    const twin=old.has(element)?element:rows.get(element.parentElement.id+'/'+element.rowKey),before=old.get(twin);
+    const twin=old.has(element)?element:rows.get(element.parentElement)?.get(element.rowKey),before=old.get(twin);
     if(!before?.height||far(before,box)&&element.rowKey!==undefined){
       // New: only the outermost part comes up. The first journeys have their own wave.
       if(fresh.has(element.parentElement)){fresh.add(element);continue;}
@@ -124,6 +124,43 @@ export function popIn(element,on){
   if(on&&element.hidden)glide(element,{opacity:0,transform:'scale(.7)'},{duration:420,easing:curves.spring});
   element.hidden=!on;
 }
+
+// A figure turns like on a station board: only the digits that change move, up when it grows, down when it falls.
+// The text of the page is the new value at once; the old digit is only drawn.
+const amount=value=>Number(value.replace(/\D/g,''));
+export function count(element,value,still=false){
+  const before=element.textContent;
+  if(before===value)return;
+  if(still||calm.matches||document.hidden||!before||!/\d/.test(before)||!/\d/.test(value)||!element.offsetParent){element.textContent=value;return;}
+  const way=amount(value)>=amount(before)?1:-1,old=element.turning??new Map(),turning=element.turning=new Map(),nodes=[],timing={duration:420,easing:curves.out};
+  [...value].forEach((char,i)=>{
+    const place=value.length-i,was=before[before.length-place]??'',going=old.get(place)?.isConnected?old.get(place):null;
+    // A digit on its way that keeps its value goes on; any other one starts from where it is.
+    if(char===was&&going){nodes.push(going);turning.set(place,going);return;}
+    if(char===was||!/\d/.test(char)){nodes.push(char);return;}
+    const {opacity,transform}=going?getComputedStyle(going.firstChild):{opacity:1,transform:'none'};
+    const digit=document.createElement('rv-digit'),fresh=document.createElement('rv-new'),gone=document.createElement('rv-old');
+    fresh.textContent=char;gone.dataset.old=/\d/.test(was)?was:'';digit.append(fresh,gone);
+    fresh.animate([{opacity:0,transform:`translateY(${way*62}%)`},{opacity:1,transform:'none'}],timing);
+    gone.animate([{opacity,transform},{opacity:0,transform:`translateY(${way*-62}%)`}],{...timing,fill:'forwards'});
+    nodes.push(digit);turning.set(place,digit);
+  });
+  element.replaceChildren(...nodes);
+  Promise.all([...turning.values()].flatMap(digit=>digit.getAnimations({subtree:true}).map(move=>move.finished))).then(()=>{
+    if(element.turning!==turning)return;
+    element.turning=null;if(element.textContent===value)element.textContent=value;
+  },()=>{});
+}
+
+// A round button opens to say its name, then folds back to its picture. A mouse or the keyboard opens it again (see the styles).
+const folding=new WeakMap();
+export function sayName(key,time=2600){
+  const name=key.querySelector('.name');
+  clearTimeout(folding.get(key));measureName(key);
+  requestAnimationFrame(()=>name.parentElement.classList.add('said'));
+  folding.set(key,setTimeout(()=>key.classList.remove('said'),time));
+}
+export function measureName(key){const name=key.querySelector('.name');name.style.setProperty('--room',name.scrollWidth+'px');}
 
 // Liquid thumb -----------------------------------------------------------------------------
 // Its two sides are two springs. The one in front leaves first, so it stretches on its way and gathers on arrival.

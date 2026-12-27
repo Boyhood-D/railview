@@ -2,7 +2,7 @@ import {$,button,enter,fill,heading,fromPlace,make,pill,store,stored,text} from 
 import {createBorder,inside,mercator} from './geo.js';
 import {decodeNetwork,decodeTrips,keepOnly,loadFile,loadManifest} from './data.js';
 import {pathIndex} from './paths.js';
-import {alternatives,calculate,clock,countdown,createStations,departures,groupOf,keyOf,offsetOf,rankStations,runs,searchStations,searchTrains,targetsFor,timeNow,watchList} from './trains.js';
+import {alternatives,calculate,clock,countdown,createStations,departures,greeting,groupOf,keyOf,offsetOf,rankStations,runs,searchStations,searchTrains,targetsFor,timeNow,watchList} from './trains.js';
 import {createLive} from './live.js';
 import {crowdOf,unitsOf} from './formation.js';
 import {drawCoaches} from './coaches.js';
@@ -10,7 +10,8 @@ import {describe} from './journeys.js';
 import {createPages,dateOf,shortDay} from './pages.js';
 import {createMap} from './map.js';
 import {levels} from './ground.js';
-import {answerTouch,calm,curves,dropPage,glide,keepPage,leavePage,popIn,reflow,slideThumb,vanish} from './motion.js';
+import {answerTouch,calm,count,curves,dropPage,glide,keepPage,leavePage,measureName,popIn,reflow,sayName,slideThumb,vanish} from './motion.js';
+import {answerMouse} from './pointer.js';
 import {createSheet} from './sheet.js';
 import {companyOf,liveryOf,trainArt} from './art.js';
 import {liveries} from './liveries.js';
@@ -38,7 +39,10 @@ const map=createMap({
   onSelectTrain:key=>open({name:'train',key}),
   onSelectStation:name=>open({name:'station',station:name}),
   onMove:({moved,follow})=>{
+    // The button that shows the whole country says so when it comes.
+    const comes=moved&&$('recentre').hidden;
     $('recentre').hidden=!moved;followed=follow;drawFollow();
+    if(comes&&$('centre').hidden&&!opening())sayName($('recentre'));
     clearTimeout(map?.pause);if(map)map.pause=setTimeout(()=>{if(shown('home'))drawHome();},250);
   }
 });
@@ -52,16 +56,21 @@ for(const type of ['pointerup','pointercancel'])addEventListener(type,()=>setTim
 const settings=window.railviewSettings;
 const pages=createPages({problem:()=>problem,rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,sessions:()=>sessions,place:name=>byName.get(name),editions:()=>editions,
   loadSessions:(targets,used)=>loadSessions(targets,used),loadNumber,openRules(){
-    open({name:'options'});if(sheet.stop()!=='side')sheet.set('full');
+    open({name:'options'});view.rules=true;if(sheet.stop()!=='side')sheet.set('full');
     document.querySelector('[data-setting=changes]').closest('.setting').scrollIntoView({block:'center'});
   },routeChanged(){history.replaceState(history.state,'',hashOf(view));update(false);live.now();}});
 
 // A short message --------------------------------------------------------------------------------
-let toastTimer=0;
-function toast(message){
-  text($('toast'),message);$('toast').classList.add('on');
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('on'),2600);
+// One that follows a removal offers to undo it. It waits longer, and as long as the mouse or the focus is on it.
+let toastTimer=0,undoing=null,said=-Infinity;
+function hideToast(){clearTimeout(toastTimer);$('toast').classList.remove('on');undoing=null;}
+function toast(message,undo=null){
+  const box=$('toast');
+  undoing=undo;said=performance.now();text($('toast-text'),message);
+  $('undo').hidden=!undo;box.classList.toggle('offers',Boolean(undo));box.classList.add('on');
+  clearTimeout(toastTimer);toastTimer=setTimeout(function rest(){if(undoing&&box.matches(':hover,:focus-within'))toastTimer=setTimeout(rest,1200);else hideToast();},undo?6000:2600);
 }
+$('undo').addEventListener('click',()=>{const back=undoing;if(!back)return;hideToast();back();});
 
 // Navigation: one thing at a time in the panel, and the browser's Back button works ----------
 function hashOf(target){
@@ -77,20 +86,26 @@ function hashOf(target){
   }
   return location.pathname+location.search;
 }
+// What was typed at each step, so the browser's own buttons find it again.
+const typed=[];
+const noteTyped=()=>{typed[depth]=main().name==='search'?$('search').value:undefined;};
 function open(target,{replace=false}={}){
   if(target.name==='train')target.train=findTrip(target.key);
   if(target.name==='train'&&!target.train)return;
   if(target.name==='journey'&&!pages.journey(target.key))return;
   if(same(target,view))return;
   // From the list on the left, another train takes the place of the one on the right.
-  if(left&&details.includes(target.name)&&view.name===target.name&&tapped&&$('panel').contains(tapped))replace=true;
+  const next=left&&details.includes(target.name)&&view.name===target.name&&tapped&&$('panel').contains(tapped);if(next)replace=true;
   if(details.includes(target.name)){
     // The list on the left stays; the same kind of page never opens on both sides.
     const {name,key,station,at,pick}=view,stay=target.name===view.name||view.name==='train',base=view.under??{name:tab,steps:1},list=base.name===target.name?{name:tab,steps:base.steps+1}:base;
     target.under=stay?{...list,steps:list.steps+Number(!replace)}:{name,key,station,at,pick,steps:1};
   }
   const {name,key,station,at,pick,under}=target,from=(tapped??document.activeElement)?.closest('button'),row=from?.closest('li');
+  noteTyped();
   visits[depth]={name:view.name,scroll:$('scroller').scrollTop,stop:sheet.stop(),list:row?.parentElement,row:row?.rowKey,button:row?[...row.querySelectorAll('button')].indexOf(from):0};
+  // Closing the last one gives the focus back to its own row.
+  if(next&&visits[depth-1]){const {list,row:key,button:place}=visits[depth];Object.assign(visits[depth-1],{list,row:key,button:place});}
   if(replace)history.replaceState({name,key,station,at,pick,under,tab,depth},'',hashOf(target));
   else history.pushState({name,key,station,at,pick,under,tab,depth:++depth},'',hashOf(target));
   show(target);
@@ -103,24 +118,24 @@ function leave({currentTarget}={}){
 }
 function back(){if(depth>0)history.back();else{history.replaceState({name:'home',depth:0},'',hashOf({name:'home'}));show({name:'home'},-1);}}
 addEventListener('popstate',event=>{
-  const target=event.state??{name:'home',depth:0};
-  depth=target.depth??0;tab=target.tab??tab;
+  const target=event.state??{name:'home',depth:0},from=depth;
+  noteTyped();depth=target.depth??0;tab=target.tab??tab;
   if(!event.state){fromHash();return;}
   // After a reload, a journey that was only in memory gives way to its tab.
   const {under}=target;if(under?.name==='journey'&&!pages.journey(under.key))target.under={name:tab,steps:under.steps+1};
-  show((target.name==='train'&&!findTrip(target.key))||(target.name==='journey'&&!pages.journey(target.key))?{name:tab==='plan'?'plan':'home'}:{...target},-1);
+  show((target.name==='train'&&!findTrip(target.key))||(target.name==='journey'&&!pages.journey(target.key))?{name:tab==='plan'?'plan':'home'}:{...target},depth>from?1:-1,typed[depth]);
   // The stations chosen since then belong in the address.
   if(view.name==='plan')history.replaceState(history.state,'',hashOf(view));
 });
 const tabs=['home','plan','favourites'],sections={home:'home',plan:'plan',favourites:'favourites',journey:'journey',search:'results',station:'station',train:'train',options:'options'};
-function show(target,direction=1){
+function show(target,direction=1,words=''){
   const before=view,opened=tab,first=main(),split=Boolean(left);
   view=target;left=wide.matches&&details.includes(target.name)?target.under??{name:tabs.includes(tab)?tab:'home',steps:1}:null;
   // A list that stays where it is keeps its place and is not drawn as new.
   const kept=same(first,main())&&(left||split),origin=!left&&!split&&direction>0&&['train','station','journey'].includes(target.name)?placeOf(tapped):null;
   const beside=$('detail'),leaving=split&&!left?$(sections[before.name]):null;
   // The page that leaves goes on moving while the new one comes.
-  const turning=!kept&&!leaving&&sections[first.name]!==sections[main().name],gone=turning?$(sections[first.name]):null,from=tapped?.getBoundingClientRect();
+  const turning=!kept&&!leaving&&!shown(first.name)&&sections[first.name]!==sections[main().name],gone=turning?$(sections[first.name]):null,from=tapped?.getBoundingClientRect();
   dropPage();if(turning)keepPage(gone,$('scroller'));
   clearTimeout(closing);beside.classList.toggle('on',Boolean(left));
   const settle=()=>{for(const name of details){const place=left&&name===view.name?$('detail-scroller'):$('scroller'),section=$(name);if(section.parentElement!==place)place.append(section);}};
@@ -134,19 +149,22 @@ function show(target,direction=1){
   if(!shown('favourites'))pages.leave();
   const finding=['home','search'].includes(main().name);
   if(!field&&!finding&&!calm.matches)vanish($('finder'),$('finder').getBoundingClientRect(),$('panel'));
+  welcome(main().name==='home',finding&&!field);
   $('finder').hidden=!finding;
   $('search').placeholder={from:'Gare de départ',to:'Gare d’arrivée'}[main().pick]??'Une gare ou un train';
   if(typing&&$('leave-search').hidden&&!calm.matches){glide($('leave-search'),{opacity:0,transform:'scale(.6)'},{duration:420,easing:curves.spring});document.querySelector('.search').animate([{marginLeft:'-52px'},{marginLeft:0}],{duration:380,easing:curves.move});}
   $('leave-search').hidden=!typing;
   if(field&&!$('finder').hidden)glide($('finder'),{opacity:0,transform:'translateY(-10px)'});
-  if((main().name==='home'&&first.name!=='home')||(target.name==='search'&&first.name!=='home'&&direction>0))$('search').value='';
-  if(tabs.includes(target.name)&&before.name!==target.name)$('toast').classList.remove('on');
+  if((main().name==='home'&&first.name!=='home')||(target.name==='search'&&(words||(first.name!=='home'&&direction>0))))$('search').value=words;
+  // The phone's keyboard leaves with the search.
+  if(first.name==='search'&&main().name!=='search'&&document.activeElement===$('search'))$('search').blur();
+  // A message written on the way to this page is for this page.
+  if(tabs.includes(target.name)&&before.name!==target.name&&performance.now()-said>400)hideToast();
   if(!kept)$('scroller').scrollTop=0;
   $('detail-scroller').scrollTop=0;
   // The panel takes its place first: the map then aims at what stays visible.
   const height=direction<0&&visits[depth]?.name===target.name?visits[depth].stop:null;
-  sheet.set(height&&height!=='side'?height:{home:'peek',plan:'full',favourites:'full',journey:'half',search:'full',station:'half',train:'half',options:'half'}[target.name],{height:target.name==='train'?208:met?132:158});
-  if(target.name==='train'&&!met){met=true;store('met',true);}
+  sheet.set(height&&height!=='side'?height:{home:'peek',plan:'full',favourites:'full',journey:'half',search:'full',station:'half',train:'half',options:'half'}[target.name],{height:target.name==='train'?208:176});
   if(target.name==='train'){earlier=false;lastTrain=target.train??=findTrip(target.key);$('stops').rows?.clear();$('stops').replaceChildren();}
   placeThumbs();
   if(target.name!=='options'||before.name==='home'){
@@ -155,6 +173,7 @@ function show(target,direction=1){
     else if(target.name!=='train')map.selectStation(null);
   }
   if(target.name==='train'){map.showJourney(null);drawPortrait(target.train);const train=trains.find(t=>t.key===target.key);if(train)map.selectTrain(train,pathOf(train));}
+  if(target.name!=='train')drawFollow();
   arriving=true;update(false);arriving=false;
   if(left&&!split&&!calm.matches){
     // The second panel comes out of the row that was touched, and returns there when it closes.
@@ -173,7 +192,7 @@ function show(target,direction=1){
     if(backToField||(target.name==='search'&&target.pick)){backToField=false;$('search').focus({preventScroll:true});}
     else if(target.name==='plan'&&before.pick)$('plan-'+before.pick+'-button').focus({preventScroll:true});
     else{
-      const last=direction<0?visits[depth]:null,row=rowOf(last)??(direction<0&&before.name==='options'?$(target.name==='plan'?'plan-rules':'open-options'):null);
+      const last=direction<0?visits[depth]:null,row=rowOf(last)??(direction<0&&before.name==='options'?$(before.rules&&!$('plan-rules').hidden?'plan-rules':'open-options'):null);
       if(last&&!kept&&['side','full'].includes(sheet.stop()))$('scroller').scrollTop=last.scroll;
       // The focus moves once the panel has started, so opening stays fluid.
       requestAnimationFrame(()=>{if(view===target)(row??(['home','search'].includes(target.name)?null:section.querySelector('h2')))?.focus({preventScroll:true});});
@@ -222,6 +241,19 @@ function findTrip(key){
   // Trains of a journey or of a favourite can run much later than the ones on the map.
   return pages.train(key)??null;
 }
+// A shared train can leave much later than the ones on the map: its file is read for it. Resolves to what went wrong.
+async function recall(key){
+  const [,day,number,time]=key.match(/^(\d{4}-\d\d-\d\d)_(\d+)_(\d+)_/)??[],now=timeNow(),edition=day&&editions.find(e=>day>=e.first&&day<=e.last),bucket=Math.floor(time/21600);
+  if(!day||edition&&!edition.buckets[bucket])return 'Ce train est introuvable.';
+  const offset=offsetOf(now.day,day);
+  if(!edition||offset>2*86400)return offset>0?'Ce train ne circule plus.':'Ce train est introuvable.';
+  try{
+    const {index,rows}=await loadNumber(edition.year,bucket,+number,null,new Set()),trip=rows.find(t=>keyOf(day,t)===key&&runs(index.services,t[3],day));
+    if(!trip)return 'Ce train est introuvable.';
+    if(trip[4].at(-2)<now.seconds+offset)return 'Ce train ne circule plus.';
+    pages.keepTrain(describe({day,offset,index},trip));return '';
+  }catch{return 'Horaire indisponible. Réessayez avec une connexion.';}
+}
 function fromHash(){
   const [kind,value='']=decodeURIComponentSafe(location.hash.slice(1)).split('=');
   // The address becomes a real step of the history, so Back returns to it.
@@ -234,8 +266,14 @@ function fromHash(){
     land({name:'plan'});
   }
   else if(kind==='train'){
-    if(findTrip(value))land({name:'train',key:value});
-    else{toast('Ce train ne circule plus.');history.replaceState({name:'home',depth:0},'',hashOf({name:'home'}));show({name:'home'});}
+    if(findTrip(value)){land({name:'train',key:value});return;}
+    const address=location.hash;show({name:'home'});
+    recall(value).then(problem=>{
+      // The visitor may have gone elsewhere in the meantime.
+      if(location.hash!==address||view.name!=='home')return;
+      if(!problem){land({name:'train',key:value});return;}
+      history.replaceState({name:'home',depth:0},'',hashOf({name:'home'}));toast(problem);
+    });
   }else if(kind==='gare'){toast('Cette gare est introuvable.');history.replaceState({name:'home',depth:0},'',hashOf({name:'home'}));show({name:'home'});}
   else show({name:'home'});
 }
@@ -255,17 +293,30 @@ function stationRow(place){
     else open({name:'station',station:place.name});
   })};
 }
-// The start page says three things: search, how many trains run, what to do. The late trains open on demand, here and on the map.
-let lateOpen=false,allLate=false,met=stored('met',false);
+// The welcome folds away when the search takes its place, and leaves with the page otherwise.
+let greets=true,folding=null;
+function welcome(on,beside){
+  if(on===greets)return;
+  const element=$('greeting'),from=element.hidden?0:element.offsetHeight,seen=from?+getComputedStyle(element).opacity:0;
+  greets=on;folding?.cancel();folding=null;
+  if(!on&&!beside&&!calm.matches&&from)vanish(element,element.getBoundingClientRect(),$('panel'));
+  element.hidden=!on&&(!beside||calm.matches);
+  if(calm.matches||element.hidden)return;
+  if(!beside){glide(element,{opacity:0,transform:'translateY(-10px)'});return;}
+  const to=on?element.offsetHeight:0,fold=folding=element.animate([{height:from+'px',opacity:seen},{height:to+'px',opacity:on?1:0}],{duration:380,easing:curves.move,fill:'forwards'});
+  fold.finished.then(()=>{element.hidden=!on;fold.cancel();},()=>{});
+}
+// The start page says three things: a welcome that leads to the search, how many trains run, how many are late. The late trains open on demand, here and on the map.
+let lateOpen=false,allLate=false;
 function drawHome(){
+  text($('greeting-text'),greeting(timeNow().seconds/3600)+', où allons-nous ?');
   const visible=map.counts().visible,known=trains.filter(t=>t.live&&(filter==='all'||t.group===filter)).length;
   roll($('total'),sessions.length?visible:null);
   text($('summary-text'),!sessions.length?'':(visible>1?'trains':'train')+' en circulation');
   const delayed=trains.filter(t=>t.late>=3&&(filter==='all'||t.group===filter)).sort((a,b)=>b.late-a.late);
-  popIn($('summary-late'),delayed.length>0);text($('summary-late'),delayed.length+' en retard');
+  popIn($('summary-late'),delayed.length>0);count($('summary-late'),delayed.length+' en retard');
   if(!delayed.length)lateOpen=false;
   $('summary-late').setAttribute('aria-expanded',lateOpen);$('delayed-block').hidden=!lateOpen;map.showLate(lateOpen);
-  $('hint').hidden=met||!sessions.length;
   fill($('delayed'),allLate?delayed:delayed.slice(0,5),t=>t.key,trainRow);
   $('delayed-all').hidden=delayed.length<6;text($('delayed-all'),allLate?'Réduire':'Voir les '+delayed.length+' retards');
   text($('delayed-note'),known?'Retards connus en direct pour '+known+(known>1?' trains':' train')+' sur '+trains.filter(t=>filter==='all'||t.group===filter).length+'.':'');
@@ -276,7 +327,7 @@ function drawHome(){
 let rolling=0,rolled=false,rollTo=0;
 function roll(element,value){
   if(value&&opening()){text(element,String(value));return;}
-  if(value===null||rolled||calm.matches||!value){cancelAnimationFrame(rolling);rolling=0;text(element,value===null?'':String(value));return;}
+  if(value===null||rolled||calm.matches||!value){cancelAnimationFrame(rolling);rolling=0;count(element,value===null?'':String(value));return;}
   rollTo=value;
   if(rolling)return;
   const start=performance.now(),step=time=>{
@@ -324,11 +375,12 @@ function drawPortrait(train){
 // The ground runs under the train while it moves; it gathers speed and slows down like the train does.
 let wheels,speed=0,pace=0,slowing=0,changed=false;
 function ride(moving){
+  if(calm.matches){cancelAnimationFrame(slowing);slowing=speed=0;wheels?.cancel();wheels=undefined;return;}
   pace=moving?1:0;
   // Another train has a speed of its own.
   if(changed&&wheels){cancelAnimationFrame(slowing);slowing=0;speed=pace;wheels.playbackRate=speed;}
   changed=false;
-  if(calm.matches||slowing||(speed===pace&&wheels))return;
+  if(slowing||(speed===pace&&wheels))return;
   wheels??=$('ground').firstChild.animate([{transform:'translateX(0)'},{transform:'translateX(-48px)'}],{duration:420,iterations:Infinity});
   let last=performance.now();
   const step=time=>{
@@ -341,9 +393,11 @@ function ride(moving){
 let formation=null;
 function drawFormation(train,at){
   const {key,day,calls,index}=train,name=i=>index.stations[calls[i]][0];
-  if(formation?.key!==key){
-    const mine=formation={key},edition=editions.find(e=>day>=e.first&&day<=e.last),read=file=>published?.files[file]?loadFile(file).catch(()=>{setTimeout(()=>{if(formation===mine)formation=null;},8000);return null;}):null;
-    $('formation').hidden=true;
+  if(formation?.key!==key){formation={key,due:true};$('formation').hidden=true;}
+  // A file that did not come is asked for again; what is already shown stays meanwhile.
+  if(formation.due){
+    const mine=formation,edition=editions.find(e=>day>=e.first&&day<=e.last),read=file=>published?.files[file]?loadFile(file).catch(()=>{setTimeout(()=>{mine.due=true;},8000);return null;}):null;
+    mine.due=false;
     if(edition)Promise.all([read('formation-'+edition.year),read('occupancy-'+day)]).then(([plan,forecast])=>{
       const units=unitsOf(plan,train);
       Object.assign(mine,{units:units?.map(({from,to,...unit})=>({...unit,start:from,end:to,since:from?name(from):'',until:to<calls.length-3?name(to):''}))??null,crowds:crowdOf(forecast,train),year:plan?.year,planned:plan?.year===edition.year,ready:true});
@@ -381,7 +435,7 @@ function drawTrain(now){
   turn($('next-wait'),gone?'':over?clock(times.at(-2)):countdown(time-seconds),train.key);
   const planned=early||(atPlatform&&pos+3<times.length)?calls[here+2]:calls[pos+1],told=gone||over?'':(late>0?clock(planned)+'|':'')+(atPlatform?'Départ ':'')+clock(time);
   if($('next-time').told!==told){$('next-time').told=told;$('next-time').replaceChildren(...(gone||over?[]:[...(late>0?[make('s','',clock(planned))]:[]),(atPlatform?'Départ ':'')+clock(time)]));}
-  $('next-late').hidden=!(late>0);text($('next-late'),'+'+late+' min');
+  count($('next-late'),'+'+late+' min',$('next-late').hidden||$('next-late').key!==train.key);$('next-late').key=train.key;$('next-late').hidden=!(late>0);
   drawOthers(now,train,stop[0],gone||(late>=10&&!over));
   // The crowding is the one of the section under way, or of the one that starts where the visitor gets on.
   drawFormation(train,index.stations[calls[board]][0]===view.at&&board>=pos?board:atPlatform||early?pos:Math.max(0,pos-3));
@@ -405,11 +459,8 @@ function drawTrain(now){
     }};
   });
 }
-// A figure that changes under the eyes moves up a little; the first one of a page does not.
-function turn(element,value,key){
-  const turned=element.key===key&&element.textContent!==value;element.key=key;text(element,value);
-  if(turned&&!calm.matches)element.animate([{opacity:0,transform:'translateY(45%)'},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.23,1,.32,1)'});
-}
+// A figure that changes under the eyes turns; the first one of a page does not.
+function turn(element,value,key){const still=element.key!==key;element.key=key;count(element,value,still);}
 // After a cancellation or a long delay: how to get there anyway.
 // Where the visitor takes this train: the station it was opened from, else its first stop.
 const boardOf=({calls,index})=>{for(let i=0;i<calls.length-3;i+=3)if(index.stations[calls[i]][0]===view.at)return i;return 0;};
@@ -513,7 +564,8 @@ async function loadSessions(targets,used){
     const [index,paths,...parts]=await Promise.all([load('index-'+year),load('paths-'+year),...buckets.map(b=>load('trips-'+year+'-'+b))]);
     createStations(index);
     index.path??=pathIndex(paths,network.rails);
-    const trips=new Map(),today=index.services.map((_,service)=>runs(index.services,service,day));
+    const trips=new Map(),today=(index.days??=new Map()).get(day)??index.services.map((_,service)=>runs(index.services,service,day));
+    index.days.set(day,today);
     // A pause between two files keeps the page responsive while it opens.
     for(const part of parts){for(const trip of decodeTrips(part,service=>today[service]))trips.set(trip[0],trip);await new Promise(done=>setTimeout(done));}
     return {day,offset,index,trips:[...trips.values()],path:index.path};
@@ -523,7 +575,7 @@ async function loadSessions(targets,used){
 async function loadNumber(year,bucket,number,line,used){
   const load=name=>{used.add(name);return loadFile(name);},[index,part]=await Promise.all([load('index-'+year),load('trips-'+year+'-'+bucket)]);
   createStations(index);
-  return {index,rows:decodeTrips(part,(_,n)=>n===number).filter(trip=>trip[1]===line)};
+  return {index,rows:decodeTrips(part,(_,n)=>n===number).filter(trip=>line===null||trip[1]===line)};
 }
 async function refreshSessions(now){
   const manifest=await loadManifest(),targets=targetsFor(now,manifest.editions);editions=manifest.editions;
@@ -545,7 +597,8 @@ async function refreshSessions(now){
     sessions=ready;sessionKey=key;keepOnly([...used,...pages.files()]);
     places=rankStations(sessions,border);byName=new Map(places.map(p=>[p.name,p]));
     map.setPlaces(places);problem=targets.length?'':'Aucun horaire pour cette date';
-    if(first){update();if(location.hash)fromHash();else if(view.name==='home'&&settings.get('start')!=='home')open({name:settings.get('start')});else show(view);}
+    // A page the visitor opened while the timetable was loading stays as it is: text, height and place in the list.
+    if(first){update();if(location.hash&&!depth)fromHash();else if(view.name==='home'&&settings.get('start')!=='home')open({name:settings.get('start')});else live.now();}
     return true;
   }finally{if(loading===key)loading=null;}
 }
@@ -631,7 +684,14 @@ function placeThumbs(){
   }
 }
 addEventListener('resize',placeThumbs);
-wide.addEventListener('change',()=>show(view,0));
+// Crossing the width of two panels keeps the place in both lists. When it is told, the second panel is already gone: its place is noted before.
+const read={scroller:0,'detail-scroller':0};
+for(const id in read)$(id).addEventListener('scroll',()=>{if($(id).clientHeight)read[id]=$(id).scrollTop;},{passive:true});
+wide.addEventListener('change',()=>{
+  const place=()=>$(left?'detail-scroller':'scroller'),two=Boolean(left),at=read[place().id],list=two?read.scroller:visits[depth-1]?.scroll??0;
+  if(two&&visits[depth-1])visits[depth-1].scroll=list;
+  show(view,0);if(left&&!two)$('scroller').scrollTop=list;place().scrollTop=at;
+});
 function drawOptions(){
   for(const b of document.querySelectorAll('[data-ground]'))b.setAttribute('aria-pressed',b.dataset.ground===ground);
   for(const b of document.querySelectorAll('[data-theme-choice]'))b.setAttribute('aria-pressed',b.dataset.themeChoice===window.railviewTheme.read());
@@ -647,9 +707,10 @@ function applyColors(){
     shade:document.documentElement.dataset.theme==='dark'?'#000000b0':'#2d42503d',shore:document.documentElement.dataset.theme==='dark'?'#1d4a69':'#86bcdc',
     bright:{long:'#ff9c82',regional:'#f5cf6a',suburban:'#8fcdf8',late:'#ffa6cf'}});
 }
-// Tab passes through the field; a click or typing opens the search.
-$('search').addEventListener('click',()=>{if(main().name!=='search')open({name:'search'});});
-$('search').addEventListener('input',()=>{results=50;if(main().name!=='search')open({name:'search'});$('scroller').scrollTop=0;soften('results',drawResults);});
+// Tab passes through the field; a click or typing opens the search, or raises it when the panel was lowered.
+const seek=()=>{if(main().name!=='search')open({name:'search'});else if(!['side','full'].includes(sheet.stop()))sheet.set('full');};
+$('search').addEventListener('click',seek);
+$('search').addEventListener('input',()=>{results=50;seek();$('scroller').scrollTop=0;soften('results',drawResults);});
 $('search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(!$('search').value.trim())return;$('results').querySelector('.rows button')?.click();if(view.name!=='plan')$('search').blur();}});
 $('leave-search').addEventListener('click',()=>{$('search').blur();leave();});
 $('more').addEventListener('click',()=>{results+=50;soften('results',drawResults);});
@@ -659,7 +720,10 @@ for(const element of document.querySelectorAll('[data-share]'))element.addEventL
   const title=page.name==='station'?'Départs à '+page.station:page.name==='journey'?$('journey-title').textContent:$('train-line').textContent+' vers '+$('train-destination').textContent;
   try{
     if(navigator.share)await navigator.share({title,url});
-    else{await navigator.clipboard.writeText(url);toast('Lien copié.');}
+    else{
+      await navigator.clipboard.writeText(url);toast('Lien copié.');
+      element.classList.add('sent');clearTimeout(element.sent);element.sent=setTimeout(()=>element.classList.remove('sent'),1800);
+    }
   }catch(error){if(error.name!=='AbortError')toast('Le lien n’a pas pu être partagé.');}
 });
 $('favourite').addEventListener('click',()=>{
@@ -667,12 +731,12 @@ $('favourite').addEventListener('click',()=>{
 });
 $('keep-train').addEventListener('click',()=>{const train=findTrip(view.key);if(train&&pages.toggleTrain(train,boarding(train)))pages.pop($('keep-train'));update(false);});
 $('journey-keep').addEventListener('click',()=>{const journey=pages.journey(shown('journey').key);if(journey&&pages.toggleRoute(journey))pages.pop($('journey-keep'));update(false);});
-// A second tap on the open tab returns to its first page, or lowers the panel over the map.
-for(const b of document.querySelectorAll('[data-tab]'))b.addEventListener('click',()=>{if(view.name===b.dataset.tab){$('scroller').scrollTop=0;if(view.name==='home')sheet.set('peek');}else open({name:b.dataset.tab});});
+// A second tap on the open tab returns to the top of its page; it lowers the panel over the map, and raises the others.
+for(const b of document.querySelectorAll('[data-tab]'))b.addEventListener('click',()=>{if(view.name===b.dataset.tab){$('scroller').scrollTop=0;if(sheet.stop()!=='side')sheet.set(view.name==='home'?'peek':'full');}else open({name:b.dataset.tab});});
 // Following a train gives the map the whole screen: the panel keeps the next stop in sight.
 $('follow').addEventListener('click',()=>{map.setFollow(!followed);if(followed&&sheet.stop()!=='side')sheet.set('peek');});
 $('open-options').addEventListener('click',()=>view.name==='options'?back():open({name:'options'}));
-for(const b of document.querySelectorAll('[data-ground]'))b.addEventListener('click',()=>{ground=b.dataset.ground;store('ground',ground);map.setSatellite(ground==='satellite');drawOptions();});
+for(const b of document.querySelectorAll('[data-ground]'))b.addEventListener('click',()=>{if(ground===b.dataset.ground)return;ground=b.dataset.ground;store('ground',ground);map.setSatellite(ground==='satellite');drawOptions();});
 for(const b of document.querySelectorAll('[data-theme-choice]'))b.addEventListener('click',()=>window.railviewTheme.choose(b.dataset.themeChoice));
 for(const group of document.querySelectorAll('[data-setting]'))group.addEventListener('click',({target})=>{
   const value=target.closest('button')?.dataset.value;
@@ -687,7 +751,8 @@ $('reduce').addEventListener('click',()=>move(calm.matches?'full':'reduced'));
 // A device can ask for less without its owner knowing: the question comes once, until it is answered.
 $('motion-offer').hidden=!(settings.get('motion')==='unasked'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 $('motion-less').addEventListener('click',()=>move('reduced'));$('motion-keep').addEventListener('click',()=>move('full'));
-answerTouch();
+answerTouch();answerMouse({panels:[$('panel'),$('detail')],clusters:[...document.querySelectorAll('.tools .cluster')]});
+$('recentre').addEventListener('pointerenter',()=>measureName($('recentre')));$('recentre').addEventListener('focus',()=>measureName($('recentre')));
 $('awake').hidden=!('wakeLock' in navigator);
 // Erasing asks for a second tap. Only what belongs to this site goes: the address is shared with other pages.
 let erasing=0;
@@ -701,8 +766,14 @@ $('erase').addEventListener('click',()=>{
 addEventListener('themechange',()=>{applyColors();drawOptions();});
 for(const [id,factor] of [['zoom-in',1.6],['zoom-out',1/1.6],['option-zoom-in',1.6],['option-zoom-out',1/1.6]])$(id).addEventListener('click',()=>map.zoomBy(factor));
 $('delayed-all').addEventListener('click',()=>{allLate=!allLate;$('delayed-all').setAttribute('aria-expanded',allLate);soften('home',drawHome);});
-$('summary-late').addEventListener('click',()=>{lateOpen=!lateOpen;if(lateOpen&&sheet.stop()==='peek')sheet.set('half');soften('home',drawHome);});
-$('recentre').addEventListener('click',()=>map.home());
+$('summary-late').addEventListener('click',()=>{
+  // Under a lowered panel an open list is out of sight: the button shows it.
+  const low=sheet.stop()==='peek';lateOpen=low||!lateOpen;if(low)sheet.set('half');soften('home',drawHome);});
+$('recentre').addEventListener('click',()=>{
+  // The button leaves: the keyboard goes on from the map.
+  if(document.activeElement===$('recentre'))$('map').focus({preventScroll:true});
+  map.home();
+});
 $('centre').addEventListener('click',()=>map.setFollow(!followed,false));
 function locate(found){
   if(!navigator.geolocation){toast('Position indisponible. Cherchez votre gare.');return;}
@@ -719,7 +790,7 @@ $('locate').addEventListener('click',()=>locate(nearest=>open({name:'station',st
 $('here').addEventListener('click',()=>locate(nearest=>{if(main().pick){pages.choose(main().pick,nearest.name);leave();}}));
 addEventListener('keydown',event=>{
   if(event.key==='Escape'&&view.name!=='home'){event.preventDefault();backToField=view.name==='search'&&!view.pick;back();}
-  else if(event.key==='/'&&!opening()&&!/input/i.test(document.activeElement.tagName)){event.preventDefault();$('search').focus();open({name:'search'});}
+  else if(event.key==='/'&&!opening()&&!/input/i.test(document.activeElement.tagName)){event.preventDefault();open({name:'search'});$('search').focus({preventScroll:true});}
 });
 
 applyColors();drawOptions();drawFilters();if(ground==='satellite')map.setSatellite(true);

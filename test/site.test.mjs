@@ -21,7 +21,7 @@ import {coaches,formations,toilets} from '../scripts/rolling-stock.mjs';
 import {encodeFormations,encodeOccupancy,periodStart,planFormations} from '../scripts/train-data.mjs';
 import {matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
 import {pathIndex,sample} from '../web/paths.js';
-import {alternatives,calculate,clock,countdown,createStations,departures,groupOf,rankStations,runs,momentOf,offsetOf,searchable,searchStations,searchTrains,targetsFor,timeNow,watchList} from '../web/trains.js';
+import {alternatives,calculate,clock,countdown,createStations,departures,greeting,groupOf,rankStations,runs,momentOf,offsetOf,searchable,searchStations,searchTrains,targetsFor,timeNow,watchList} from '../web/trains.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=file=>readFileSync(join(root,file),'utf8');
@@ -87,6 +87,17 @@ test('published scripts carry one shared version',()=>{
       for(const [,file,version] of readFileSync(join(directory,name),'utf8').matchAll(/["']\.?\/?([\w-]+\.(?:js|css))(\?v=\w+)?["']/g))if(file!=='sw.js'){assert.ok(version,name+': '+file);versions.add(version);}
     assert.equal(versions.size,1);
   }finally{rmSync(directory,{recursive:true,force:true});}
+});
+
+test('the version and its date close the settings',()=>{
+  const {version}=JSON.parse(readFileSync(join(root,'package.json'),'utf8')),page=readFileSync(join(root,'web/index.html'),'utf8');
+  const shown=[...page.matchAll(/<p class="note version">RailView ([\d.]+), <time datetime="([\d-]+)">([^<]+)<\/time><\/p>\s*<\/section>/g)];
+  assert.equal(shown.length,1);
+  for(const [,number,date,words] of shown){
+    assert.equal(number,version);
+    assert.equal(words,new Date(date+'T12:00:00Z').toLocaleDateString('fr-CH',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}));
+  }
+  assert.ok(readFileSync(join(root,'CHANGELOG.md'),'utf8').includes('\n## '+version+'\n'));
 });
 
 const network=decodeNetwork(data('network')),border=createBorder(network.border);
@@ -402,4 +413,7 @@ test('shows the movements on every device until someone reduces them',()=>{
   assert.equal(motion(null),'full');
   assert.equal(motion('{"motion":"auto"}'),'full');
   assert.equal(motion('{"motion":"reduced"}'),'reduced');
+});
+test('the welcome follows the moment of the day',()=>{
+  assert.deepEqual([0,4.99,5,10.99,11,13.99,14,17.99,18,22.99,23].map(greeting),['Belle nuit','Belle nuit','Belle matinée','Belle matinée','Bonjour','Bonjour','Bel après-midi','Bel après-midi','Bonsoir','Bonsoir','Belle nuit']);
 });

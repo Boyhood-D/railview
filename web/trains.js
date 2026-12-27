@@ -11,6 +11,8 @@ export function momentOf(day,seconds){
   const near=days=>new Date(Date.parse(day+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);
   return {day,yesterday:near(-1),tomorrow:near(1),seconds};
 }
+// The welcome follows the moment of the day.
+export const greeting=hour=>hour<5||hour>=23?'Belle nuit':hour<11?'Belle matinée':hour<14?'Bonjour':hour<18?'Bel après-midi':'Bonsoir';
 // Seconds between midnight of a trip's day and midnight today: trips count from their own day.
 export const offsetOf=(today,day)=>(Date.parse(today)-Date.parse(day))/1000;
 // Names a trip in the same way after the timetable has been published again.
@@ -42,7 +44,14 @@ export function groupOf(line){
   return longDistance.has(type)?'long':type==='S'||type==='SN'?'suburban':'regional';
 }
 // Accents, case, punctuation, the space in "IC 1" and the spelling of Saint are ignored.
+// The same few thousand names come back at each letter: what they become is remembered.
+const plain=new Map();
 export function searchable(text){
+  let found=plain.get(text);
+  if(found===undefined)plain.set(text,found=simplify(text));
+  return found;
+}
+function simplify(text){
   return text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
     .replace(/\b(saint|sainte|sankt|santa|san|ste)\b/g,'st').replace(/\bhbf\b/g,'hb').replace(/([a-z]) (?=\d)/g,'$1');
 }
@@ -52,7 +61,7 @@ const otherNames={bale:'basel',basle:'basel',basilea:'basel',berne:'bern',berna:
   sitten:'sion',siders:'sierre',zoug:'zug',glaris:'glarus',bellinzone:'bellinzona',morat:'murten',neuenburg:'neuchatel',delsberg:'delemont',losanna:'lausanne',milan:'milano',
   'zurich aeroport':'zurich flughafen','zurich airport':'zurich flughafen','geneva airport':'geneve aeroport'};
 function spellings(query){
-  const text=searchable(query);
+  const text=simplify(query);
   if(!text)return [];
   const others=Object.entries(otherNames).filter(([name])=>name===text||(text.length>2&&name.startsWith(text))||text.startsWith(name+' '))
     .map(([name,official])=>[name===text,text.startsWith(name)?official+text.slice(name.length):official]);
@@ -122,11 +131,11 @@ export function rankStations(sessions,border){
     }
     index.stations.forEach(([name,x,y,,number],id)=>{
       const weight=weights[id];
-      if(!weight)return;
       let place=places.get(name);
+      // A station without a train at this hour exists all the same: it comes last.
       if(!place){
         if(!inside(border,x,y))return;
-        places.set(name,place={name,x,y,number:0,rank:0,best:0,search:searchable(name)});
+        places.set(name,place={name,x,y,number,rank:0,best:0,search:searchable(name)});
       }
       place.rank+=weight;
       if(weight>place.best){place.best=weight;place.x=x;place.y=y;place.number=number;}

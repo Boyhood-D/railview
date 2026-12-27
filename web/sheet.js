@@ -83,7 +83,8 @@ export function createSheet({onChange}){
     return true;
   }
   panel.addEventListener('touchstart',event=>{
-    if(!isSheet()||event.touches.length>1){if(drag)end(event.timeStamp);return;}
+    // A row carried by its handle does not move the panel.
+    if(!isSheet()||event.touches.length>1||event.target.closest?.('.handle')){if(drag)end(event.timeStamp);return;}
     const {clientX,clientY}=event.touches[0];begin(clientX,clientY,event.timeStamp,!scroller.contains(event.target));
   },{passive:true});
   panel.addEventListener('touchmove',event=>{
@@ -95,7 +96,8 @@ export function createSheet({onChange}){
   scroller.addEventListener('wheel',event=>{if(isSheet()&&stop!=='full'&&event.deltaY>0)set('full');},{passive:true});
   scroller.addEventListener('focusin',event=>{
     if(!isSheet()||stop==='full'||!event.target.matches(':focus-visible'))return;
-    if(event.target.getBoundingClientRect().bottom>shade.getBoundingClientRect().top)set('full');
+    // Where it will be once the panel has arrived, not where the movement has it now.
+    if(event.target.getBoundingClientRect().bottom-offset+offsets()[stop]>shade.getBoundingClientRect().top)set('full');
   });
   // Under a title that stays in place, the content fades once it scrolls.
   for(const area of [scroller,$('detail-scroller')])area.addEventListener('scroll',()=>area.parentElement.classList.toggle('scrolled',area.scrollTop>6),{passive:true});
