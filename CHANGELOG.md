@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- New opening in relief: light runs through the network, Switzerland rises under it, a train passes under the name, then the camera comes down to the exact place of the live map.
+- New opening in relief: light runs through the network, Switzerland rises under it, a train passes under the name, then the camera comes down to the exact place of the live map. It always plays to its end.
 
 ## 0.5.1
 
