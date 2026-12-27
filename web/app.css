@@ -192,7 +192,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .nameplate{position:absolute;left:0;right:0;top:calc(46% + var(--size)*.29 + 20px)}
 .intro p{display:flex;justify-content:center;font-size:clamp(2.1rem,5vw,3.6rem);line-height:1.2;font-weight:750;letter-spacing:-.045em}
 .intro p span{overflow:hidden;padding:0 .03em;margin:0 -.03em}.intro p i{display:block;font-style:normal;animation:letter .8s .45s var(--out) backwards}
-.intro p :nth-child(2) i{animation-delay:.49s}.intro p :nth-child(3) i{animation-delay:.53s}.intro p :nth-child(4) i{animation-delay:.57s}.intro p :nth-child(5) i{animation-delay:.61s}.intro p :nth-child(6) i{animation-delay:.65s}.intro p :nth-child(7) i{animation-delay:.69s}.intro p :nth-child(8) i{animation-delay:.73s}
+.intro p :nth-child(2) i{animation-delay:.49s}.intro p :nth-child(3) i{animation-delay:.53s}.intro p :nth-child(4) i{animation-delay:.57s}.intro p :nth-child(5) i{animation-delay:.61s}.intro p :nth-child(6) i{animation-delay:.65s}.intro p :nth-child(7) i{animation-delay:.69s}.intro p :nth-child(8) i{animation-delay:.73s}.intro p :nth-child(9) i{animation-delay:.77s}
+.intro .flag{align-self:center;margin-left:.26em;padding:0}.flag svg{display:block;width:.74em;height:.74em;stroke:none}
 /* A train passes under the name, and fades at both ends of its track. */
 .express{position:relative;width:var(--track-width);margin:14px auto 0;overflow:hidden;--track-width:min(92vw,900px);-webkit-mask:linear-gradient(90deg,#0000,#000 16%,#000 84%,#0000);mask:linear-gradient(90deg,#0000,#000 16%,#000 84%,#0000)}
 .express::after{content:"";display:block;height:2px;border-radius:1px;background:var(--art-line);animation:lay .9s .4s var(--out) backwards}
