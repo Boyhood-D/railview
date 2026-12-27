@@ -47,10 +47,10 @@ export function createPages(app){
   function ask(from,to,moment,count){
     const entry=plannerFor(moment);
     if(!entry.planner)return {waiting:!entry.failed,failed:Boolean(entry.failed),list:[]};
-    const gone=cancelled(),key=[from,to].join('|'),stamp=[moment.day,Math.floor(moment.seconds/60),count,gone.size].join();
+    const gone=cancelled(),rules=app.rules(),key=[from,to].join('|'),stamp=[moment.day,Math.floor(moment.seconds/60),count,gone.size,rules.margin,rules.changes].join();
     let answer=answers.get(key);
     if(answer?.stamp!==stamp||answer.planner!==entry.planner){
-      answer={stamp,planner:entry.planner,list:entry.planner.search(from,to,Math.floor(moment.seconds/60)*60,{count,cancelled:gone})};
+      answer={stamp,planner:entry.planner,list:entry.planner.search(from,to,Math.floor(moment.seconds/60)*60,{count,cancelled:gone,...rules})};
       answers.delete(key);answers.set(key,answer);
       if(answers.size>60)answers.delete(answers.keys().next().value);
       for(const journey of answer.list)remember(journey);
@@ -97,10 +97,12 @@ export function createPages(app){
     const answer=complete?ask(route.from,route.to,moment(),wanted):{list:[]};
     const shown=route.moment&&answer.list.length?dateOf(answer.list[0].day,answer.list[0].departure):now.day;
     fill($('journeys'),answer.list,j=>j.id,j=>journeyRow(j,now,shown));
+    const {margin,changes}=app.rules(),limits=[changes===0?'Trajets directs seulement':changes===1?'1 changement au maximum':'',margin&&changes!==0?margin/60+' min de plus par changement':''].filter(Boolean).join(', ');
+    $('plan-rules').hidden=!limits||!complete;text($('plan-rules-text'),limits);
     $('later').hidden=answer.list.length<wanted||wanted>=30;
     text($('plan-day'),answer.list.length&&route.moment?'Départs '+dayName(shown,now.day):'');$('plan-day').hidden=!$('plan-day').textContent;
     $('plan-empty').hidden=!complete||answer.list.length>0;
-    text($('plan-empty'),answer.waiting?'Recherche des trajets…':answer.failed?(navigator.onLine?'Horaires indisponibles, nouvel essai…':'Cet horaire n’est pas encore sur votre appareil. Il se chargera avec une connexion.'):'Aucun trajet en train trouvé dans les 12 heures. Essayez une autre heure.');
+    text($('plan-empty'),answer.waiting?'Recherche des trajets…':answer.failed?(navigator.onLine?'Horaires indisponibles, nouvel essai…':'Cet horaire n’est pas encore sur votre appareil. Il se chargera avec une connexion.'):'Aucun trajet en train trouvé dans les 12 heures. Essayez une autre heure'+(limits?' ou changez les réglages ci-dessus.':'.'));
     const earlier=complete?[]:recent;
     $('recent-block').hidden=!earlier.length;
     fill($('recent'),earlier,routeKey,r=>({signature:'',build:()=>button('',[make('i','sign'),make('span','text',[make('strong','',r.to),make('small','','depuis '+r.from)])],()=>{setRoute(r.from,r.to);app.routeChanged();})}));
@@ -243,6 +245,7 @@ export function createPages(app){
   const pop=element=>{if(!app.calm())element.animate([{transform:'scale(1)'},{transform:'scale(1.3)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});};
   $('plan-keep').addEventListener('click',()=>{if(toggleRoute(route))pop($('plan-keep'));app.refresh();});
   $('forget').addEventListener('click',()=>{recent=[];store('recent',recent);app.refresh();app.toast('Trajets récents effacés.');});
+  $('plan-rules').addEventListener('click',()=>app.open({name:'options'}));
   $('later').addEventListener('click',()=>{wanted+=5;app.refresh();});
   $('edit').addEventListener('click',()=>{editing=!editing;app.refresh();});
   $('empty-station').addEventListener('click',()=>app.open({name:'search'}));
