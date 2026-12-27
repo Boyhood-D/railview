@@ -40,13 +40,13 @@ export function encodeTrips(rows){
   }};};
   const lines=table(),routes=table(),rhythms=table(),columns=[[],[],[],[],[],[],[]];
   let previous=0;
-  for(const [id,line,number,service,calls] of rows){
+  for(const [id,line,number,service,calls,owner=''] of rows){
     const stops=[],times=[];
     let last=calls[1];
     for(let i=0;i<calls.length;i+=3){
       stops.push(calls[i]);times.push(calls[i+1]-last,calls[i+2]-calls[i+1]);last=calls[i+2];
     }
-    [id-previous,lines.id(line),number,service,routes.id(stops),calls[1],rhythms.id(times)].forEach((value,i)=>columns[i].push(value));
+    [id-previous,lines.id([line,owner]),number,service,routes.id(stops),calls[1],rhythms.id(times)].forEach((value,i)=>columns[i].push(value));
     previous=id;
   }
   return {lines:lines.list,routes:routes.list,rhythms:rhythms.list,columns};

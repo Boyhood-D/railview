@@ -1,6 +1,8 @@
+import {keyOf} from './trains.js';
+
 // Live delays from transport.opendata.ch, a free service shared by many applications: one request at a
 // time, a few stations only, nothing while the page is hidden, and longer pauses after an error.
-const API='https://transport.opendata.ch/v1/',PAUSE=2000,FRESH=6*60e3;
+const API='https://transport.opendata.ch/v1/',PAUSE=2000,FRESH=8*60e3;
 
 export function secondsOf(iso,day){
   const [,date,h,m,s]=iso.match(/^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d):(\d\d)/);
@@ -20,21 +22,24 @@ export function shift(calls,delays){
   }
   return result;
 }
+// Nothing from the network is trusted: a delay is a number of minutes, a platform a short text.
+const minutes=value=>Number.isFinite(value)&&Math.abs(value)<1440?value:null;
+const track=value=>typeof value==='string'||typeof value==='number'?String(value).slice(0,8):'';
 export function matchBoard(entries,sessions,station){
   const scheduled=new Map(),result=[];
   for(const {day,index,trips} of sessions){
     const ids=new Set(index.stations.flatMap((s,id)=>s[4]===station?[id]:[]));
     if(ids.size)for(const trip of trips)for(let i=0;i<trip[4].length;i+=3)
-      if(ids.has(trip[4][i]))scheduled.set(day+'|'+trip[2]+'|'+trip[4][i+2],[day+':'+trip[0],trip,i/3,index]);
+      if(ids.has(trip[4][i]))scheduled.set(day+'|'+trip[2]+'|'+trip[4][i+2],[keyOf(day,trip),trip,i/3,index]);
   }
   for(const {name,number,stop} of entries){
-    if(!stop?.departure)continue;
+    if(typeof stop?.departure!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(stop.departure))continue;
     for(const {day} of sessions){
       const time=secondsOf(stop.departure,day),found=scheduled.get(day+'|'+Number(name)+'|'+time)??scheduled.get(day+'|'+Number(number)+'|'+time);
       if(!found)continue;
       const [key,trip,at,index]=found,delays=Array(trip[4].length/3).fill(null);
-      delays[at]=stop.delay;
-      result.push({key,delay:stop.delay,calls:shift(trip[4],delays),platforms:{[index.stations[trip[4][3*at]][0]]:stop.prognosis?.platform||stop.platform}});
+      const delay=delays[at]=minutes(stop.delay);
+      result.push({key,delay,calls:shift(trip[4],delays),platforms:{[index.stations[trip[4][3*at]][0]]:track(stop.prognosis?.platform||stop.platform)}});
       break;
     }
   }
@@ -44,7 +49,7 @@ export function matchTrip(trips,train){
   const {calls,index,day}=train,stops=[];
   for(let i=0;i<calls.length;i+=3)stops.push([index.stations[calls[i]][4],calls[i+1],calls[i+2]]);
   for(const {passList,cancelled} of trips){
-    const passes=passList.map(p=>({number:Number(p.station.id),time:secondsOf(p.departure??p.arrival,day),delay:p.delay,platform:p.prognosis?.platform||p.platform}));
+    const passes=passList.map(p=>({number:Number(p.station.id),time:secondsOf(p.departure??p.arrival,day),delay:minutes(p.delay),platform:track(p.prognosis?.platform||p.platform)}));
     const found=stops.map(([number,arrival,departure])=>passes.find(p=>p.number===number&&(p.time===departure||p.time===arrival)));
     if(found.filter(Boolean).length*2<=stops.length)continue;
     const delays=found.map(p=>p?.delay??null),platforms={};
@@ -83,8 +88,10 @@ export function createLive({sessions,wanted,onChange}){
   }
   async function step(){
     clearTimeout(wait);
-    if(busy||document.hidden||!navigator.onLine||Date.now()<next){schedule();return;}
+    const before=values.size;
     for(const [key,value] of values)if(Date.now()-value.time>FRESH)values.delete(key);
+    if(values.size<before)onChange();
+    if(busy||document.hidden||!navigator.onLine||Date.now()<next){schedule();return;}
     const job=wanted().find(({id,every})=>Date.now()-(asked.get(id)??0)>=every*1000);
     if(!job){schedule();return;}
     busy=true;
@@ -96,5 +103,5 @@ export function createLive({sessions,wanted,onChange}){
   }
   function schedule(){clearTimeout(wait);if(!document.hidden)wait=setTimeout(step,Math.max(PAUSE,Math.min(60e3,next-Date.now())));}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)step();});
-  return {values,now:step};
+  return {values,now:step,forget(){values.clear();asked.clear();}};
 }

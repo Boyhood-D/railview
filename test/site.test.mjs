@@ -16,7 +16,7 @@ import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
 import {createBorder,inside,mercator} from '../web/geo.js';
 import {matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
 import {pathIndex,sample} from '../web/paths.js';
-import {calculate,clock,countdown,createStations,departures,groupOf,rankStations,runs,searchable,searchStations,searchTrains,targetsFor,timeNow} from '../web/trains.js';
+import {calculate,clock,countdown,createStations,departures,groupOf,rankStations,runs,offsetOf,searchable,searchStations,searchTrains,targetsFor,timeNow} from '../web/trains.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=file=>readFileSync(join(root,file),'utf8');
@@ -134,7 +134,7 @@ for(const [position,edition] of editions.entries())test('timetable '+edition.yea
 });
 
 test('trip tables decode to the original rows',()=>{
-  const rows=[[3,'IC1',713,0,[0,100,160,1,400,400,2,900,960]],[4,'S3',18300,1,[2,86300,86400,1,86700,86710]],[9,'IC1',715,0,[0,3700,3760,1,4000,4000,2,4500,4560]]];
+  const rows=[[3,'IC1',713,0,[0,100,160,1,400,400,2,900,960],'11'],[4,'S3',18300,1,[2,86300,86400,1,86700,86710],'33'],[9,'IC1',715,0,[0,3700,3760,1,4000,4000,2,4500,4560],'11']];
   const encoded=JSON.parse(JSON.stringify(encodeTrips(rows)));
   assert.equal(encoded.routes.length,2);assert.equal(encoded.rhythms.length,2);
   assert.deepEqual(decodeTrips(encoded),rows);
@@ -173,11 +173,12 @@ test('compacting services keeps every operating day',()=>{
 test('times, search and train kinds',()=>{
   assert.deepEqual([0,3599,86400+3660].map(clock),['00:00','00:59','01:01']);
   assert.deepEqual([-5,59,60,3599,3660].map(countdown),['maintenant','maintenant','1 min','59 min','1 h 01']);
-  assert.equal(searchable('Zürich HB → Genève'),'zurich hb → geneve');
+  assert.equal(searchable('Zürich HB, Genève-Aéroport'),'zurich hb geneve aeroport');
+  assert.equal(searchable('Saint-Gall'),searchable('St. Gall'));
   assert.equal(searchable('IC 1'),'ic1');
   assert.deepEqual(['IC1','RE33','S3','R70','PE','TER','4012'].map(groupOf),['long','regional','suburban','regional','long','regional','regional']);
   const winter=timeNow(new Date('2026-12-27T23:30:00Z')),summer=timeNow(new Date('2027-07-01T10:00:00Z'));
-  assert.deepEqual([winter.day,winter.yesterday,winter.seconds],['2026-12-28','2026-12-27',1800]);
+  assert.deepEqual([winter.day,winter.yesterday,winter.tomorrow,winter.seconds],['2026-12-28','2026-12-27','2026-12-29',1800]);
   assert.deepEqual([summer.day,summer.seconds],['2027-07-01',43200]);
   for(const line of ['IC1','IC5','IC2','ICE','TGV','RJX','NJ','GEX','IR35','RE33','S3','R70','TER',''])assert.match(trainArt(trainFamily(line)),/^<svg[\s\S]*<\/svg>$/);
   assert.equal(Object.keys(families).length,12);
@@ -186,7 +187,7 @@ test('times, search and train kinds',()=>{
 
 test('a complete day can be shown: trains on rails, stations, departures and live delays',()=>{
   const edition=editions.at(-1),now={day:'',yesterday:'',seconds:17.25*3600};
-  now.day=new Date(Date.parse(edition.first)+40*86400000).toISOString().slice(0,10);now.yesterday=new Date(Date.parse(now.day)-86400000).toISOString().slice(0,10);
+  now.day=new Date(Date.parse(edition.first)+40*86400000).toISOString().slice(0,10);now.yesterday=new Date(Date.parse(now.day)-86400000).toISOString().slice(0,10);now.tomorrow=new Date(Date.parse(now.day)+86400000).toISOString().slice(0,10);
   const index=data('index-'+edition.year);createStations(index);
   const path=pathIndex(data('paths-'+edition.year),network.rails);
   const at=seconds=>targetsFor({...now,seconds},editions).map(({day,offset,buckets})=>{
@@ -203,12 +204,21 @@ test('a complete day can be shown: trains on rails, stations, departures and liv
   for(const t of trains)if(t.way&&t.pos){
     const [x,y]=sample(t.way,1);assert.ok(Math.hypot(x-t.to[1],y-t.to[2])<20000,t.line+' '+t.to[0]);
   }
+  assert.ok(trains.every(t=>t.owner),'every train has a company');
+  // Just before midnight the departures of the next day are there, and at midnight nothing disappears.
+  const late=86400-300,before=departures(at(late),{...now,seconds:late},'Lausanne');
+  assert.ok(before.some(d=>d.time>=86400),'departures after midnight');
+  const next={day:now.tomorrow,yesterday:now.day,seconds:60},kept=at(86399).map(s=>({...s,offset:offsetOf(next.day,s.day)}));
+  assert.deepEqual(calculate(kept,next,border).map(t=>t.key).sort(),calculate(at(60).length?targetsFor({...next,tomorrow:''},editions).map(({day,offset,buckets})=>{
+    const trips=new Map();for(const b of buckets)for(const trip of decodeTrips(data('trips-'+edition.year+'-'+b),service=>runs(index.services,service,day)))trips.set(trip[0],trip);
+    return {day,offset,index,path,trips:[...trips.values()]};}):[],next,border).map(t=>t.key).sort());
   const night=calculate(at(600),{...now,seconds:600},border);
   assert.ok(night.some(t=>t.day===now.yesterday),'trains of the day before after midnight');
 
   const places=rankStations(sessions,border);
   assert.equal(places[0].name,'Zürich HB');
-  assert.equal(searchStations(places,'geneve')[0].name,'Genève');
+  for(const [query,name] of Object.entries({geneve:'Genève','bâle':'Basel SBB',berne:'Bern',lucerne:'Luzern',soleure:'Solothurn',coire:'Chur','saint gall':'St. Gallen','st gallen':'St. Gallen','st maurice':'St-Maurice',
+    'chaux de fonds':'La Chaux-de-Fonds','geneve aeroport':'Genève-Aéroport','zurich aeroport':'Zürich Flughafen','zürich hbf':'Zürich HB','yverdon les bains':'Yverdon-les-Bains'}))assert.equal(searchStations(places,query)[0]?.name,name,query);
   assert.ok(searchTrains(trains,'IC 1').slice(0,3).every(t=>t.line==='IC1'));
   const list=departures(sessions,now,'Lausanne');
   assert.ok(list.length>10&&list.every((d,i)=>d.time>=now.seconds&&(!i||d.time>=list[i-1].time)));
