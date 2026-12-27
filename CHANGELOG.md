@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.1
+
+- The small train beside “où allons-nous ?” is now whole, and it rolls: the track runs under it. It stands still when animations are reduced.
+- When the delay of a train is learnt just after you opened it, the map goes to where the train really is.
+- The letters of the name no longer flicker on an iPhone during the opening.
+
 ## 0.14.0
 
 - A small train pulls in beside “où allons-nous ?” when the start page opens, then stops there. It does not move when animations are reduced.

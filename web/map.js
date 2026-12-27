@@ -13,7 +13,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   let width=1,height=1,ratio=1,camera={x:CENTRE[0],y:CENTRE[1],k:80},fitted=80,relabel=true,labelled=0,rested=true,zoom=null,before=null;
   const ground=createGround();
   let network=null,places=[],trains=[],shown=[],labels=[],colors={},satellite=false;
-  let selected=null,station=null,route=null,routeStart=0,follow=false,filter='all',hovered=null,pointed=null,badges=[],flight=null,born=0,open=false,marked=false,rings=0,settle=0,frame=0,timer=0;
+  let selected=null,station=null,route=null,routeStart=0,follow=false,filter='all',hovered=null,pointed=null,badges=[],flight=null,sent=null,born=0,open=false,marked=false,rings=0,settle=0,frame=0,timer=0;
   let free={left:0,top:0,right:0,bottom:0},moved=false,clockBase=[0,0],homeY=CENTRE[1],land=null;
   const alphas={long:1,regional:0,suburban:0},labelAlpha=new Map(),widths=new Map();
   let focus=0,dim=0,ghost=null,lastFrame=0,trip=null,tripStart=0;
@@ -362,7 +362,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       camera.k=from.k*(to.k/from.k)**e;
       const p=Math.abs(to.k-from.k)<1e-6*from.k?e:(1/from.k-1/camera.k)/(1/from.k-1/to.k);
       camera.x=from.x+(to.x-from.x)*p;camera.y=from.y+(to.y-from.y)*p;
-      if(t>=1)flight=null;
+      if(t>=1){Object.assign(camera,to);flight=null;}
       cameraChanged();
     }else{
       if(zoom)zoomStep(time);
@@ -548,7 +548,15 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     setPlaces(value){places=value;ground.set({places:value});if(station)station=value.find(p=>p.name===station.name)??station;relabel=true;wake();},
     setTrains(value,now){
       trains=value;clockBase=[now,Date.now()];if(open&&!born&&value.length)born=performance.now();
-      if(selected){selected=value.find(t=>t.key===selected.key)??null;if(!selected)relabel=true;}
+      if(selected){
+        const old=selected;selected=value.find(t=>t.key===old.key)??null;if(!selected)relabel=true;
+        else if(sent&&!follow){
+          // A delay is often learnt just after the train was opened: it is then elsewhere, and the map goes there too, unless the visitor has moved it.
+          const at=seconds(),[x,y]=positionOf(selected,at),[a,b]=positionOf(old,at),to=flight?.to??camera;
+          if(to.x!==sent.x||to.y!==sent.y||to.k!==sent.k)sent=null;
+          else if(Math.hypot(x-a,y-b)*to.k/1e6>4){sent=aim(x,y,to.k);flyTo(sent);}
+        }
+      }
       if(!selected&&follow){follow=false;onMove?.({moved,follow});}
       wake();
     },
@@ -576,10 +584,10 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
         for(let i=0;i<train.calls.length;i+=3){const s=train.index.stations[train.calls[i]];route.names.push(s[0]);route.points.push([s[1],s[2]]);route.ways.push(i&&way?way(train.calls[i-3],train.calls[i]):null);}
         if(go){
           const [x,y]=positionOf(train,seconds()),next=aim(x,y,Math.max(camera.k,levels.region*1.6));
-          moved=true;flyTo(next,Math.min(900,520+Math.hypot(next.x-camera.x,next.y-camera.y)*camera.k/1e6*.2));onMove?.({moved,follow});
+          moved=true;sent=next;flyTo(next,Math.min(900,520+Math.hypot(next.x-camera.x,next.y-camera.y)*camera.k/1e6*.2));onMove?.({moved,follow});
         }else reveal(train.x,train.y,levels.region*1.6);
       }
-      if(changed){before=null;relabel=true;wake();}
+      if(changed){if(!go)sent=null;before=null;relabel=true;wake();}
     },
     showJourney(journey){
       if((journey?.id??null)===(trip?.id??null))return;
