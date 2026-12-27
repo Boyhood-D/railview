@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.4
+
+- The opening is the same in every browser, even when the system reduces animations. It can still be turned off in the settings.
+- The train of the opening stays whole in a low window on a computer.
+
 ## 0.8.3
 
 - The opening waits until the page is really on screen, for pages that the browser prepares in advance or opens in a background tab.
