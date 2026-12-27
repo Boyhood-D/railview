@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1
+
+- A simpler start page: the train on its platform is gone, and the greeting is much larger. Then come the search and the number of trains running.
+
 ## 0.13.0
 
 - The start page shows a platform: the next train of your first favourite station stands there, drawn as it really looks, with its destination, its track and the time left. Without a favourite, it is the largest station in view. When its time comes, the train leaves and the next one rolls in. A touch opens it.
