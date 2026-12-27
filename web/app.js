@@ -9,9 +9,10 @@ import {companyOf,liveryOf,trainArt} from './art.js';
 import {liveries} from './liveries.js';
 
 const $=id=>document.getElementById(id);
-// The only HTML the page ever builds is its own train drawings.
-const drawing=window.trustedTypes?.createPolicy('railview',{createHTML:text=>text})??{createHTML:text=>text};
+// The only HTML the page can build is its own train drawings, chosen by name.
+const drawing=window.trustedTypes?.createPolicy('railview',{createHTML:trainArt})??{createHTML:trainArt};
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const opening=()=>document.documentElement.classList.contains('opening');
 const groupNames={long:'Grandes lignes',regional:'Régional',suburban:'S-Bahn'};
 const stored=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('railview-'+key))??fallback;}catch{return fallback;}};
 const store=(key,value)=>{try{localStorage.setItem('railview-'+key,JSON.stringify(value));}catch{}};
@@ -190,6 +191,7 @@ function drawHome(){
 // The first number counts up while the trains appear on the map.
 let rolling=0,rolled=false;
 function roll(element,value){
+  if(value&&opening()){text(element,String(value));return;}
   if(value===null||rolled||calm.matches||!value){cancelAnimationFrame(rolling);rolling=0;text(element,value===null?'':String(value));return;}
   if(rolling)return;
   const start=performance.now(),step=time=>{
@@ -229,7 +231,7 @@ function departureRow(d,now){
 function drawPortrait(train){
   const stops=[];for(let i=0;i<train.calls.length;i+=3)stops.push(train.index.stations[train.calls[i]][0]);
   const livery=liveryOf(train.owner,train.line,stops.join('|')),company=companyOf(train.owner);
-  $('train-art').innerHTML=drawing.createHTML(trainArt(livery));
+  $('train-art').innerHTML=drawing.createHTML(livery);
   text($('train-model'),(company?company+'. ':'')+'Train habituel : '+liveries[livery].name);
   if(!calm.matches)$('train-art').animate([{transform:'translateX(-105%)'},{transform:'none'}],{duration:950,easing:'cubic-bezier(.16,1,.3,1)'});
 }
@@ -315,27 +317,31 @@ function update(recalculate=true){
 const pathOf=train=>sessions.find(s=>s.day===train.day)?.path;
 
 // Live requests, most useful first ------------------------------------------------------------
-let rotation=0,rotationTime=0,watched=[],watchedAt=0;
+let rotation=0,rotationTime=0,watched=[],watchedAt=0,hiddenAt=0;
 function liveJobs(){
   const jobs=[];
   if(!sessions.length)return jobs;
   if(view.name==='train'){const train=findTrip(view.key);if(train?.number)jobs.push({id:'t'+train.key,train,every:45});}
   if(view.name==='station'){const place=byName.get(view.station);if(place?.number)jobs.push({id:'s'+place.number,station:place.number,every:50,past:12});}
-  if(map.camera().k>=levels.region*1.5)for(const place of map.placesInView(3))jobs.push({id:'s'+place.number,station:place.number,every:150});
-  else{
-    // The service allows about ten thousand requests a day: one every ten seconds goes round the country in five minutes.
-    // The most useful boards come first and faster, so delays show soon after opening.
-    if(Date.now()-watchedAt>5*60e3&&trains.length){watched=watchList(trains,timeNow().seconds);watchedAt=Date.now();}
-    if(Date.now()-rotationTime>(rotation<30?2.5e3:10e3)){rotationTime=Date.now();rotation++;for(const number of watched)jobs.push({id:'s'+number,station:number,every:280});}
-  }
+  const close=map.camera().k>=levels.region*1.5;
+  if(close)for(const place of map.placesInView(3))jobs.push({id:'s'+place.number,station:place.number,every:150});
+  // The service allows about ten thousand requests a day: one every ten seconds goes round the country in five minutes.
+  // The round continues, a little slower, behind a train or a station: a known delay is kept for eight minutes only.
+  // The most useful boards come first and faster, so delays show soon after opening.
+  if(Date.now()-watchedAt>5*60e3&&trains.length){watched=watchList(trains,timeNow().seconds);watchedAt=Date.now();}
+  if(Date.now()-rotationTime>(rotation<30?2.5e3:close?12e3:10e3)){rotationTime=Date.now();rotation++;for(const number of watched)jobs.push({id:'s'+number,station:number,every:280});}
   return jobs;
 }
+
+// After a long pause the known delays are too old: the first round is quick again.
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>5*60e3)rotation=0;});
 
 // Data --------------------------------------------------------------------------------------
 async function refreshSessions(now){
   const manifest=await loadManifest(),{editions}=manifest,targets=targetsFor(now,editions);
   const key=targets.map(t=>t.day+':'+t.buckets).join('/');
-  if(key===sessionKey||key===loading)return;
+  if(key===loading)return false;
+  if(key===sessionKey)return true;
   loading=key;
   try{
     const used=new Set(['network']),load=name=>{used.add(name);return loadFile(name);};
@@ -348,11 +354,11 @@ async function refreshSessions(now){
       for(const part of parts){for(const trip of decodeTrips(part,service=>today[service]))trips.set(trip[0],trip);await new Promise(done=>setTimeout(done));}
       return {day,offset,index,trips:[...trips.values()],path:index.path};
     }));
-    if(loading!==key)return;
+    if(loading!==key)return false;
     const current=await loadManifest();
     if(published&&published!==current){
       // The site was published again: old numbers mean nothing in the new files.
-      if(published.files.network!==current.files.network){location.reload();return;}
+      if(published.files.network!==current.files.network){location.reload();return false;}
       live.forget();lastTrain=null;
     }
     published=current;
@@ -361,12 +367,13 @@ async function refreshSessions(now){
     places=rankStations(sessions,border);byName=new Map(places.map(p=>[p.name,p]));
     map.setPlaces(places);problem=targets.length?'':'Aucun horaire pour cette date';
     if(first){update();if(location.hash)fromHash();else show(view);}
+    return true;
   }finally{if(loading===key)loading=null;}
 }
 let retries=0,retryAt=0;
 async function tick(){
   if(document.hidden)return;
-  try{if(Date.now()>=retryAt){await refreshSessions(timeNow());retries=0;if(problem==='Horaires indisponibles, nouvel essai…')problem='';}}
+  try{if(Date.now()>=retryAt){if(await refreshSessions(timeNow())){retries=0;if(problem==='Horaires indisponibles, nouvel essai…')problem='';}}}
   catch{retryAt=Date.now()+Math.min(120e3,3e3*2**retries++);if(!sessions.length)problem='Horaires indisponibles, nouvel essai…';}
   update();
 }
@@ -379,8 +386,11 @@ async function openPage(ready){
   // The full drawing plays once per visit; a reload is shorter. A slow timetable never holds the map back.
   let seen=false;try{seen=Boolean(sessionStorage.getItem('railview-seen'));sessionStorage.setItem('railview-seen','1');}catch{}
   await Promise.all([Promise.race([ready,wait(4000)]),wait(calm.matches?0:Math.max(0,(seen?900:2100)-performance.now()))]);
-  const intro=$('intro'),drawing=$('intro-map'),late=!document.documentElement.classList.contains('opening');
+  const intro=$('intro'),drawing=$('intro-map'),late=!opening();
   document.documentElement.classList.remove('opening');
+  // What waited behind the opening: the number that counts up, and the focus of a shared link.
+  if(view.name==='home'&&sessions.length)drawHome();
+  else if(['station','train'].includes(view.name))$(view.name).querySelector('h2').focus({preventScroll:true});
   const target=late||calm.matches?null:map.country();
   map.reveal(late?0:target?520:200);
   if(late){intro.remove();return;}
@@ -388,7 +398,7 @@ async function openPage(ready){
   if(target){
     const from=drawing.getBoundingClientRect(),scale=target.width/from.width;
     drawing.animate([{transform:'none'},{transform:`translate(${target.left-from.left}px,${target.top-from.top}px) scale(${scale})`}],{duration:760,easing:'cubic-bezier(.77,0,.175,1)',fill:'forwards'});
-  }
+  }else intro.classList.add('plain');
   setTimeout(()=>intro.remove(),1100);
 }
 async function start(){
@@ -479,7 +489,7 @@ $('locate').addEventListener('click',()=>{
 });
 addEventListener('keydown',event=>{
   if(event.key==='Escape'&&view.name!=='home'){event.preventDefault();backToField=view.name==='search';back();}
-  else if(event.key==='/'&&!/input/i.test(document.activeElement.tagName)){event.preventDefault();$('search').focus();open({name:'search'});}
+  else if(event.key==='/'&&!opening()&&!/input/i.test(document.activeElement.tagName)){event.preventDefault();$('search').focus();open({name:'search'});}
 });
 
 applyColors();drawOptions();drawFilters();if(ground==='satellite')map.setSatellite(true);
