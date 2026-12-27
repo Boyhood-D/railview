@@ -1,17 +1,37 @@
+// Puts the page, its scripts and its data in one HTML file that opens without a server.
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-const [directory, output] = process.argv.slice(2);
-if(!output) throw Error('Usage: node scripts/bundle-web.mjs web RailView.html');
-const load = file => readFileSync(join(directory,file),'utf8').replace(/^\uFEFF/,'');
+const [directory,output]=process.argv.slice(2);
+if(!output)throw Error('Usage: node scripts/bundle-web.mjs web RailView.html');
+const load=file=>readFileSync(join(directory,file),'utf8');
 function swap(text,from,to){
-  if(text.split(from).length!==2) throw Error('Expected exactly once: '+from);
+  if(text.split(from).length!==2)throw Error('Expected exactly once: '+from);
   return text.replace(from,()=>to);
 }
-const frozen = Object.fromEntries(readdirSync(join(directory,'data')).map(name=>[name,readFileSync(join(directory,'data',name)).toString('base64')]));
-const inline = 'const embedded = '+JSON.stringify(frozen)+';\n'+swap(load('app.js'),
-  "fetch('data/'+name+(name==='editions'?'.json':'.gz'))",
-  "Promise.resolve(new Response(Uint8Array.from(atob(embedded[name+(name==='editions'?'.json':'.gz')]), c=>c.charCodeAt(0))))"
-);
-let html=swap(load('index.html'),'<link rel="stylesheet" href="app.css">','<style>'+load('app.css')+'</style>');
-html=swap(html,'<script type="module" src="app.js"></script>','<script type="module">'+inline.replaceAll('</script','<\\/script')+'</script>');
+// Modules are joined in dependency order. A name declared twice would be a syntax error, which the tests catch.
+const order=[],seen=new Set();
+(function visit(file){
+  if(seen.has(file))return;
+  seen.add(file);
+  for(const [,name] of load(file).matchAll(/^import .* from '\.\/([^']+)';$/gm))visit(name);
+  order.push(file);
+})('app.js');
+const scoped=['map.js','sheet.js','app.js','live.js','art.js','liveries.js'];
+const joined=order.map(file=>{
+  const body=load(file).replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
+  // These files keep private helpers with the same short names.
+  if(!scoped.includes(file)||file==='app.js')return body;
+  const names=[...load(file).matchAll(/^export (?:const|function) (\w+)/gm)].map(match=>match[1]);
+  return 'const {'+names+'}=(()=>{\n'+body+'return {'+names+'};\n})();';
+}).join('\n');
+const files=Object.fromEntries(readdirSync(join(directory,'data')).map(name=>[name,readFileSync(join(directory,'data',name)).toString('base64')]));
+const script='const embedded = '+JSON.stringify(files)+';\n'+swap(joined,
+  "await fetch('data/'+path,{cache:cacheMode,signal:AbortSignal.timeout(120000)})",
+  'new Response(Uint8Array.from(atob(embedded[path]),c=>c.charCodeAt(0)))');
+const icon='data:image/svg+xml;base64,'+readFileSync(join(directory,'icons/icon.svg')).toString('base64');
+let html=load('index.html').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/,'').replace(/<link rel="(?:manifest|apple-touch-icon|modulepreload)"[^>]*>\n?/g,'');
+html=swap(html,'icons/icon.svg',icon);
+html=swap(html,'<link rel="stylesheet" href="app.css">','<style>'+load('app.css')+'</style>');
+html=swap(html,'<script src="theme.js"></script>','<script>'+load('theme.js')+'</script>');
+html=swap(html,'<script type="module" src="app.js"></script>','<script type="module">'+script.replaceAll('</script','<\\/script')+'</script>');
 writeFileSync(output,html);
