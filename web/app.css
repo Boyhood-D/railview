@@ -172,7 +172,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .intro{display:none;position:fixed;inset:0;overflow:hidden;pointer-events:none;--size:min(88vw,max(940px,40vw),122vh);--thin:1.7;--light:4.2;--step:2.8px;--halo-light:.15;--side:color-mix(in srgb,var(--border) 72%,var(--land));--deep:color-mix(in srgb,var(--border) 82%,#20323d)}
 [data-theme=dark] .intro{--halo-light:.24;--side:#43545f;--deep:#1c272e}
 .opening .intro{z-index:9;pointer-events:auto}.opening .intro,.intro.leaving{display:block}
-.unseen .intro *{animation-play-state:paused!important}
+.unseen .intro *,.unseen .intro ::after{animation-play-state:paused!important}
 .intro::before{content:"";position:absolute;inset:0;background:radial-gradient(75vmax 48vmax at 50% 46%,color-mix(in srgb,var(--land) 62%,var(--outside)),var(--outside) 72%)}
 .camera{position:absolute;left:calc(50% - var(--size)/2);top:calc(46% - var(--size)*.32);width:var(--size);aspect-ratio:1000/641;perspective:1500px}
 .camera>div{--depth:0px;will-change:transform;transform:rotateX(50deg) rotateZ(-12deg) translateZ(var(--depth));animation:approach 4.6s var(--out) backwards}
