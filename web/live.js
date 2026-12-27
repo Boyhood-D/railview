@@ -41,7 +41,7 @@ export function matchBoard(entries,sessions,station){
       if(!found)continue;
       const [key,trip,at,index]=found,delays=Array(trip[4].length/3).fill(null);
       const delay=delays[at]=minutes(stop.delay);
-      result.push({key,delay,calls:shift(trip[4],delays),platforms:{[index.stations[trip[4][3*at]][0]]:track(stop.prognosis?.platform||stop.platform)},load:load(stop.prognosis?.capacity2nd)});
+      result.push({key,delay,at,planned:trip[4],calls:shift(trip[4],delays),platforms:{[index.stations[trip[4][3*at]][0]]:track(stop.prognosis?.platform||stop.platform)},load:load(stop.prognosis?.capacity2nd)});
       break;
     }
   }
@@ -75,6 +75,12 @@ export function createLive({sessions,wanted,onChange}){
     if(!entry||(entry.delay===null&&!entry.cancelled))return;
     const old=values.get(entry.key);
     if(old?.complete&&!entry.complete&&Date.now()-old.time<90e3)return;
+    // Several stations may know the same train: each stop keeps what its own board said.
+    if(entry.planned){
+      entry.stops=new Map([...old?.stops??[]].filter(([,known])=>Date.now()-known.time<FRESH)).set(entry.at,{delay:entry.delay,time:Date.now()});
+      const delays=Array(entry.planned.length/3).fill(null);for(const [at,{delay}] of entry.stops)delays[at]=delay;
+      entry.calls=shift(entry.planned,delays);
+    }
     values.set(entry.key,{...entry,load:entry.load||old?.load||0,platforms:{...old?.platforms,...entry.platforms},time:Date.now()});
   }
   async function run(job){
@@ -84,7 +90,7 @@ export function createLive({sessions,wanted,onChange}){
       store(matchTrip(trips??[],job.train));
     }else{
       const from=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zurich',dateStyle:'short',timeStyle:'short'}).format(Date.now()-(job.past??25)*60e3);
-      const {stationboard}=await ask('stationboard?id='+job.station+'&limit=60&datetime='+encodeURIComponent(from)
+      const {stationboard}=await ask('stationboard?id='+job.station+'&limit=160&datetime='+encodeURIComponent(from)
         +fields('stationboard/name','stationboard/number','stationboard/stop/departure','stationboard/stop/delay','stationboard/stop/platform','stationboard/stop/prognosis/platform','stationboard/stop/prognosis/capacity2nd'));
       for(const entry of matchBoard(stationboard??[],sessions(),job.station))store(entry);
     }

@@ -1,9 +1,10 @@
 // The panel: a sheet that is dragged between three heights on a phone, a fixed column elsewhere.
+import {calm} from './motion.js';
+
 const $=id=>document.getElementById(id);
 export function createSheet({onChange}){
   const panel=$('panel'),grip=$('grip'),scroller=$('scroller'),credits=$('credits'),back=$('back'),shade=$('shade'),tools=document.querySelector('.tools');
   const isSheet=()=>getComputedStyle(grip).display!=='none';
-  const calm=matchMedia('(prefers-reduced-motion: reduce)');
   let stop='peek',offset=innerHeight,drag=null,moving=0,speed=0,top=0,low=180,places={full:0,half:0,peek:0};
   const height=()=>panel.offsetHeight-40;
   function offsets(){

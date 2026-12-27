@@ -29,7 +29,7 @@ The live service is shared by many applications, so each page sends one request 
 - the open train every 45 seconds, and the open station every 50 seconds;
 - the trains of an open journey every 50 seconds, and in **Trajet** and **Favoris** the stations and next trains shown, every 90 to 150 seconds;
 - up to three stations in view when zoomed in, at most every 150 seconds each;
-- in the national view, one station every 10 seconds, up to 15 when zoomed in or behind a train or a station, and 2.5 seconds just after opening. The page picks the thirty stations whose boards together name the most running trains.
+- in the national view, one station every 10 seconds, up to 15 when zoomed in or behind a train or a station, and two seconds just after opening. The page picks the thirty stations whose boards together name the most running trains. A board has 160 departures, about an hour in the largest stations.
 
 In normal use, that stays well below the limit of about 10,000 requests a day that the service sets for each visitor.
 

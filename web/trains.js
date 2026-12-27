@@ -178,12 +178,12 @@ export function watchList(trains,seconds,count=30){
   const boards=new Map(),result=[],seen=new Set();
   for(const {key,calls,index,offset} of trains)for(let i=0;i<calls.length-3;i+=3){
     const time=calls[i+2]-offset,number=index.stations[calls[i]][4];
-    if(!number||time<seconds-1500||time>seconds+2700)continue;
+    if(!number||time<seconds-1500||time>seconds+3600)continue;
     if(!boards.has(number))boards.set(number,[]);
     boards.get(number).push([time,key]);
   }
-  // A board has sixty rows, so a very large station only reaches a few minutes ahead.
-  for(const [number,rows] of boards)boards.set(number,rows.sort((a,b)=>a[0]-b[0]).slice(0,45).map(r=>r[1]));
+  // A board has 160 rows, so the largest stations reach about an hour ahead.
+  for(const [number,rows] of boards)boards.set(number,rows.sort((a,b)=>a[0]-b[0]).slice(0,120).map(r=>r[1]));
   while(result.length<count){
     let best=0,chosen=null;
     for(const [number,keys] of boards){let gain=0;for(const key of keys)if(!seen.has(key))gain++;if(gain>best){best=gain;chosen=number;}}

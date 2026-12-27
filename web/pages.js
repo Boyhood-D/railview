@@ -1,6 +1,7 @@
 // The Trajet and Favoris tabs: journeys between two stations, and everything the visitor keeps.
 import {$,button,fill,fromPlace,icon,make,pill,store,stored,text} from './dom.js';
 import {changeTime,createPlanner,expect,nextRun} from './journeys.js';
+import {unfold} from './motion.js';
 import {clock,countdown,departures,momentOf,offsetOf,targetsFor,timeNow} from './trains.js';
 
 const AHEAD=12*3600,LIMIT=50;
@@ -106,7 +107,7 @@ export function createPages(app){
     $('plan-keep').hidden=!complete;mark($('plan-keep'),kept,'ce trajet');
     for(const b of document.querySelectorAll('[data-when]'))b.setAttribute('aria-pressed',(b.dataset.when==='later')===Boolean(route.moment));
     app.placeThumbs();
-    $('plan-moment').hidden=!route.moment;
+    unfold($('plan-moment'),Boolean(route.moment));
     if(route.moment){const name=shortDay(route.moment.day,now.day);text($('plan-date-text'),name[0].toUpperCase()+name.slice(1));text($('plan-time-text'),clock(route.moment.seconds));}
     const answer=complete?ask(route.from,route.to,moment(),wanted):{list:[]};
     const shown=route.moment&&answer.list.length?dateOf(answer.list[0].day,answer.list[0].departure):now.day;
