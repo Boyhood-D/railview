@@ -5,29 +5,60 @@ export const $=id=>document.getElementById(id);
 export const stored=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('railview-'+key))??fallback;}catch{return fallback;}};
 export const store=(key,value)=>{try{localStorage.setItem('railview-'+key,JSON.stringify(value));}catch{}};
 export function text(element,value){if(element.textContent!==value)element.textContent=value;}
+// A long name breaks after its slash, never inside a word: its longest part sets the size of the letters.
+export function heading(element,value){
+  if(element.textContent===value)return;
+  const parts=value.split(/(?<=\/)/);
+  element.replaceChildren(...parts.flatMap((part,i)=>i?[document.createElement('wbr'),part]:[part]));
+  element.style.setProperty('--letters',Math.max(...value.split(/(?<=[\/\s-])/).map(part=>part.trim().length)));
+}
 export function make(tag,className,content){
   const element=document.createElement(tag);
   if(className)element.className=className;
   if(content!==undefined)element.append(...[content].flat());
   return element;
 }
+// The row under the finger stays as it is until the tap is over, so a refresh never swallows it.
+let pressed=null;
+if(globalThis.document){
+  addEventListener('pointerdown',({target})=>{pressed=target;},true);
+  for(const type of ['click','pointercancel'])addEventListener(type,()=>{pressed=null;},true);
+  addEventListener('pointerup',()=>setTimeout(()=>{pressed=null;}),true);
+}
+// The first rows of a page arrive one after the other; the bar of a journey draws itself from its departure.
+export function enter(rows){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  [...rows].slice(0,8).forEach((row,i)=>{
+    if(row.getAnimations().length)return;
+    const delay=40+i*25,easing='cubic-bezier(.23,1,.32,1)';
+    row.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:320,delay,easing,fill:'backwards'});
+    row.querySelector('.shape')?.animate([{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],{duration:620,delay:delay+90,easing,fill:'backwards'});
+  });
+}
 // Rows are reused by key, so a tap, the focus and the scroll position survive a refresh.
 export function fill(list,items,keyOf,draw){
-  const rows=list.rows??=new Map(),keys=new Set(items.map(keyOf));
+  const rows=list.rows??=new Map(),first=!rows.size,keys=new Set(items.map(keyOf));
   for(const [key,row] of rows)if(!keys.has(key)){row.remove();rows.delete(key);}
   let cursor=list.firstChild;
   for(const item of items){
     const key=keyOf(item),{signature,build}=draw(item);
     let row=rows.get(key);
-    if(!row||row.signature!==signature){
+    if(!row||(row.signature!==signature&&!(pressed&&row.contains(pressed)))){
       const fresh=make('li','',build());fresh.signature=signature;fresh.rowKey=key;
       const focused=row?.contains(document.activeElement)?[...row.querySelectorAll('button')].indexOf(document.activeElement):-1;
-      if(row){if(cursor===row)cursor=fresh;row.replaceWith(fresh);}
+      if(row){
+        // An entrance under way goes on in the new row.
+        const entrance=row.getAnimations()[0];
+        if(cursor===row)cursor=fresh;row.replaceWith(fresh);
+        if(entrance)fresh.animate(entrance.effect.getKeyframes(),entrance.effect.getTiming()).currentTime=entrance.currentTime;
+      }
       rows.set(key,row=fresh);
-      if(focused>=0){const buttons=fresh.querySelectorAll('button');(buttons[focused]??buttons[0])?.focus({preventScroll:true});}
+      if(focused>=0){const buttons=fresh.querySelectorAll('button');const near=buttons[focused]?.disabled?buttons[focused?focused-1:1]:buttons[focused];(near??buttons[0])?.focus({preventScroll:true});}
     }
     if(row===cursor)cursor=cursor.nextSibling;else list.insertBefore(row,cursor);
   }
+  // Journeys are found after the page is open.
+  if(first&&items.length&&list.classList.contains('journeys'))enter(list.children);
 }
 export function pill(line){return make('span','pill '+groupOf(line),line);}
 export function button(className,children,action){
