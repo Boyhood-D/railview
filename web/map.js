@@ -174,7 +174,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     const limit=camera.k<levels.region?(width<720?9:14):camera.k<levels.local?40:camera.k<levels.detail?90:240;
     const list=stops?places.filter(p=>stops.has(p.name)):places;
     const first=station?[station,...list.filter(p=>p!==station)]:list;
-    ctx.font='600 13px system-ui,sans-serif';
+    ctx.font='600 13px "Helvetica Neue",Helvetica,Arial,sans-serif';
     let tried=0;
     for(const place of first){
       const px=width/2+(place.x-camera.x)*s,py=height/2-(place.y-camera.y)*s;
@@ -267,7 +267,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     for(const train of badges.sort((a,b)=>rank(b)-rank(a))){const box=pill(train,train.group,taken)??pill(train,train.group,taken,37);if(box)taken.push(box);}
   }
   function pill(train,group,taken=[],down=0){
-    ctx.font='700 11px system-ui,sans-serif';
+    ctx.font='700 11px "Helvetica Neue",Helvetica,Arial,sans-serif';
     // The line, and next to it the delay in minutes. Further out only the delay is shown.
     const name=train.key===hovered&&train!==selected?train.line+'  '+train.destination:camera.k>=levels.detail||train===selected?train.line:'',late=train.late>0?'+'+train.late:'';
     const a=name?ctx.measureText(name).width+10:0,b=late?ctx.measureText(late).width+10:0,left=train.px-(a+b)/2,top=train.py-(train===selected?39:27)+down,box=[left-2,top-2,left+a+b+2,top+19];
@@ -361,7 +361,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       const [px,py]=toScreen(label.place.x,label.place.y);
       if(px<-150||py<-20||px>width+150||py>height+20)continue;
       ctx.globalAlpha=Math.max(0,alpha);
-      ctx.font=(label.strong?'700 14px':'500 13px')+' system-ui,sans-serif';ctx.textAlign=label.side>0?'left':'right';
+      ctx.font=(label.strong?'700 14px':'500 13px')+' "Helvetica Neue",Helvetica,Arial,sans-serif';ctx.textAlign=label.side>0?'left':'right';
       if(label.place===station){ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fillStyle=satellite?'#fff':colors.text;ctx.fill();ctx.beginPath();ctx.arc(px,py,3,0,Math.PI*2);ctx.fillStyle=satellite?'#10191f':colors.land;ctx.fill();}
       const tx=px+label.side*(label.place===station?12:selected&&Math.hypot(selected.px-px,selected.py-py)<16?22:8);
       ctx.lineWidth=4;ctx.strokeStyle=satellite?'#0b1216d0':colors.halo;ctx.strokeText(name,tx,py+4.5);

@@ -35,13 +35,13 @@ export async function openZip(path){
       const local=Buffer.alloc(30);
       await file.read(local,0,30,offset);
       const from=offset+30+local.readUInt16LE(26)+local.readUInt16LE(28);
-      entries.set(name.split('/').pop(),{method,packed,plain,from});
+      entries.set(name,{method,packed,plain,from});
       p+=46+nameLength+extraLength+central.readUInt16LE(p+32);
     }
     return {
       entries,
       stream(name){
-        const entry=entries.get(name);
+        const entry=entries.get(name)??entries.get([...entries.keys()].find(path=>path.endsWith('/'+name)));
         if(!entry)return null;
         if(entry.method!==0&&entry.method!==8)throw Error('Unsupported ZIP method');
         const raw=createReadStream(path,{start:entry.from,end:entry.from+entry.packed-1,highWaterMark:1<<20});
