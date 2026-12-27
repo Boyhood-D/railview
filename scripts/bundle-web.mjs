@@ -1,4 +1,5 @@
 // Puts the page, its scripts and its data in one HTML file that opens without a server.
+import {createHash} from 'node:crypto';
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 const [directory,output]=process.argv.slice(2);
@@ -29,9 +30,15 @@ const script='const embedded = '+JSON.stringify(files)+';\n'+swap(joined,
   "await fetch('data/'+path,{cache:cacheMode,signal:AbortSignal.timeout(120000)})",
   'new Response(Uint8Array.from(atob(embedded[path]),c=>c.charCodeAt(0)))');
 const icon='data:image/svg+xml;base64,'+readFileSync(join(directory,'icons/icon.svg')).toString('base64');
-let html=load('index.html').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/,'').replace(/<link rel="(?:manifest|apple-touch-icon|modulepreload)"[^>]*>\n?/g,'');
+let html=load('index.html').replace(/<link rel="(?:manifest|apple-touch-icon|modulepreload)"[^>]*>\n?/g,'');
 html=swap(html,'icons/icon.svg',icon);
 html=swap(html,'<link rel="stylesheet" href="app.css">','<style>'+load('app.css')+'</style>');
 html=swap(html,'<script src="theme.js"></script>','<script>'+load('theme.js')+'</script>');
 html=swap(html,'<script type="module" src="app.js"></script>','<script type="module">'+script.replaceAll('</script','<\\/script')+'</script>');
+// The page keeps a strict policy: only its own script and style blocks, known by their hash, may run.
+const hashes=tag=>[...html.matchAll(new RegExp('<'+tag+'(?: type="module")?>([\\s\\S]*?)</'+tag+'>','g'))]
+  .map(([,body])=>"'sha256-"+createHash('sha256').update(body).digest('base64')+"'").join(' ');
+html=swap(html,"script-src 'self'; style-src 'self'; img-src 'self'",`script-src ${hashes('script')}; style-src ${hashes('style')}; img-src data:`);
+html=swap(html,"connect-src 'self' https","connect-src https");
+html=swap(html," manifest-src 'self';",'');
 writeFileSync(output,html);

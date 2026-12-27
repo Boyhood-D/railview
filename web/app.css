@@ -119,8 +119,9 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 @keyframes ground{from{fill:transparent}}
 @keyframes settle{from{opacity:0;transform:scale(.9)}}
 @keyframes run{from{stroke-dashoffset:4;opacity:0}8%,90%{opacity:1}to{stroke-dashoffset:-100;opacity:0}}
-.leaving::before{opacity:0;transition:opacity .35s .5s}.leaving p{opacity:0;transition:opacity .2s}.leaving svg{opacity:0;transition:opacity .28s .72s}.leaving .runs{opacity:0;transition:opacity .3s}
-/* The controls wait for the map. */
+.leaving::before{opacity:0;transition:opacity .35s .5s}.leaving p{opacity:0;transition:opacity .2s}.leaving svg{opacity:0;transition:opacity .28s .72s}.leaving.plain svg{transition:opacity .25s}.leaving.plain::before{transition-delay:.15s}.leaving .runs{opacity:0;transition:opacity .3s}
+/* The controls wait for the map, for the keyboard too. */
+.opening .map,.opening .tools,.opening .panel{visibility:hidden}
 .credits{animation:appear .5s .7s backwards}
 .opening .status,.opening .tools,.opening .panel,.opening .credits{animation-play-state:paused}
 @media(max-width:719px){.intro{--thin:4;--thick:14}}
@@ -146,4 +147,4 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 @media(min-width:2200px) and (min-height:1000px){:root{font-size:19px}.panel{width:470px}.status{left:502px}.tool{width:54px;height:54px}}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.35s}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){:root,:root[data-theme=dark]{--glass:var(--panel);--group:var(--raised);--fill:var(--raised);--hair:var(--muted);--blur:none}}
-@media(prefers-reduced-motion:reduce){*,::view-transition-old(root),::view-transition-new(root){transition-duration:.01ms!important;transition-delay:0s!important;animation-duration:.01ms!important;animation-delay:0s!important}}
+@media(prefers-reduced-motion:reduce){.runs{display:none}*,::view-transition-old(root),::view-transition-new(root){transition-duration:.01ms!important;transition-delay:0s!important;animation-duration:.01ms!important;animation-delay:0s!important}}
