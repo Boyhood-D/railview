@@ -284,7 +284,7 @@ function trainRow(train){
   const {late}=train;
   return {signature:[train.next,train.atPlatform,late,Boolean(train.live)].join(),build:()=>button('',[pill(train.line),
     make('span','text',[make('strong','',train.destination),make('small','',(train.atPlatform?'À quai à ':'Prochain arrêt ')+train.next)]),
-    make('span','delay '+(late>0?'late':'good'),late>0?'+'+late+' min':train.live?'à l’heure':'')],()=>open({name:'train',key:train.key}))};
+    make('span','delay '+(late>0?'late':'good'),late>0?'+'+late+'\u00a0min':train.live?'à l’heure':'')],()=>open({name:'train',key:train.key}))};
 }
 function stationRow(place){
   return {signature:'',build:()=>button('',[make('i','sign'),make('span','text',make('strong','',place.name))],()=>{
@@ -309,7 +309,7 @@ function welcome(on,beside){
 // The start page says three things: a welcome that leads to the search, how many trains run, how many are late. The late trains open on demand, here and on the map.
 let lateOpen=false,allLate=false;
 function drawHome(){
-  text($('greeting-text'),greeting(timeNow().seconds/3600)+', où allons-nous ?');
+  text($('greeting-text'),greeting(timeNow().seconds/3600)+', où allons-nous\u00a0?');
   const visible=map.counts().visible,known=trains.filter(t=>t.live&&(filter==='all'||t.group===filter)).length;
   roll($('total'),sessions.length?visible:null);
   text($('summary-text'),!sessions.length?'':(visible>1?'trains':'train')+' en circulation');
@@ -345,7 +345,7 @@ function drawResults(){
   $('more').hidden=found.length<=results;
   $('nothing').hidden=stations.length+found.length>0;
   $('here').hidden=!main().pick||Boolean(query);
-  text($('nothing'),problem||(!sessions.length?'Chargement des horaires…':query&&main().pick?'Aucune gare pour « '+query+' ».':query?'Aucune gare et aucun train en circulation pour « '+query+' ». Essayez une ville ou une ligne, par exemple IC1.':'Aucun train sur cette partie de la carte.'));
+  text($('nothing'),problem||(!sessions.length?'Chargement des horaires…':query&&main().pick?'Aucune gare pour «\u00a0'+query+'\u00a0».':query?'Aucune gare et aucun train en circulation pour «\u00a0'+query+'\u00a0». Essayez une ville ou une ligne, par exemple IC1.':'Aucun train sur cette partie de la carte.'));
 }
 function drawStation(now){
   const name=shown('station').station;let list=departures(sessions,now,name,live.values);
@@ -369,7 +369,7 @@ function drawPortrait(train){
   const stops=[];for(let i=0;i<train.calls.length;i+=3)stops.push(train.index.stations[train.calls[i]][0]);
   const livery=liveryOf(train.owner,train.line,stops.join('|')),company=companyOf(train.owner);
   $('train-art').innerHTML=drawing.createHTML(livery);
-  text($('train-model'),(company?company+'. ':'')+'Train habituel : '+liveries[livery].name);
+  text($('train-model'),(company?company+'. ':'')+'Train habituel\u00a0: '+liveries[livery].name);
   if(!calm.matches)$('train-art').animate([{transform:'translateX(-105%)'},{transform:'none'}],{duration:1500,delay:120,easing:'cubic-bezier(.12,.8,.2,1)',fill:'backwards'});
 }
 // The ground runs under the train while it moves; it gathers speed and slows down like the train does.
@@ -435,12 +435,12 @@ function drawTrain(now){
   turn($('next-wait'),gone?'':over?clock(times.at(-2)):countdown(time-seconds),train.key);
   const planned=early||(atPlatform&&pos+3<times.length)?calls[here+2]:calls[pos+1],told=gone||over?'':(late>0?clock(planned)+'|':'')+(atPlatform?'Départ ':'')+clock(time);
   if($('next-time').told!==told){$('next-time').told=told;$('next-time').replaceChildren(...(gone||over?[]:[...(late>0?[make('s','',clock(planned))]:[]),(atPlatform?'Départ ':'')+clock(time)]));}
-  count($('next-late'),'+'+late+' min',$('next-late').hidden||$('next-late').key!==train.key);$('next-late').key=train.key;$('next-late').hidden=!(late>0);
+  count($('next-late'),'+'+late+'\u00a0min',$('next-late').hidden||$('next-late').key!==train.key);$('next-late').key=train.key;$('next-late').hidden=!(late>0);
   drawOthers(now,train,stop[0],gone||(late>=10&&!over));
   // The crowding is the one of the section under way, or of the one that starts where the visitor gets on.
   drawFormation(train,index.stations[calls[board]][0]===view.at&&board>=pos?board:atPlatform||early?pos:Math.max(0,pos-3));
   $('train-status').className='freshness '+(known?.cancelled||late>0?'late':known?'good':'');
-  text($('train-status'),known?.cancelled?'En direct : ce train est supprimé.':known?'En direct : '+(late>0?late+' min de retard':'à l’heure')+(known.load?', affluence '+['','faible','moyenne','forte'][known.load]+' en 2e classe.':'.'):
+  text($('train-status'),known?.cancelled?'En direct\u00a0: ce train est supprimé.':known?'En direct\u00a0: '+(late>0?late+'\u00a0min de retard':'à l’heure')+(known.load?', affluence '+['','faible','moyenne','forte'][known.load]+' en 2e classe.':'.'):
     over?'Ce train est arrivé.':!running&&!early?'Ce train est hors de Suisse.':'Horaire prévu, pas de donnée en direct pour l’instant.');
   $('follow').hidden=!running;drawFollow();
   // Stops already served are folded, so the current one is at hand.
@@ -782,7 +782,7 @@ function locate(found){
     const x=coords.longitude*1e6,y=mercator(coords.latitude*1e6);
     if(!border||!inside(border,x,y)){toast('Vous êtes hors de Suisse.');return;}
     const nearest=places.reduce((best,p)=>{const d=Math.hypot(p.x-x,p.y-y);return d<best[0]?[d,p]:best;},[Infinity,null])[1];
-    if(nearest){found(nearest);toast('Gare la plus proche : '+nearest.name);}
+    if(nearest){found(nearest);toast('Gare la plus proche\u00a0: '+nearest.name);}
     else map.showPosition(x,y);
   },error=>toast(error.code===1?'Position refusée. Cherchez votre gare.':'Position introuvable. Cherchez votre gare.'),{timeout:10000,maximumAge:60000});
 }
