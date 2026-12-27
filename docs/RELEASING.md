@@ -1,9 +1,11 @@
 # Release checklist
 
-1. Run `node --test` and build the desktop executable with `desktop/build.ps1` on Windows.
-2. Launch the desktop build and check light and dark themes, the full-country view, zoom, train movement, search and train details. Import current official GTFS data and check the published date coverage.
-3. To generate a compact timetable for the ZIP, run the executable with `--export-schedule input.zip "Swiss timetable 2027.rail"` and wait for it to exit. Verify the resulting file with `--check-gtfs`.
-4. Package the tested Windows executable and applicable timetable snapshots in one portable ZIP, with the EXE and schedules in the same folder. Generate a SHA-256 checksum for the ZIP.
-5. Update the changelog and version, push to the default branch and tag the reviewed commit. Publish a GitHub Release with the tested ZIP, checksum and notes describing coverage.
+The website is published from `web/` to GitHub Pages on every push to `main` that changes it. A tagged release adds the downloadable files.
 
-The tagged workflow compiles a clean Windows artifact for comparison. The Microsoft Store requires a separate submission.
+1. Run `npm test`, then `npm start`, and check the map, zoom, search, train details and follow mode at desktop and phone sizes.
+2. Update the version in `package.json` and move the Unreleased notes in `CHANGELOG.md` under that version.
+3. Build the standalone page with `node scripts/bundle-web.mjs web RailView.html` and open it without a server.
+4. Merge to `main` and tag the reviewed commit `vX.Y.Z`. The tag must match `package.json`: the release workflow checks it, runs the tests and builds the standalone page as an artifact.
+5. Publish a GitHub Release with the standalone HTML file, a ZIP of the contents of `web/`, their SHA-256 checksums and notes describing timetable coverage.
+
+The earlier Windows version is no longer part of releases. It can still be built on Windows with `desktop/build.ps1`.

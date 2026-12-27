@@ -1,9 +1,10 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
-import {gunzipSync,gzipSync} from 'node:zlib';
+import {gunzipSync} from 'node:zlib';
 import {join} from 'node:path';
+import {compactServices,pack} from './compact-services.mjs';
 const [source, rail, output] = process.argv.slice(2);
 mkdirSync(output,{recursive:true});
-const emit=(name,data)=>writeFileSync(join(output,name+'.gz'),gzipSync(JSON.stringify(data)));
+const emit=(name,data)=>writeFileSync(join(output,name+'.gz'),pack(data));
 const network={b:[],r:[]};
 for (const row of gunzipSync(readFileSync(join(source,'desktop/map.gz'))).toString().split('\n')) {
   const [kind,coords]=row.split('\t');
@@ -35,7 +36,7 @@ for(const year of [2026,2027]){
     for(let a=Math.max(0,Math.floor(calls[1]/21600));a<=Math.min(7,Math.floor(calls.at(-1)/21600));a++)buckets[a].push(entry);
   }
   if(p!==bytes.length)throw Error('Timetable length mismatch');
-  emit('index-'+year,{services,stations});
+  emit('index-'+year,{services:compactServices(services,buckets,first,last),stations});
   for(let i=0;i<buckets.length;i++) if(buckets[i].length)emit('trips-'+year+'-'+i,buckets[i]);
   editions.push({year,first,last,buckets:buckets.map(b=>b.length)});
   console.log(year,stations.length,first,last,buckets.map(b=>b.length));
