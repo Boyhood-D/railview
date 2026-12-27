@@ -179,7 +179,7 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 .quiet.here{display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0 0}.here svg{width:20px;height:20px}
 .view .head .long-title{font-size:1.18rem}.overview{display:grid;gap:6px;padding:18px;border-radius:26px;font-size:.92rem;font-weight:500}.overview .shape{margin-top:10px}.overview span:not(.shape){color:var(--muted)}#journey .freshness{padding:10px 4px 14px}.overview strong{font-size:clamp(1.5rem,9.4vw,2.3rem);line-height:1.05;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
 .long-way{--track:var(--long)}.regional-way{--track:var(--regional)}.suburban-way{--track:var(--suburban)}
-.legs{border-radius:22px;background:var(--group);overflow:hidden;padding:4px 0}.leg-card{position:relative;display:grid;gap:10px;width:100%;padding:14px 16px;text-align:left;transition:background .2s}.leg-card:active{background:var(--fill)}
+#rescue-block{margin-bottom:20px}.legs{border-radius:22px;background:var(--group);overflow:hidden;padding:4px 0}.leg-card{position:relative;display:grid;gap:10px;width:100%;padding:14px 16px;text-align:left;transition:background .2s}.leg-card:active{background:var(--fill)}
 /* The line runs from the middle of the first stop to the middle of the last one, whatever the height of their texts. */
 .stop::after,.ride::before{content:"";width:4px;background:var(--track)}.stop::after{grid-column:2;justify-self:center}
 .stop:first-child::after{grid-row:1/3;align-self:end;height:calc(100% - 16px)}.stop:last-child::after{grid-row:1;align-self:start;height:50%}
@@ -192,7 +192,7 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 .empty{overflow-wrap:anywhere;color:var(--muted);padding:20px 4px;line-height:1.45}.note{color:var(--muted);font-size:.8rem;line-height:1.5;margin:20px 4px 0}.note.first{margin-top:0}.note.version{text-align:center;font-variant-numeric:tabular-nums}
 .quiet{width:100%;min-height:50px;margin-top:10px;border-radius:25px;background:var(--fill);font-weight:600;transition:transform .16s var(--out)}.quiet:active,.main-action:active{transform:scale(.97)}
 /* The title of a page stays in place; what scrolls under it fades. */
-.head{position:sticky;z-index:4;top:0;display:flex;align-items:center;gap:8px;container-type:inline-size;margin:0 calc(var(--side)*-1);padding:2px var(--side) 12px}.head::before{content:"";position:absolute;z-index:-1;inset:-2px 0 -10px;background:linear-gradient(var(--sheet) 72%,#0000);opacity:0;transition:opacity .2s;pointer-events:none}.scrolled .head::before{opacity:1}
+.head{position:sticky;z-index:4;top:0;display:flex;align-items:center;gap:8px;container-type:inline-size;margin:0 calc(var(--side)*-1);padding:2px var(--side) 12px}.head::before{content:"";position:absolute;z-index:-1;inset:-2px 0 -10px;background:linear-gradient(var(--sheet) calc(100% - 16px),#0000);opacity:0;transition:opacity .2s;pointer-events:none}.scrolled .head::before{opacity:1}
 .head .icon{width:40px;height:40px;background:var(--fill)}.head .icon::after{content:"";position:absolute;inset:-4px}.head .icon svg{width:21px;height:21px;stroke-width:2.1}.head>.icon:first-child svg{transform:translateX(-1px)}
 .view .head h2{--others:0px;flex:1;min-width:0;font-size:clamp(1rem,(100cqi - var(--side)*2 - 152px - var(--others))/(var(--letters,1)*.58),1.5rem);line-height:1.12;margin:0 2px;letter-spacing:-.028em;outline:0;overflow-wrap:break-word}.title{flex:1;min-width:0;display:flex;align-items:center;gap:8px}.view .head .title h2{--others:4.4rem}
 /* Not enough room beside the buttons: the title takes a line of its own. */
@@ -208,7 +208,7 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 #train>.main-action{margin-top:12px}#train>.freshness{padding:10px 4px 0}
 .next strong{display:block;font-size:1.36rem;line-height:1.16;letter-spacing:-.024em;margin:3px 0 5px}.next .when strong{font-size:2.5rem;line-height:1;letter-spacing:-.045em;margin:0 0 6px}.next .when .late-chip{margin:0 0 0 8px;padding:2px 9px}.next #next-time{display:inline}.next .track{display:inline-block;color:inherit;background:rgba(0,0,0,.18)}.next .track:empty{display:none}.next .track.late{background:#fff;color:var(--deep)}.when{text-align:right;flex:none;font-variant-numeric:tabular-nums}
 .next .when{flex:1 0 auto}
-@media(max-width:359px){:root[data-text=normal] .next>div:first-child{flex-wrap:nowrap;padding:12px 16px}:root[data-text=normal] .next strong{font-size:1.2rem;overflow-wrap:anywhere}:root[data-text=normal] .next .when strong{font-size:1.7rem}.next .when{max-width:55%}}
+@media(max-width:359px){:root[data-text=normal] .next>div:first-child{flex-wrap:nowrap;padding:12px 16px}:root[data-text=normal] .next strong{font-size:1.2rem;overflow-wrap:anywhere}:root[data-text=normal] .next .when strong{font-size:1.7rem}:root[data-text=normal] .next .when{max-width:55%}#departures li:first-child .due b{font-size:min(1.9rem,29px)}}
 /* On a very short phone, the drawing of the train waits until the panel is raised: the button to follow it comes first. */
 @media(max-width:719px) and (min-height:501px) and (max-height:619px){.panel:not(.full) .scene{display:none}.panel:not(.full) .next{background-size:100% 100%,auto}}
 .leg{position:relative;z-index:1;height:5px;margin:0 var(--side);border-radius:3px;background:color-mix(in srgb,var(--track) 24%,var(--panel));overflow:hidden}.leg i{display:block;height:100%;border-radius:3px;background:var(--track);transform:translateX(-100%)}.leg.gliding i{transition:transform 3.1s linear}
@@ -308,8 +308,8 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
   .panel:not(.full) .scroller{overflow:hidden}.panel:not(.full)>.shade-foot{height:calc(var(--bar) + 8px)}
   .scroller{scroll-padding-bottom:calc(var(--bar) + 22px);padding-bottom:calc(var(--below,0px) + 52px + var(--bar))}
   .zoom{display:none}.credits{right:auto;left:12px;bottom:auto;top:0}
-  /* An offer to undo lies within reach of the thumb, above the tabs. */
-  .toast.offers{top:auto;bottom:calc(var(--bar) + 10px);transform:translate(-50%,18px) scale(.94)}.toast.offers.on{transform:translate(-50%,0)}
+  /* An offer to undo lies within reach of the thumb, above the tabs. So does any message once the panel covers the top. */
+  :is(.toast.offers,.app:has(.panel.full) .toast){top:auto;bottom:calc(var(--bar) + 10px);transform:translate(-50%,18px) scale(.94)}:is(.toast.offers,.app:has(.panel.full) .toast).on{transform:translate(-50%,0)}
 }
 /* Desktop, tablet and phone held sideways: a floating panel on the left. */
 @media(min-width:900px),(min-width:720px) and (orientation:landscape),(max-height:500px){
