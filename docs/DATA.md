@@ -1,41 +1,64 @@
 # Data and coverage
 
-The website uses the rail geometries, the national border and the 2026 and 2027 timetables below. It does not use live data. Real-time forecasts, service alerts, train formations, populated places and track-following positions belong to the earlier Windows version in `desktop/`.
+## Sources
 
-- Rail geometries come from the Federal Office of Transport (FOT), [Swiss railway network](https://www.bav.admin.ch/de/schienennetz-id-981). The release map includes all 3,486 features in the downloaded Segment layer, including standard, narrow-gauge and rack infrastructure represented by that dataset. Source snapshot reports 25 October 2026.
-- The national outline and location labels come from [swissBOUNDARIES3D](https://www.swisstopo.admin.ch/en/landscape-model-swissboundaries3d) and [swissNAMES3D](https://opendata.swiss/en/dataset/swissnames3d), © swisstopo. RailView includes 55,013 populated places, progressively reveals labels and hides collisions. The geometry is converted from LV95 using the Swiss approximation formula and simplified at screen scale when drawn.
-- [Swiss timetable 2026](https://data.opentransportdata.swiss/en/dataset/timetable-2026-gtfs2020) and [Swiss timetable 2027](https://data.opentransportdata.swiss/en/dataset/timetable-2027-gtfs2020) are published by Business office SKI for the Federal Office of Transport. The optional packaged snapshots contain only timetable rail rows from the exports dated 2 December 2026. Import a newer GTFS ZIP when available.
-- [Swiss GTFS Realtime](https://opentransportdata.swiss/en/cookbook/realtime-prediction-cookbook/gtfs-rt/) is polled with the user’s personal key. Identifiers must match the relevant static export. Updates older than three minutes are ignored. Predictions are used where available and are not measured vehicle coordinates. A missing update leaves the train on its timetable estimate.
-- Train position is estimated from successive stops and their scheduled or predicted times. RailView follows a plausible connected path through the FOT network when it can associate both stops. A hollow arrow marks an unmatched interpolation. This does not establish the exact path or track taken by a train.
-- [Swiss GTFS-RT Service Alerts](https://opentransportdata.swiss/en/cookbook/event-cookbook/gtfs-sa/) provide operational notices when available. The app distinguishes alerts matched to a specific train from broader line alerts. With no compatible alert, the delay reason remains unavailable.
-- Train coverage includes rail journeys present in the loaded passenger timetable. Freight, special or unscheduled movements may be absent. Station dots and labels are derived from all railway stops in that timetable, including stops without a current train.
-- Planned platforms come from the Swiss GTFS `platform_code` field. Blank platform values are left unspecified. The app does not infer real-time platform changes from the static timetable. See [Swiss GTFS platform information](https://opentransportdata.swiss/en/cookbook/timetable-cookbook/gtfs/).
-- [Formation Service v2](https://opentransportdata.swiss/en/cookbook/realtime-prediction-cookbook/formationsdaten/) uses the train number, operating date and supported operator. A response must match the original journey ID or the scheduled endpoint sequence before formation details appear.
+- **Railway tracks:** Federal Office of Transport (FOT), [Swiss railway network](https://www.bav.admin.ch/de/schienennetz-id-981). All 3,486 segments are included: standard gauge, narrow gauge and rack railways. Snapshot of 25 October 2026.
+- **Border:** [swissBOUNDARIES3D](https://www.swisstopo.admin.ch/en/landscape-model-swissboundaries3d), © swisstopo.
+- **Lakes:** [swissTLMRegio](https://www.swisstopo.admin.ch/en/landscape-model-swisstlmregio) 2026, © swisstopo. Lakes larger than one square kilometre.
+- **Satellite images:** swisstopo SWISSIMAGE, loaded from `wmts.geo.admin.ch` only when a visitor chooses them.
+- **Timetable:** [Swiss timetable 2027](https://data.opentransportdata.swiss/en/dataset/timetable-2027-gtfs2020), source: opentransportdata.swiss. It covers 13 December 2026 to 11 December 2027 and is published by Business office SKI for the FOT.
+- **Live delays:** [transport.opendata.ch](https://transport.opendata.ch), a free service that needs no key.
 
-## Regenerate the map
+## Coverage
 
-Download the [French FOT GeoPackage](https://data.geo.admin.ch/ch.bav.schienennetz/schienennetz/schienennetz_2056_fr.gpkg), the LV95 swissNAMES3D point CSV and the LV95 swissBOUNDARIES3D GeoPackage from the federal catalogue. On Node.js 24 or later, run:
+- Trains are the passenger trains of the timetable (GTFS route types 2 and 100 to 117). Metros, trams, funiculars, freight and special trains are not included. Trips that never enter Switzerland are left out.
+- A train appears only while its position is inside Switzerland.
+- Platforms are the planned ones until the live service announces another.
+- The train drawing shows the usual vehicle of a line, in colours taken from photographs. The timetable names the company but not the vehicle, so another one may run. `web/liveries.js` lists the vehicles and the lines.
+
+## Positions
+
+Positions are calculated, never measured. A train is placed between two stops in proportion to the time elapsed, along the track found through the FOT network. About 94% of the stop pairs have such a track; the others, mostly abroad, are straight lines. The choice between parallel tracks is not known.
+
+When a delay is known, the expected times replace the planned ones. A stop without a delay takes the nearest known one.
+
+## Live requests
+
+The live service is shared by many applications, so each page sends one request at a time, at least two seconds apart:
+
+- the open train every 45 seconds, and the open station every 50 seconds;
+- up to three stations in view when zoomed in, at most every 150 seconds each;
+- in the national view, one station every 10 seconds, or 2.5 seconds just after opening. The page picks the thirty stations whose boards together name the most running trains.
+
+That stays below the limit of about 10,000 requests a day that the service sets for each visitor.
+
+Nothing is sent while the page is hidden. After an error, the page waits from 30 seconds up to 15 minutes. A delay is forgotten after eight minutes. A train is matched by its number, station and planned departure time.
+
+## Refresh the timetable
 
 ```text
-node desktop/import-map.mjs railway.gpkg names.csv boundaries.gpkg desktop/map.gz
+npm run data
 ```
 
-- The Swiss boundary dataset filters each estimated position. An international service is displayed only while its estimated position is inside Switzerland.
-- The map recalculates positions every three seconds using the latest timetable and prediction data. The official forecast feed is polled every 35 seconds by default to stay below its limit of two requests per minute.
+The script downloads the current official timetable, about 140 to 350 MB, and rewrites `web/data/`. From November to mid-December it also loads the next year. To use downloaded files, pass them: `node scripts/update-data.mjs timetable.zip`.
 
-## Regenerate the website data
+The website does this by itself on Tuesdays and Fridays before publishing. The copy in the repository is used when the download fails.
 
-Place `Swiss timetable 2026.rail` and `Swiss timetable 2027.rail`, exported by the Windows version, in one folder and run:
+The files in `web/data/` are gzip-compressed JSON. `manifest.json` lists the timetable years and the name of each file, which contains a hash of its content.
+
+- `index-YEAR` holds the stations `[name, longitude, latitude, platform, station number]` and the services `[first day, last day, weekday bits from Monday, exceptions]`. Coordinates are in millionths of a degree.
+- `trips-YEAR-BUCKET` holds the trips of a six-hour period as columns, with shared stop lists and rhythms. Each line comes with the number of its company.
+- `paths-YEAR` lists, for two consecutive stops, the rail lines between them.
+- `network` holds the border, the lakes and the rail lines, simplified to one metre and stored as differences.
+
+`web/data.js` decodes these files and `scripts/web-data.mjs` writes them.
+
+## Refresh the map
+
+Download the [FOT GeoPackage](https://data.geo.admin.ch/ch.bav.schienennetz/schienennetz/schienennetz_2056_fr.gpkg), the LV95 swissBOUNDARIES3D GeoPackage and the LV95 swissTLMRegio GeoPackage. On Node.js 24 or later, run:
 
 ```text
-node scripts/prepare-web-data.mjs . path/to/rail-folder web/data
+node scripts/import-network.mjs railway.gpkg boundaries.gpkg source/network.gz
+node scripts/import-lakes.mjs swissTLMRegio.gpkg source/network.gz
+npm run data
 ```
-
-The files in `web/data/` are gzip-compressed JSON:
-
-- `editions.json` lists each timetable year, its dates and the number of trips per six-hour bucket.
-- `index-YEAR.gz` holds the stations `[name, longitude, latitude, platform]` and the services `[first day, last day, weekday bits from Monday, exceptions]`. Coordinates are in millionths of a degree.
-- `trips-YEAR-BUCKET.gz` holds `[id, line, number, service, calls]`, where `calls` repeats station, arrival and departure in seconds.
-- `network.gz` holds the border rings and the rail lines.
-
-`scripts/compact-services.mjs` merges services that run on the same days and stores each with the fewest exceptions. The preparation script applies it. It can also be run on an existing folder: `node scripts/compact-services.mjs web/data`.
