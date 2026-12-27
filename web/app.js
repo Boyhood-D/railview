@@ -169,10 +169,11 @@ function show(target,direction=1,words=''){
   placeThumbs();
   if(target.name!=='options'||before.name==='home'){
     map.showJourney(target.name==='journey'?pages.journey(target.key):null);
-    if(target.name==='station')map.selectStation(byName.get(target.station)??null);
+    // A page laid out again, when the window crosses the width of two panels, leaves the map where the visitor put it.
+    if(target.name==='station'){if(target!==before)map.selectStation(byName.get(target.station)??null);}
     else if(target.name!=='train')map.selectStation(null);
   }
-  if(target.name==='train'){map.showJourney(null);drawPortrait(target.train);const train=trains.find(t=>t.key===target.key);if(train)map.selectTrain(train,pathOf(train),true);else map.selectStation(stationOf(target.train));}
+  if(target.name==='train'){map.showJourney(null);drawPortrait(target.train);const train=trains.find(t=>t.key===target.key);if(train)map.selectTrain(train,pathOf(train),true);else if(target!==before)map.selectStation(stationOf(target.train));}
   if(target.name!=='train')drawFollow();
   arriving=true;update(false);arriving=false;
   if(left&&!split&&!calm.matches){
