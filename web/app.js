@@ -437,6 +437,8 @@ async function openPage(ready){
     await Promise.all([Promise.race([ready,wait(4500)]),wait(Math.max(0,appeared+4100-performance.now()))]);
   }else await Promise.race([ready,wait(4500)]);
   const intro=$('intro'),drawing=$('intro-map'),late=!opening();
+  // Leaving starts before the opening ends: hidden in between, even for an instant, its name would play again.
+  if(!late)intro.classList.add('leaving');
   document.documentElement.classList.remove('opening');
   // What waited behind the opening: the number that counts up, and the focus of a shared link.
   if(view.name==='home'&&sessions.length)drawHome();
@@ -444,7 +446,6 @@ async function openPage(ready){
   const target=late?null:map.country();
   map.reveal(late?0:target?760:200);
   if(late){intro.remove();return;}
-  intro.classList.add('leaving');
   if(target){
     // The camera turns to face the map while it moves, from wherever it is.
     const width=drawing.offsetWidth,x=target.left+target.width/2-drawing.offsetLeft-width/2,y=target.top+target.width*drawing.offsetHeight/width/2-drawing.offsetTop-drawing.offsetHeight/2;
