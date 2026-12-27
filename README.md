@@ -13,7 +13,7 @@
 
 **RailView Switzerland is a free live map of the passenger trains moving across the country.** Open a station to see its next departures, or pick a train and follow it along the tracks. It runs in any modern browser, on phones, tablets and computers. The interface is in French.
 
-![The start page: the next train at your station beside the national map](docs/readme/map.png)
+![The start page beside the national map](docs/readme/map.png)
 
 ## Highlights
 
@@ -21,8 +21,8 @@
 | --- | --- |
 | Map or satellite images, light or dark | Smooth movement along the real tracks |
 | Every train running, long-distance to rack railway | Late trains marked on the map, with their minutes |
-| The next train of your station on the start page, drawn as it looks | Expected times, platform changes, cancellations and other trains to the same place |
-| Next departures for every station, nearest station, shareable links | Follow mode that keeps a train centered |
+| Next departures for every station | Expected times, platform changes, cancellations and other trains to the same place |
+| Nearest station and shareable links | Follow mode that keeps a train centered |
 | Coaches of SBB trains: class, seats, restaurant, bikes, wheelchairs | Expected crowding by class, section by section |
 | Journeys from A to B, now or later, drawn on the map | Favorite stations, journeys and trains |
 | On a computer, the list stays open beside the train or the journey | On a phone, a panel that follows the finger |

@@ -107,9 +107,7 @@ export function liveryOf(owner,line='',stops=''){
   return rule&&liveries[rule[1]]?rule[1]:'plain';
 }
 export const companyOf=owner=>companies[owner]?.name??'';
-// The same train can be drawn at two places of the page: each drawing needs names of its own.
-export function trainArt(key,place='art'){
+export function trainArt(key){
   const t=liveries[key],{under,top,body,lamp}=(t.kind==='hauled'?hauled:t.kind==='steam'?steam:unit)(key,t);
-  const svg=`<svg class="train-art" viewBox="0 0 330 62.4" aria-hidden="true" focusable="false">${top}<g>${under}</g>${body}<circle cx="${lamp[0]}" cy="${lamp[1]}" r="4.4" fill="#ffe9a6" opacity=".38"/><circle cx="${lamp[0]}" cy="${lamp[1]}" r="1.9" fill="#fffbe8"/></svg>`;
-  return place==='art'?svg:svg.replace(/(id="|#)art-/g,'$1'+place+'-');
+  return `<svg class="train-art" viewBox="0 0 330 62.4" aria-hidden="true" focusable="false">${top}<g>${under}</g>${body}<circle cx="${lamp[0]}" cy="${lamp[1]}" r="4.4" fill="#ffe9a6" opacity=".38"/><circle cx="${lamp[0]}" cy="${lamp[1]}" r="1.9" fill="#fffbe8"/></svg>`;
 }
