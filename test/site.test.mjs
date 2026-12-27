@@ -180,7 +180,7 @@ test('compacting services keeps every operating day',()=>{
 
 test('times, search and train kinds',()=>{
   assert.deepEqual([0,3599,86400+3660].map(clock),['00:00','00:59','01:01']);
-  assert.deepEqual([-5,59,60,3599,3660].map(countdown),['maintenant','maintenant','1 min','59 min','1 h 01']);
+  assert.deepEqual([-5,59,60,3599,3660].map(countdown),['maintenant','maintenant','1\u00a0min','59\u00a0min','1\u00a0h\u00a001']);
   assert.equal(searchable('Zürich HB, Genève-Aéroport'),'zurich hb geneve aeroport');
   assert.equal(searchable('Saint-Gall'),searchable('St. Gall'));
   assert.equal(searchable('IC 1'),'ic1');
@@ -311,6 +311,13 @@ test('journeys are possible, as early as they can be, and react to live data',()
   assert.ok(planner.search('Lausanne','Zermatt GGB',now.seconds)[0].legs.at(-1).walk,'a short walk to the next station');
   assert.deepEqual([planner.search('Bern','Bern',0),planner.search('Bern','Nowhere',0)],[[],[]]);
   // A cancelled train is left out, a delay can break a change.
+  // The settings of the traveller: fewer changes, or more time for each.
+  for(const [a,b] of [['Lausanne','Zermatt'],['Bern','Lugano'],['Genève','St. Gallen']]){
+    for(const changes of [0,1])assert.ok(planner.search(a,b,now.seconds,{changes}).every(j=>j.changes<=changes));
+    const usual=planner.search(a,b,now.seconds)[0],calm=planner.search(a,b,now.seconds,{margin:360});
+    for(const j of calm)j.trains.slice(1).forEach((leg,n)=>assert.ok(leg.departure-j.trains[n].arrival>=9*60||j.legs.some(l=>l.walk)));
+    assert.ok(calm.length&&calm[0].arrival>=usual.arrival-20*60);assert.deepEqual(planner.search(a,b,now.seconds)[0].id,usual.id);
+  }
   const journey=planner.search('Lausanne','Zermatt',now.seconds)[0],[first,second]=journey.trains,late=minutes=>new Map([[first.key,{calls:shift(first.train.calls,first.train.calls.filter((_,i)=>i%3===0).map(()=>minutes))}]]);
   assert.ok(!planner.search('Lausanne','Zermatt',now.seconds,{cancelled:new Set([first.key])}).some(j=>j.trains.some(leg=>leg.key===first.key)));
   const gap=(second.departure-first.arrival)/60;
