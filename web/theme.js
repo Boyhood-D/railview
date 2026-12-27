@@ -12,8 +12,19 @@
   window.railviewTheme={read,choose(choice){try{localStorage.setItem('railview-theme',choice);}catch{}window.railviewTheme.read=()=>choice;
     if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(apply);else apply();}};
   apply();
+  // The other settings: only these values count, whatever the storage holds.
+  const choices={text:['normal','large','larger'],start:['home','plan','favourites'],margin:['0','3','6'],changes:['any','1','0'],awake:['off','on'],opening:['on','off']};
+  const settings=Object.fromEntries(Object.entries(choices).map(([name,values])=>[name,values[0]]));
+  try{const kept=JSON.parse(localStorage.getItem('railview-settings'));for(const name in choices)if(choices[name].includes(kept?.[name]))settings[name]=kept[name];}catch{}
+  const size=()=>{document.documentElement.dataset.text=settings.text;};
+  window.railviewSettings={get:name=>settings[name],set(name,value){
+    if(!choices[name]?.includes(value))return;
+    settings[name]=value;size();
+    try{localStorage.setItem('railview-settings',JSON.stringify(settings));}catch{}
+  }};
+  size();
   // The opening animation hides the page only while scripts run, and never for more than a few seconds.
   const root=document.documentElement;
-  root.classList.add('opening');
+  if(settings.opening==='on')root.classList.add('opening');
   setTimeout(()=>root.classList.remove('opening'),12000);
 })();
