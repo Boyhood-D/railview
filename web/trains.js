@@ -128,15 +128,27 @@ export function rankStations(sessions,border){
   }
   return [...places.values()].sort((a,b)=>b.rank-a.rank);
 }
-export function departures(sessions,now,name,live=new Map(),limit=40){
-  const found=new Map();
-  for(const {day,offset,index,trips} of sessions){
-    const ids=new Set(index.stations.flatMap((station,id)=>station[0]===name?[id]:[]));
-    if(!ids.size)continue;
+// Which trips call at each station, built once for the trips of a day.
+const callsByName=new WeakMap();
+function callsAt({index,trips},name){
+  let names=callsByName.get(trips);
+  if(!names){
+    callsByName.set(trips,names=new Map());
     for(const trip of trips)for(let i=0,calls=trip[4];i<calls.length-3;i+=3){
-      if(!ids.has(calls[i]))continue;
+      const station=index.stations[calls[i]][0],list=names.get(station);
+      if(list)list.push(trip,i);else names.set(station,[trip,i]);
+    }
+  }
+  return names.get(name)??[];
+}
+export function departures(sessions,now,name,live=new Map(),{limit=40,ahead=5400}={}){
+  const found=new Map();
+  for(const session of sessions){
+    const {day,offset,index}=session,list=callsAt(session,name);
+    for(let n=0;n<list.length;n+=2){
+      const trip=list[n],i=list[n+1],calls=trip[4];
       const [,line,number]=trip,key=keyOf(day,trip),known=live.get(key),time=calls[i+2]-offset,expected=(known?.calls??calls)[i+2]-offset;
-      if(expected<now.seconds||time>now.seconds+5400)continue;
+      if(expected<now.seconds||time>now.seconds+ahead)continue;
       const platform=index.stations[calls[i]][3];
       found.set(key,{key,line:line||String(number||'Train'),number,time,expected,live:known,platform:known?.platforms?.[name]||platform,
         changed:Boolean(known?.platforms?.[name]&&platform&&known.platforms[name]!==platform),
@@ -146,6 +158,34 @@ export function departures(sessions,now,name,live=new Map(),limit=40){
   return [...found.values()].sort((a,b)=>a.time-b.time||collator.compare(a.line,b.line)).slice(0,limit);
 }
 const collator=new Intl.Collator('fr',{numeric:true});
+// Trains that leave the same station later and also call at the destination.
+export function alternatives(sessions,now,from,to,key,live){
+  return departures(sessions,now,from,live,{limit:400}).filter(d=>{
+    if(d.key===key||d.live?.cancelled)return false;
+    let left=false;
+    for(let i=0;i<d.calls.length;i+=3){const name=d.index.stations[d.calls[i]][0];if(left&&name===to)return true;left||=name===from;}
+    return false;
+  }).sort((a,b)=>a.expected-b.expected).slice(0,3);
+}
+// The few stations whose departure boards together name the most trains now running.
+export function watchList(trains,seconds,count=30){
+  const boards=new Map(),result=[],seen=new Set();
+  for(const {key,calls,index,offset} of trains)for(let i=0;i<calls.length-3;i+=3){
+    const time=calls[i+2]-offset,number=index.stations[calls[i]][4];
+    if(!number||time<seconds-1500||time>seconds+2700)continue;
+    if(!boards.has(number))boards.set(number,[]);
+    boards.get(number).push([time,key]);
+  }
+  // A board has sixty rows, so a very large station only reaches a few minutes ahead.
+  for(const [number,rows] of boards)boards.set(number,rows.sort((a,b)=>a[0]-b[0]).slice(0,45).map(r=>r[1]));
+  while(result.length<count){
+    let best=0,chosen=null;
+    for(const [number,keys] of boards){let gain=0;for(const key of keys)if(!seen.has(key))gain++;if(gain>best){best=gain;chosen=number;}}
+    if(!best)break;
+    result.push(chosen);for(const key of boards.get(chosen))seen.add(key);
+  }
+  return result;
+}
 export function searchTrains(trains,query){
   const order=['long','regional','suburban'],texts=spellings(query);
   if(!texts.length)return [...trains].sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group)||collator.compare(a.line,b.line));

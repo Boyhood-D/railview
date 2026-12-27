@@ -11,12 +11,13 @@ import {compactServices,editionDays,operatingDays} from '../scripts/compact-serv
 import {parseRow} from '../scripts/gtfs.mjs';
 import {site} from '../scripts/serve.mjs';
 import {encodeTrips,simplify,delta} from '../scripts/web-data.mjs';
-import {families,trainArt,trainFamily} from '../web/art.js';
+import {companyOf,liveryOf,trainArt} from '../web/art.js';
+import {companies,liveries} from '../web/liveries.js';
 import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
 import {createBorder,inside,mercator} from '../web/geo.js';
 import {matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
 import {pathIndex,sample} from '../web/paths.js';
-import {calculate,clock,countdown,createStations,departures,groupOf,rankStations,runs,offsetOf,searchable,searchStations,searchTrains,targetsFor,timeNow} from '../web/trains.js';
+import {alternatives,calculate,clock,countdown,createStations,departures,groupOf,rankStations,runs,offsetOf,searchable,searchStations,searchTrains,targetsFor,timeNow,watchList} from '../web/trains.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=file=>readFileSync(join(root,file),'utf8');
@@ -112,7 +113,7 @@ for(const [position,edition] of editions.entries())test('timetable '+edition.yea
     assert.equal(edition.first,new Date(next).toISOString().slice(0,10));
   }
   const {services,stations}=data('index-'+edition.year);
-  for(const [name,lon,lat,platform,number] of stations)assert.ok(name&&Number.isInteger(lon)&&Number.isInteger(lat)&&typeof platform==='string'&&Number.isInteger(number));
+  for(const [name,lon,lat,platform,number] of stations)assert.ok(name&&name.length<=120&&platform.length<=20&&Number.isInteger(lon)&&Number.isInteger(lat)&&typeof platform==='string'&&Number.isInteger(number));
   const used=new Set();
   edition.buckets.forEach((count,bucket)=>{
     const name='trips-'+edition.year+'-'+bucket;
@@ -120,7 +121,8 @@ for(const [position,edition] of editions.entries())test('timetable '+edition.yea
     const trips=decodeTrips(data(name));
     assert.equal(trips.length,count);
     assert.equal(new Set(trips.map(trip=>trip[0])).size,count);
-    for(const [id,,,service,calls] of trips){
+    for(const [id,line,,service,calls] of trips){
+      if(line.length>40)assert.fail('line of trip '+id);
       used.add(service);
       assert.ok(services[service],'service of trip '+id);
       assert.ok(calls.length>=6&&calls.length%3===0);
@@ -180,9 +182,22 @@ test('times, search and train kinds',()=>{
   const winter=timeNow(new Date('2026-12-27T23:30:00Z')),summer=timeNow(new Date('2027-07-01T10:00:00Z'));
   assert.deepEqual([winter.day,winter.yesterday,winter.tomorrow,winter.seconds],['2026-12-28','2026-12-27','2026-12-29',1800]);
   assert.deepEqual([summer.day,summer.seconds],['2027-07-01',43200]);
-  for(const line of ['IC1','IC5','IC2','ICE','TGV','RJX','NJ','GEX','IR35','RE33','S3','R70','TER',''])assert.match(trainArt(trainFamily(line)),/^<svg[\s\S]*<\/svg>$/);
-  assert.equal(Object.keys(families).length,12);
-  assert.doesNotMatch(trainArt('tgv'),/style=|undefined|NaN/);
+});
+
+test('every train is drawn with the vehicle and colours of its company',()=>{
+  for(const [key,livery] of Object.entries(liveries)){
+    const art=trainArt(key);
+    assert.match(art,/^<svg[\s\S]*<\/svg>$/,key);assert.doesNotMatch(art,/\sstyle=|undefined|NaN|<script|\son\w+=/,key);assert.ok(livery.name,key);
+  }
+  const used=new Set(['plain']);
+  for(const {lines} of Object.values(companies)){assert.equal(lines.at(-1)[0],null);for(const [,key] of lines){assert.ok(liveries[key],key);used.add(key);}}
+  assert.deepEqual(Object.keys(liveries).filter(key=>!used.has(key)),[]);
+  for(const [owner,line,stops,expected] of [['11','IC5','','icn'],['11','IC1','','fvdosto'],['11','EC','Zürich HB|St. Margrethen','astoro'],['11','EC','Zürich HB|Lugano','giruno'],['11','S3','Zürich HB','dpz'],['11','S3','Basel SBB','flirt'],
+    ['11','S10','Bellinzona','tilo'],['33','S21','','lotschberger'],['65','S10','','thurbo'],['72','BEX','','bernina'],['86','S4','','spatz'],['none','','','plain']])assert.equal(liveryOf(owner,line,stops),expected,owner+' '+line);
+  assert.equal(companyOf('33'),'BLS');assert.equal(companyOf('none'),'');
+  // Every company with a regular service is known, so no train falls back to the neutral drawing by mistake.
+  const counts={};for(const name of Object.keys(files).filter(name=>name.startsWith('trips-')))for(const [,,,,,owner] of decodeTrips(data(name)))counts[owner]=(counts[owner]??0)+1;
+  assert.deepEqual(Object.entries(counts).filter(([owner,count])=>count>50&&!companies[owner]).map(([owner])=>owner),[]);
 });
 
 test('a complete day can be shown: trains on rails, stations, departures and live delays',()=>{
@@ -230,6 +245,17 @@ test('a complete day can be shown: trains on rails, stations, departures and liv
   const delayed=calculate(sessions,now,border,new Map([[train.key,found]])).find(t=>t.key===train.key);
   assert.equal(delayed.times[delayed.pos+1]-delayed.calls[delayed.pos+1],240);
   const passList=[];for(let j=0;j<train.calls.length;j+=3)passList.push({station:{id:String(index.stations[train.calls[j]][4])},departure:iso(train.calls[j+2]),arrival:null,delay:j<i?0:2,platform:'1',prognosis:{platform:null}});
+  // One bad entry does not cost the others, and an absurd delay is ignored.
+  const entry={name:String(train.number),number:'1',stop:{departure:iso(train.calls[i+2]),delay:4}};
+  assert.equal(matchBoard([null,5,{},{stop:{departure:7}},entry],sessions,station[4]).length,1);
+  assert.equal(matchBoard([{...entry,stop:{...entry.stop,delay:1439}}],sessions,station[4])[0].delay,null);
+  assert.deepEqual(matchBoard({},sessions,station[4]),[]);assert.equal(matchTrip([null,{},{passList:[null,{station:{id:'1'}}]}],train),null);
+  // The chosen boards name far more trains than the few largest stations would.
+  const watched=watchList(trains,now.seconds);
+  assert.equal(new Set(watched).size,30);
+  // Another way to the same place, after the given station.
+  const others=alternatives(sessions,now,'Lausanne','Genève','none',new Map());
+  assert.ok(others.length===3&&others.every(d=>d.expected>=now.seconds));
   const complete=matchTrip([{passList:passList.slice(0,1)},{passList,cancelled:false}],train);
   assert.equal(complete.calls[1]-train.calls[1],0);assert.equal(complete.calls.at(-1)-train.calls.at(-1),120);
   assert.equal(calculate(sessions,now,border,new Map([[train.key,{...complete,cancelled:true}]])).some(t=>t.key===train.key),false);

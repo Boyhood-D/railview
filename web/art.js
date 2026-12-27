@@ -1,68 +1,100 @@
-// Side views of the trains usually seen on Swiss lines. The timetable does not say which
-// vehicle runs, so the page presents them as typical trains.
-export const families={
-  duplex:{name:'InterCity à deux étages',nose:'M0 10H262C282 10 296 17 304 31L310 45Q312 54 304 54H0Z',body:'#f4f3ef',cab:'M268 10C284 11 296 17 304 31L306 36H280Q272 36 270 27Z',front:'#d8262c',glass:'M284 17Q295 20 301 32H288Q284 32 284 28Z',decks:[[15,9],[34,9]],band:null,doors:[60,212],split:138,wheels:[24,112,164,250,284]},
-  regioduplex:{name:'Train régional à deux étages',nose:'M0 10H270Q290 10 299 25L307 43Q311 54 302 54H0Z',body:'#f4f3ef',cab:'M272 10Q290 10 299 25L307 43Q311 54 302 54H278Z',front:'#d8262c',glass:'M284 15Q291 17 296 26L300 34H286Z',decks:[[15,9],[34,9]],band:null,doors:[44,94,186,236],doorColor:'#d8262c',split:138,wheels:[24,112,164,250,284]},
-  tilting:{name:'Train pendulaire',nose:'M0 18H232C268 18 296 30 312 45Q318 54 306 54H0Z',body:'#f4f3ef',cab:'M250 19C278 22 299 32 312 45Q318 54 306 54H262Z',front:'#d8262c',glass:'M262 23Q283 27 296 36L276 37Q266 36 262 30Z',decks:[[26,11]],band:[42,3,'#d8262c'],doors:[50,204],split:130,wheels:[24,104,156,238,276]},
-  giruno:{name:'Giruno, train du Gothard',nose:'M0 17H240C276 18 302 32 314 46Q318 54 308 54H0Z',body:'#f4f3ef',cab:'M246 17C278 19 302 32 314 46Q318 54 308 54H270Q256 38 246 17Z',front:'#d8262c',glass:'M266 22Q286 27 300 38L283 39Q271 34 266 22Z',decks:[[25,12]],band:[17,3,'#3a4147'],doors:[34,86,174,224],doorColor:'#d8262c',split:130,wheels:[130,20,262]},
-  ice:{name:'ICE, grande vitesse allemande',nose:'M0 18H226C266 18 300 32 316 47Q320 54 308 54H0Z',body:'#f5f5f3',cab:null,glass:'M258 23Q282 29 296 39L276 39Q264 34 258 23Z',decks:[[25,11]],ribbon:true,band:[42,3,'#e2001a'],doors:[54,206],split:130,wheels:[24,104,156,238,278]},
-  tgv:{name:'TGV à deux étages',nose:'M0 9H196C246 10 294 30 317 47Q320 54 308 54H0Z',body:'#e9ebed',cab:'M206 9C250 12 294 30 317 47Q320 54 308 54H252Q236 26 206 9Z',front:'#7a1f3d',glass:'M243 19Q266 26 282 37L262 36Q250 30 243 19Z',decks:[[14,9],[33,9]],band:null,doors:[60,184],split:122,wheels:[122,20,232,278]},
-  railjet:{name:'Railjet autrichien',nose:'M0 17H198V54H0Z',body:'#a92a3b',cab:null,decks:[[25,11]],ribbon:true,band:[45,4,'#3b3f45'],doors:[46,182],split:112,wheels:[22,90,134,178],loco:{path:'M203 54V21Q204 16 212 16H284Q296 16 303 30L308 46Q310 54 302 54Z',color:'#b3202e',glass:'M284 20Q293 22 299 33H286Z',band:'#3b3f45',wheels:[224,240,276,292]}},
-  night:{name:'Train de nuit',nose:'M0 17H198V54H0Z',body:'#3a4b8c',cab:null,decks:[[27,9]],small:true,stars:true,band:null,doors:[46,182],split:112,wheels:[22,90,134,178],loco:{path:'M203 54V21Q204 16 212 16H284Q296 16 303 30L308 46Q310 54 302 54Z',color:'#b3202e',glass:'M284 20Q293 22 299 33H286Z',band:'#3b3f45',wheels:[224,240,276,292]}},
-  regional:{name:'Train régional',nose:'M0 18H266Q288 18 299 33L307 46Q311 54 302 54H0Z',body:'#f4f3ef',cab:'M268 18Q288 18 299 33L307 46Q311 54 302 54H280Z',front:'#d8262c',glass:'M281 22Q290 24 296 33L300 39H286Z',decks:[[26,12]],band:null,doors:[36,86,184,234],doorColor:'#d8262c',split:136,wheels:[136,22,262]},
-  copper:{name:'Traverso cuivré',nose:'M0 18H258Q284 18 298 33L308 46Q312 54 303 54H0Z',body:'#a8643a',cab:'M262 18Q284 18 298 33L308 46Q312 54 303 54H276Z',front:'#2d2a28',glass:'M276 22Q288 25 296 34L300 39H284Z',decks:[[26,12]],band:null,doors:[36,86,184,234],doorColor:'#d9b08c',split:136,wheels:[136,22,262]},
-  ter:{name:'Train régional français',nose:'M0 18H262Q288 18 300 33L308 46Q312 54 303 54H0Z',body:'#eef1f3',cab:'M264 18Q288 18 300 33L308 46Q312 54 303 54H278Z',front:'#1f5fa8',glass:'M279 22Q290 25 297 33L301 39H286Z',decks:[[26,12]],band:[44,4,'#1f5fa8'],doors:[36,86,184,234],doorColor:'#1f5fa8',split:136,wheels:[136,22,262]},
-  panoramic:{name:'Train panoramique',nose:'M0 25Q0 15 10 15H188Q198 15 198 25V54H0Z',body:'#c9252b',cab:null,decks:[],panorama:true,band:null,doors:[],split:98,wheels:[18,80,116,180],loco:{path:'M203 54V25Q204 20 211 20H282Q294 20 298 30L302 46Q304 54 297 54Z',color:'#c9252b',glass:'M283 24Q291 25 294 35H284Z',band:'#f4f3ef',wheels:[224,240,268,284]}},
+// Side views of the trains, drawn from the vehicles and colours each company really uses on its lines.
+// The timetable names the company but not the vehicle, so the page calls them usual trains.
+import {companies,liveries} from './liveries.js';
+
+const ink='#1d2429',pane='#3b4952';
+const rect=(x,y,w,h,r,fill,more='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"${more}/>`;
+const path=(d,fill,more='')=>`<path d="${d}" fill="${fill}"${more}/>`;
+// Outline, start of the cab, windscreen and lamp for each kind of nose. Trains run to the right.
+const noses={
+  flat:{body:t=>`M0 ${t}H292Q302 ${t} 304 ${t+9}L307 47Q308 54 301 54H0Z`,cab:276,glass:t=>`M289 ${t+4}H297Q300 ${t+4} 301 ${t+9}L303 38H289Z`,mask:t=>`M284 ${t+2}H310V41H284Z`,lamp:[303.5,46]},
+  short:{body:t=>`M0 ${t}H264Q286 ${t} 298 ${t+14}L307 45Q311 54 302 54H0Z`,cab:256,glass:t=>`M276 ${t+4}Q288 ${t+6} 295 ${t+15}L300 39H282Z`,mask:t=>`M268 ${t}H296L304 42H277Z`,lamp:[303.5,46]},
+  long:{body:t=>`M0 ${t}H232C268 ${t} 296 30 312 45Q318 54 306 54H0Z`,cab:236,glass:t=>`M260 ${t+5}Q283 27 297 36.5L276 37.5Q265 36 260 ${t+5}Z`,mask:t=>`M250 ${t}Q290 24 306 40L268 41Q256 34 250 ${t}Z`,lamp:[306,46]},
+  high:{body:t=>`M0 ${t}H196C246 ${t+1} 294 30 317 47Q320 54 308 54H0Z`,cab:206,glass:()=>'M243 19Q266 26 282 37L262 36Q250 30 243 19Z',mask:()=>'M243 19Q266 26 282 37L262 36Q250 30 243 19Z',lamp:[308,47]},
 };
-export function trainFamily(line){
-  const name=line.toUpperCase().replace(/\s/g,''),type=name.match(/^[A-Z]*/)[0];
-  if(['GEX','BEX','GPX','PE'].includes(type))return 'panoramic';
-  if(type==='TGV')return 'tgv';
-  if(type==='ICE')return 'ice';
-  if(type==='RJX'||type==='RJ')return 'railjet';
-  if(type==='NJ'||type==='EN')return 'night';
-  if(type==='EC'||name==='IC2'||name==='IC21')return 'giruno';
-  if(name==='IC5'||name==='IC51')return 'tilting';
-  if(['IR26','IR35','IR46'].includes(name))return 'copper';
-  if(type==='IC'||type==='IR')return 'duplex';
-  if(type==='RE')return 'regioduplex';
-  if(['TER','C','P','K','RL','L'].includes(type))return 'ter';
-  return 'regional';
+function wheels(list){return list.map(x=>`<circle cx="${x}" cy="57" r="5" fill="#4a545c"/><circle cx="${x}" cy="57" r="1.8" fill="#aeb6bb"/>`).join('');}
+const pairs=list=>list.flatMap(x=>[x-7,x+7]);
+const pantograph=(x,top)=>`<path d="M${x} ${top}l-9-5 9-4M${x-9} ${Math.max(2,top-9.5)}h18" fill="none" stroke="var(--art-line)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+function lettering(marks=[]){
+  return marks.map(([text,x,y,size,color,more=''])=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="700" font-family="system-ui,sans-serif" fill="${color}"${more}>${text}</text>`).join('');
 }
-export function trainArt(family){
-  const t=families[family],ink='#20262b',id='art-'+family,parts=[];
-  const rect=(x,y,w,h,r,fill,more='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"${more}/>`;
-  const limit=t.loco?192:t.cab?+t.cab.match(/^M(\d+)/)[1]-6:246;
-  parts.push(`<path d="${t.nose}" fill="${t.body}"/>`);
-  if(t.band&&!t.ribbon)parts.push(rect(0,t.band[0],330,t.band[1],0,t.band[2]));
-  for(const [y,h] of t.decks){
-    if(t.ribbon)parts.push(rect(6,y-1,limit-6,h+2,4,ink));
-    const width=t.small?9:16,step=t.small?16:21;
-    for(let x=10;x+width<limit;x+=step){
-      if(t.split&&Math.abs(x+width/2-t.split)<width/2+4)continue;
-      if(t.doors.some(d=>x+width>d-3&&x<d+15))continue;
-      parts.push(rect(x,y,width,h,2.5,t.ribbon?'#5b6b76':'#34434e'));
+// The colours of a side from the roof down: roof, window zone, lower half, sill, and any extra lines.
+function paint(t,top,end){
+  const middle=t.middle??39,parts=[rect(0,0,330,60,0,t.body)];
+  if(t.zone)parts.push(rect(0,top,end+16,middle-top,0,t.zone));
+  if(t.low)parts.push(rect(0,middle,330,54-middle,0,t.low));
+  if(t.sill)parts.push(rect(0,49.5,330,5,0,t.sill));
+  if(t.roof)parts.push(rect(0,0,end+20,top+3,0,t.roof));
+  for(const [y,h,color,from=0,to=330] of t.lines??[])parts.push(rect(from,y,to-from,h,0,color));
+  return parts;
+}
+function glazing(t,from,to,doors,joints,rows){
+  const parts=[],blocked=(x,w)=>doors.some(d=>x+w>d-2.5&&x<d+14.5)||joints.some(j=>x+w>j-3.5&&x<j+3.5);
+  for(const [y,h] of rows){
+    if(t.windows==='ribbon'){
+      const cuts=[from,...joints.flatMap(j=>[j-3,j+3]),to];
+      for(let i=0;i<cuts.length;i+=2)parts.push(rect(cuts[i],y-1.5,cuts[i+1]-cuts[i],h+3,2.5,t.ribbon??ink));
     }
+    for(let x=from+3;x+(t.pane??16)<=to-1;x+=(t.pane??16)+4.5)
+      if(!blocked(x,t.pane??16))parts.push(rect(x,y,t.pane??16,h,2.2,t.windows==='ribbon'?(t.ribbon?ink:pane):ink));
   }
-  if(t.band&&t.ribbon)parts.push(rect(0,t.band[0],330,t.band[1],0,t.band[2]));
-  if(t.panorama){
-    for(const start of [6,104])for(let i=0;i<4;i++)parts.push(`<path d="M${start+i*22} 40V${i?18:26}${i?'':'Q'+start+' 18 '+(start+8)+' 18'}H${start+i*22+19}V40Z" fill="#8fb9c9"/>`,rect(start+i*22,18,19,3,1,'#cfe3ea'));
-    parts.push(rect(0,45,198,2.5,0,'#f4f3ef'));
+  return parts;
+}
+function door(t,x,top){
+  const color=Array.isArray(t.doors)?t.doors[Math.round(x/40)%t.doors.length]:t.doors??t.body,low=t.duplex?31:top+6;
+  return rect(x,low,12,54-low-1,2,color,` stroke="${ink}" stroke-opacity=".32" stroke-width=".7"`)+rect(x+1.6,low+2.5,3.9,t.duplex?9:13,1,ink)+rect(x+6.5,low+2.5,3.9,t.duplex?9:13,1,ink);
+}
+const wrap=(id,shape,inside,edge=true)=>`<clipPath id="${id}"><path d="${shape}"/></clipPath><g clip-path="url(#${id})">${inside}</g>${edge?`<path d="${shape}" fill="none" stroke="var(--art-edge)"/>`:''}`;
+
+// Multiple units: one or two decks, with or without a power module in the middle.
+function unit(key,t){
+  const top=t.duplex?10:t.top??18,nose=noses[t.nose??'short'],shape=nose.body(top),end=nose.cab;
+  const joints=t.joints??(t.power?[112,138]:[108]),places=t.places??(t.power?[36,84,154,218]:[28,76,126,224]),doors=places.filter(x=>x+14<end);
+  const parts=paint(t,top,end);
+  parts.push(...glazing(t,t.power?4:4,end-2,t.power?[...doors,joints[0]+4,joints[0]+11]:doors,joints,t.duplex?[[15,9],[34,9]]:[[t.high??top+7.5,t.tall??12]]));
+  if(t.power)parts.push(rect(joints[0]+2,top,joints[1]-joints[0]-4,40,0,t.power===true?t.body:t.power),...[0,1,2,3].map(i=>rect(joints[0]+7,top+8+i*4,12,1.6,.8,ink,' opacity=".45"')));
+  for(const x of doors)parts.push(door(t,x,top));
+  for(const x of joints)parts.push(rect(x-1.6,top,3.2,40,0,ink,' opacity=".75"'));
+  if(t.front)parts.push(path(t.cut??`M${end+6} 0H330V60H${end+(t.nose==='flat'?6:22)}Z`,t.front));
+  if(t.extra)parts.push(t.extra);
+  if(t.mask!==false&&t.mask)parts.push(path(nose.mask(top),t.mask===true?ink:t.mask));
+  parts.push(path(nose.glass(top),t.mask?'#46545d':ink),rect(0,51.5,330,3,0,'#000',' opacity=".2"'),lettering(t.text));
+  const under=t.under??(t.power?pairs([24,125,232,276]):pairs([24,joints[0],end-24,end+22].filter(x=>x<290)));
+  return {under:wheels(under),top:t.pantograph===false?'':pantograph(t.power?130:166,top),body:wrap('art-'+key,shape,parts.join('')),lamp:nose.lamp};
+}
+// A locomotive in front of a coach; tall panes make it a panoramic train.
+function hauled(key,t){
+  const l={body:t.body,...t.loco},coach=t.glass?'M0 26Q0 15 10 15H188Q198 15 198 26V54H0Z':t.duplex?'M0 14Q0 10 5 10H193Q198 10 198 14V54H0Z':'M0 17H198V54H0Z',top=t.glass?15:t.duplex?10:17,parts=paint(t,top,198);
+  if(t.glass){
+    for(let i=0;i<9;i++)parts.push(`<path d="M${6+i*20.8} 40V${i?17:26}${i?'':'Q6 17 14 17'}h${i?18.4:10.4}V40Z" fill="#7fa9ba"/>`,rect((i?6:14)+i*20.8,17,i?18.4:10.4,3.4,0,'#c5dbe3'));
+  }else{
+    parts.push(...glazing(t,16,196,t.duplex?[30,92]:[30,96,118,184].map(x=>x-4),[112],t.duplex?[[15,9],[34,9]]:[[25,t.tall??11]]),rect(110.5,top,3,44,0,ink,' opacity=".75"'));
+    if(t.duplex)parts.push(door(t,30,top),door(t,92,top));
+    else for(const x of [30,96,118,184])parts.push(rect(x-3,23,9,30,1.5,t.doors??t.body,` stroke="${ink}" stroke-opacity=".35" stroke-width=".7"`),rect(x-.8,26,4.6,11,1,ink));
   }
-  if(t.stars)for(const [x,y] of [[30,22],[72,46],[92,21],[128,47],[156,22],[172,46]])parts.push(`<circle cx="${x}" cy="${y}" r="1.2" fill="#dfe6ff"/>`);
-  for(const x of t.doors)parts.push(rect(x,t.decks.length>1?30:24,12,t.decks.length>1?22:28,2,t.doorColor||'#c9cdd0'),rect(x+2.5,t.decks.length>1?33:27,7,t.decks.length>1?9:12,1.5,'#34434e'));
-  if(t.split)parts.push(rect(t.split-1.5,t.decks.length>1?10:t.panorama?15:17.5,3,37,0,'#20262b',' opacity=".55"'));
-  if(t.cab)parts.push(`<path d="${t.cab}" fill="${t.front}"/>`);
-  if(t.glass)parts.push(`<path d="${t.glass}" fill="${ink}"/>`);
-  parts.push(rect(0,50,330,4,0,ink,' opacity=".28"'));
-  let loco='';
-  if(t.loco)loco=`<clipPath id="${id}-l"><path d="${t.loco.path}"/></clipPath><rect x="196" y="44" width="10" height="4" fill="${ink}"/><g clip-path="url(#${id}-l)">${rect(200,10,120,50,0,t.loco.color)}${rect(200,43,120,4,0,t.loco.band)}${[222,240,258].map(x=>rect(x,27,12,9,1.5,ink,' opacity=".35"')).join('')}<path d="${t.loco.glass}" fill="${ink}"/>${rect(200,50,120,4,0,ink,' opacity=".28"')}</g>`;
-  const top=t.loco?(t.panorama?20:16):t.decks.length>1?(family==='tgv'?9:10):family==='giruno'?17:18,px=t.loco?250:166;
-  const wheels=[...t.wheels,...(t.loco?.wheels||[])],pairs=t.wheels.length?wheels.flatMap(x=>t.loco?.wheels.includes(x)?[x]:[x-7,x+7]):[];
-  const lampX=t.loco?(t.panorama?296:302):family==='tgv'||family==='ice'?307:303;
-  return `<svg class="train-art" viewBox="0 0 330 68" aria-hidden="true" focusable="false"><clipPath id="${id}"><path d="${t.nose}"/></clipPath>
-<g fill="none" stroke="var(--art-line,#6d7780)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M${px} ${top}l-9-5 9-4M${px-9} ${Math.max(2,top-9.5)}h18"/></g>
-<g>${pairs.map(x=>`<circle cx="${x}" cy="57" r="5" fill="#4a545c"/><circle cx="${x}" cy="57" r="1.8" fill="#aeb6bb"/>`).join('')}</g>
-<g clip-path="url(#${id})">${parts.join('')}</g>${loco}<path d="${t.nose}" fill="none" stroke="var(--art-edge)" stroke-width="1"/>${t.loco?`<path d="${t.loco.path}" fill="none" stroke="var(--art-edge)" stroke-width="1"/>`:''}<circle cx="${lampX}" cy="47" r="1.8" fill="#fff3c4"/>
-<path d="M0 63.5H330" stroke="var(--art-line,#6d7780)" stroke-width="2"/></svg>`;
+  parts.push(rect(0,51.5,330,3,0,'#000',' opacity=".2"'),t.extra??'',lettering(t.text));
+  const shape='M203 54V22Q204 17 211 17H284Q296 17 302 30L307 46Q309 54 302 54Z';
+  const engine=[rect(200,10,120,50,0,l.body),l.low?rect(200,l.middle??42,120,14,0,l.low):'',l.roof?rect(200,10,120,11,0,l.roof):'',l.front?path('M280 0H330V60H292Z',l.front):'',
+    ...[218,234,250].map(x=>rect(x,26,12,8,1.5,ink,' opacity=".4"')),path('M284 21Q292 22 298 32L299 34H285Z',ink),rect(268,24,9,28,1,ink,' opacity=".18"'),rect(200,51,120,4,0,ink,' opacity=".45"'),l.extra??'',lettering(l.text)];
+  return {under:wheels([...pairs([20,92,132,178]),222,238,274,290])+rect(196,46,9,3,1,ink),top:pantograph(248,17),body:wrap('art-'+key,coach,parts.join(''))+wrap('art-'+key+'-l',shape,engine.join('')),lamp:[302.5,45]};
+}
+function steam(key,t){
+  const l=t.loco,parts=paint(t,18,198);
+  parts.push(...glazing({...t,pane:t.pane??12},6,194,[],[100],[[24,t.tall??11]]),rect(98.5,17,3,40,0,ink,' opacity=".75"'),lettering(t.text));
+  const engine=`<path d="M206 53V22H242V30H290Q297 30 297 38V48H302V53Z" fill="${l.body}"/>${rect(203,19,42,4,1.5,l.roof??ink)}${rect(212,26,10,10,1,'#cfd9dd')}${rect(226,26,10,10,1,'#cfd9dd')}
+${rect(281,14,8,17,1,ink)}${rect(279,12.5,12,3,1,ink)}${rect(258,24,9,7,3,'#c79a3c')}${rect(270,30,2,18,0,'#c79a3c')}${rect(248,30,2,18,0,'#c79a3c')}${rect(204,49,99,4,0,l.sill??'#a3242a')}
+<path d="M284 9q-7-6-15-3t-16-2q-9-3-16 2" fill="none" stroke="var(--art-line)" stroke-width="3" stroke-linecap="round" opacity=".5"/>`;
+  return {under:wheels(pairs([18,80,120,180]))+[222,240,258].map(x=>`<circle cx="${x}" cy="55" r="7" fill="#4a545c"/><circle cx="${x}" cy="55" r="2.2" fill="#aeb6bb"/>`).join('')+rect(222,54,36,2,1,'#aeb6bb')+wheels([284]),
+    top:'',body:wrap('art-'+key,'M0 20Q0 18 3 18H195Q198 18 198 20V54H0Z',parts.join(''))+rect(196,47,9,3,1,ink)+engine,lamp:[301,44]};
+}
+// stops: names of the stops, because some line names exist in several parts of the country.
+export function liveryOf(owner,line='',stops=''){
+  const company=companies[owner],name=line.toUpperCase().replace(/\s/g,'');
+  const rule=company?.lines.find(([lines,,where])=>(!where||where.test(stops))&&(!lines||lines.some(l=>l.endsWith('*')?name.startsWith(l.slice(0,-1)):l===name)));
+  return rule&&liveries[rule[1]]?rule[1]:'plain';
+}
+export const companyOf=owner=>companies[owner]?.name??'';
+export function trainArt(key){
+  const t=liveries[key],{under,top,body,lamp}=(t.kind==='hauled'?hauled:t.kind==='steam'?steam:unit)(key,t);
+  return `<svg class="train-art" viewBox="0 0 330 68" aria-hidden="true" focusable="false">${top}<g>${under}</g>${body}<circle cx="${lamp[0]}" cy="${lamp[1]}" r="1.8" fill="#fff3c4"/><path d="M0 63.5H330" stroke="var(--art-line)" stroke-width="2"/></svg>`;
 }
