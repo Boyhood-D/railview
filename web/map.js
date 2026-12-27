@@ -567,13 +567,17 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       else if((selected||station)&&keep&&!follow){const after=middle();if(Math.hypot(after[0]-before[0],after[1]-before[1])>4)reveal((selected??station).x,(selected??station).y);}
       wake();
     },
-    selectTrain(train,way){
+    // `go` when the visitor has just opened this train: another train is another subject, so the map goes to it, even when it was already in view.
+    selectTrain(train,way,go=false){
       const changed=train?.key!==selected?.key;
       selected=train;station=null;if(!train)follow=false;
       if(train&&changed){
         focus=0;routeStart=performance.now();route={names:[],points:[],ways:[]};
         for(let i=0;i<train.calls.length;i+=3){const s=train.index.stations[train.calls[i]];route.names.push(s[0]);route.points.push([s[1],s[2]]);route.ways.push(i&&way?way(train.calls[i-3],train.calls[i]):null);}
-        reveal(train.x,train.y,levels.region*1.6);
+        if(go){
+          const [x,y]=positionOf(train,seconds()),next=aim(x,y,Math.max(camera.k,levels.region*1.6));
+          moved=true;flyTo(next,Math.min(900,520+Math.hypot(next.x-camera.x,next.y-camera.y)*camera.k/1e6*.2));onMove?.({moved,follow});
+        }else reveal(train.x,train.y,levels.region*1.6);
       }
       if(changed){before=null;relabel=true;wake();}
     },

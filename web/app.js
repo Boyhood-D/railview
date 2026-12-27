@@ -172,7 +172,7 @@ function show(target,direction=1,words=''){
     if(target.name==='station')map.selectStation(byName.get(target.station)??null);
     else if(target.name!=='train')map.selectStation(null);
   }
-  if(target.name==='train'){map.showJourney(null);drawPortrait(target.train);const train=trains.find(t=>t.key===target.key);if(train)map.selectTrain(train,pathOf(train));}
+  if(target.name==='train'){map.showJourney(null);drawPortrait(target.train);const train=trains.find(t=>t.key===target.key);if(train)map.selectTrain(train,pathOf(train),true);else map.selectStation(stationOf(target.train));}
   if(target.name!=='train')drawFollow();
   arriving=true;update(false);arriving=false;
   if(left&&!split&&!calm.matches){
@@ -299,13 +299,20 @@ function welcome(on,beside){
   if(on===greets)return;
   const element=$('greeting'),from=element.hidden?0:element.offsetHeight,seen=from?+getComputedStyle(element).opacity:0;
   greets=on;folding?.cancel();folding=null;
-  if(!on&&!beside&&!calm.matches&&from)vanish(element,element.getBoundingClientRect(),$('panel'));
+  if(!on&&!beside&&!calm.matches&&from){
+    // The picture that fades keeps the small train where it was on its way.
+    const copy=element.cloneNode(true),train='.little svg';copy.querySelector(train).style.transform=getComputedStyle(element.querySelector(train)).transform;
+    vanish(element,element.getBoundingClientRect(),$('panel'),copy);
+  }
+  if(on&&!from)element.classList.remove('arrived');
   element.hidden=!on&&(!beside||calm.matches);
   if(calm.matches||element.hidden)return;
   if(!beside){glide(element,{opacity:0,transform:'translateY(-10px)'});return;}
   const to=on?element.offsetHeight:0,fold=folding=element.animate([{height:from+'px',opacity:seen},{height:to+'px',opacity:on?1:0}],{duration:380,easing:curves.move,fill:'forwards'});
   fold.finished.then(()=>{element.hidden=!on;fold.cancel();},()=>{});
 }
+// The small train arrives once each time the start page comes, not when the device is turned.
+$('greeting').addEventListener('animationend',({animationName})=>{if(animationName==='pull-in')$('greeting').classList.add('arrived');});
 // The start page says three things: a welcome that leads to the search, how many trains run, how many are late. The late trains open on demand, here and on the map.
 let lateOpen=false,allLate=false;
 function drawHome(){
@@ -464,6 +471,15 @@ function turn(element,value,key){const still=element.key!==key;element.key=key;c
 // After a cancellation or a long delay: how to get there anyway.
 // Where the visitor takes this train: the station it was opened from, else its first stop.
 const boardOf=({calls,index})=>{for(let i=0;i<calls.length-3;i+=3)if(index.stations[calls[i]][0]===view.at)return i;return 0;};
+// The Swiss station that stands for a train that is not on the map: where it will leave, else where it was last.
+function stationOf(train){
+  const {calls,index}=train,times=live.values.get(train.key)?.calls??calls,now=timeNow(),seconds=now.seconds+offsetOf(now.day,train.day),stops=[];
+  for(let i=0;i<calls.length;i+=3)stops.push(byName.get(index.stations[calls[i]][0]));
+  let at=0;while(at<stops.length-1&&times[3*at+2]<=seconds)at++;
+  const early=!at&&seconds<times[2];if(early)at=boardOf(train)/3;
+  const next=stops.slice(at),past=stops.slice(0,at+1).reverse();
+  return (early?[...next,...past]:[...past,...next]).find(Boolean)??null;
+}
 function boarding(train){
   for(let i=0;i<train.calls.length-3;i+=3)if(train.index.stations[train.calls[i]][0]===view.at)return view.at;
   return train.origin;
