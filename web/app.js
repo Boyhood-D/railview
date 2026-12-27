@@ -123,7 +123,7 @@ function show(target,direction=1){
     if(backToField){backToField=false;$('search').focus({preventScroll:true});}
     else{
       const last=direction<0?visits[depth]:null,row=last?.list?.rows?.get(last.row)?.querySelector('button');
-      if(last&&sheet.stop()!=='peek')$('scroller').scrollTop=last.scroll;
+      if(last&&['side','full'].includes(sheet.stop()))$('scroller').scrollTop=last.scroll;
       // The focus moves once the panel has started, so opening stays fluid.
       requestAnimationFrame(()=>{if(view===target)(row??(['home','search'].includes(target.name)?null:section.querySelector('h2')))?.focus({preventScroll:true});});
     }
@@ -165,7 +165,7 @@ function stationRow(place){
   return {signature:'',build:()=>button('',[make('i','sign'),make('span','text',make('strong','',place.name))],()=>open({name:'station',station:place.name}))};
 }
 function favouriteRow(place){
-  const next=departures(sessions,timeNow(),place.name,live.values,{limit:1})[0];
+  const next=departures(sessions,timeNow(),place.name,live.values).filter(d=>!d.live?.cancelled).sort((a,b)=>a.expected-b.expected)[0];
   if(!next)return stationRow(place);
   const late=Math.round((next.expected-next.time)/60);
   return {signature:next.key+late,build:()=>button('',[make('i','sign'),make('span','text',[make('strong','',place.name),make('small','',next.line+' '+next.destination)]),
@@ -253,7 +253,7 @@ function drawTrain(now){
   leg.classList.toggle('gliding',leg.mark===mark);leg.mark=mark;leg.firstChild.style.transform=`translateX(${(share-1)*100}%)`;
   const late=gone?0:Math.round((times[pos+2]-calls[pos+2])/60);
   text($('next-wait'),gone?'':over?clock(times.at(-2)):countdown(time-seconds));
-  const planned=early||(atPlatform&&pos+3<times.length)?calls[pos+2]:calls[pos+1],told=(late>0?clock(planned)+'|':'')+(atPlatform?'Départ ':'')+clock(time);
+  const planned=early||(atPlatform&&pos+3<times.length)?calls[pos+2]:calls[pos+1],told=gone||over?'':(late>0?clock(planned)+'|':'')+(atPlatform?'Départ ':'')+clock(time);
   if($('next-time').told!==told){$('next-time').told=told;$('next-time').replaceChildren(...(gone||over?[]:[...(late>0?[make('s','',clock(planned))]:[]),(atPlatform?'Départ ':'')+clock(time)]));}
   $('next-late').hidden=!(late>0);text($('next-late'),'+'+late+' min');
   drawOthers(now,train,stop[0],gone||(late>=10&&!over));
@@ -366,7 +366,7 @@ async function refreshSessions(now){
 let retries=0,retryAt=0;
 async function tick(){
   if(document.hidden)return;
-  try{if(Date.now()>=retryAt)await refreshSessions(timeNow());if(Date.now()>=retryAt)retries=0;if(problem==='Horaires indisponibles, nouvel essai…')problem='';}
+  try{if(Date.now()>=retryAt){await refreshSessions(timeNow());retries=0;if(problem==='Horaires indisponibles, nouvel essai…')problem='';}}
   catch{retryAt=Date.now()+Math.min(120e3,3e3*2**retries++);if(!sessions.length)problem='Horaires indisponibles, nouvel essai…';}
   update();
 }
