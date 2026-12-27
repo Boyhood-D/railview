@@ -75,14 +75,14 @@ export function reflow(page,change){
   // Further than a screen away is not a slide any more: it fades there and comes up here.
   const far=(before,box)=>Math.abs(before.top-box.top)>to-from;
   const old=new Map(all().map(element=>[element,Object.assign(boxOf(element),{list:element.parentElement})])),rows=new Map();
-  for(const [element,box] of old)if(element.rowKey!==undefined)rows.set(box.list.id+'/'+element.rowKey,element);
+  for(const [element,{list}] of old)if(element.rowKey!==undefined){if(!rows.has(list))rows.set(list,new Map());rows.get(list).set(element.rowKey,element);}
   change();
   const now=all(),boxes=new Map(now.map(element=>[element,boxOf(element)])),shifts=new Map(),fresh=new Set(),counts=new Map();
   const above=element=>{let sum=0;for(let up=element.parentElement;up&&up!==page;up=up.parentElement)sum+=shifts.get(up)??0;return sum;};
   for(const element of now){
     const box=boxes.get(element);
     if(!box.height)continue;
-    const twin=old.has(element)?element:rows.get(element.parentElement.id+'/'+element.rowKey),before=old.get(twin);
+    const twin=old.has(element)?element:rows.get(element.parentElement)?.get(element.rowKey),before=old.get(twin);
     if(!before?.height||far(before,box)&&element.rowKey!==undefined){
       // New: only the outermost part comes up. The first journeys have their own wave.
       if(fresh.has(element.parentElement)){fresh.add(element);continue;}

@@ -45,19 +45,29 @@ export function createPages(app){
     if(!entry){
       entry={files:new Set()};planners.set(key,entry);
       while(planners.size>2)planners.delete(planners.keys().next().value);
-      app.loadSessions(targets,entry.files).then(sessions=>{entry.planner=createPlanner(sessions,moment.day);},()=>{entry.failed=Date.now();}).finally(app.refresh);
+      app.loadSessions(targets,entry.files).then(async sessions=>{
+        // The page breathes before and after this work, so what moves on the screen goes on.
+        const planner=createPlanner(sessions,moment.day);await new Promise(done=>setTimeout(done));entry.planner=planner;
+      }).catch(()=>{entry.failed=Date.now();}).finally(app.refresh);
     }else{planners.delete(key);planners.set(key,entry);}
     return entry;
   }
   const cancelled=()=>new Set([...app.live()].filter(([,v])=>v.cancelled).map(([key])=>key));
   // One answer a minute for each question: the page refreshes every three seconds.
-  function ask(from,to,moment,count){
+  // In a list of questions each new search has its own turn, so the page never stops for all of them together.
+  let turn=0,busy=false;
+  const rest=()=>{turn||=setTimeout(()=>{turn=0;busy=false;app.refresh();});};
+  function ask(from,to,moment,count,oneByOne=false){
     const entry=plannerFor(moment);
-    if(!entry.planner)return {waiting:!entry.failed,failed:Boolean(entry.failed),list:[]};
-    const gone=cancelled(),rules=app.rules(),key=[from,to].join('|'),stamp=[moment.day,Math.floor(moment.seconds/60),count,gone.size,rules.margin,rules.changes].join();
+    const gone=cancelled(),rules=app.rules(),key=[from,to].join('|'),same=[count,rules.margin,rules.changes].join(),time=Date.parse(moment.day)/1000+moment.seconds,stamp=[moment.day,Math.floor(moment.seconds/60),same,gone.size].join();
     let answer=answers.get(key);
+    // While the files of the next hours load, the answer of a moment ago stays.
+    const before=answer?.same===same&&Math.abs(time-answer.time)<=180?answer:null;
+    if(!entry.planner)return before??{waiting:!entry.failed,failed:Boolean(entry.failed),list:[]};
     if(answer?.stamp!==stamp||answer.planner!==entry.planner){
-      answer={stamp,planner:entry.planner,list:entry.planner.search(from,to,Math.floor(moment.seconds/60)*60,{count,cancelled:gone,...rules})};
+      if(oneByOne&&busy){rest();return before??{waiting:true,list:[]};}
+      if(oneByOne){busy=true;rest();}
+      answer={stamp,same,time,planner:entry.planner,list:entry.planner.search(from,to,Math.floor(moment.seconds/60)*60,{count,cancelled:gone,...rules})};
       answers.delete(key);answers.set(key,answer);
       if(answers.size>60)answers.delete(answers.keys().next().value);
       for(const journey of answer.list)remember(journey);
@@ -185,7 +195,7 @@ export function createPages(app){
       if(!app.calm())list.rows.get(key)?.animate([{zIndex:2,scale:'1.025',boxShadow:'0 10px 30px rgba(20,32,40,.2)'},{zIndex:2,scale:'1',boxShadow:'0 0 0 rgba(20,32,40,0)'}],{duration:380,easing:curves.move});
     });
     return make('div','edit',[handle,field,tool('Monter',icons.up,()=>move(index-1),index===0),tool('Descendre',icons.down,()=>move(index+1),index===length-1),tool('Retirer',icons.remove,event=>{
-      const all=()=>[...document.querySelectorAll('.edit .icon:last-child')],at=all().indexOf(event.currentTarget);
+      const all=()=>[...document.querySelectorAll('.edit .icon:last-child')].filter(b=>!b.closest('.ghost')),at=all().indexOf(event.currentTarget);
       const [gone]=values.splice(index,1);keepAll();app.refresh();
       const left=all();(left[at]??left[at-1]??document.querySelector('#favourites h2')).focus({preventScroll:true});
       app.toast(title+' : retiré des favoris.',putBack(values,gone,index));})]);
@@ -208,7 +218,7 @@ export function createPages(app){
   function routeCard(r,index,now){
     const title=r.from+' → '+r.to;
     if(editing)return {signature:'edit'+index+'/'+routes.length,build:()=>editRow(title,r.label,index,routes.length,routes,v=>{r.label=v;})};
-    const answer=ask(r.from,r.to,now,3),rows=answer.list.slice(0,2).map(j=>[j,journeyRow(j,now)]);
+    const answer=ask(r.from,r.to,now,3,true),rows=answer.list.slice(0,2).map(j=>[j,journeyRow(j,now)]);
     return {signature:title+r.label+rows.map(([j,row])=>j.id+row.signature).join('/')+answer.waiting,build:()=>{
       const turn=button('icon',icon(icons.swap),()=>{
         const twin=routes.find(o=>o!==r&&o.from===r.to&&o.to===r.from);
@@ -301,19 +311,19 @@ export function createPages(app){
     }
     wanted=5;app.refresh();app.placeThumbs();
   });
+  const known=day=>app.editions().some(e=>day>=e.first&&day<=e.last);
   for(const field of [date,hour]){
-    // A complete value counts at once, so nothing moves under the finger when the field is left; only leaving it corrects the rest.
+    // A complete value counts at once, so nothing moves under the finger when the field is left. A browser also tells each
+    // digit of a date being typed: only leaving the field corrects it.
     for(const type of ['input','change'])field.addEventListener(type,()=>{
       const day=date.value,[h,m]=hour.value.split(':');
-      // An emptied field takes its value back; a year still being typed waits.
       if(!route.moment)return;
-      if(!day||!m){if(type==='change')write(route.moment);return;}
-      if(day<'2000')return;
+      if(!day||!m)return;
       if(day===route.moment.day&&h*3600+m*60===route.moment.seconds)return;
-      if(!app.editions().some(e=>day>=e.first&&day<=e.last)){if(type==='input')return;app.toast('Aucun horaire pour cette date.');write(route.moment);return;}
+      if(!known(day))return;
       route.moment=momentOf(day,h*3600+m*60);wanted=5;app.refresh();
     });
-    field.addEventListener('blur',()=>{if(route.moment)write(route.moment);});
+    field.addEventListener('blur',()=>{if(!route.moment)return;if(date.value&&!known(date.value))app.toast('Aucun horaire pour cette date.');write(route.moment);});
     // On a computer only the small icon of the field would open the picker.
     field.addEventListener('click',()=>{try{field.showPicker();}catch{}});
   }
@@ -327,7 +337,7 @@ export function createPages(app){
       let i=0;while(i<train.calls.length-3&&train.index.stations[train.calls[i]][0]!==at)i+=3;
       return toggle(saved,{line:train.line,number:train.number,at,to:train.destination,time:train.calls[i+2],label:''},trainKey,train.line+' de '+clock(train.calls[i+2]));
     },
-    journey:id=>journeys.get(id),train:key=>trains.get(key),
+    journey:id=>journeys.get(id),train:key=>trains.get(key),keepTrain:train=>{trains.set(train.key,train);},
     drawPlan,drawJourney,drawFavourites,mark,
     leave(){editing=false;},
     // Files the open pages still need, so that they stay in memory.

@@ -124,11 +124,11 @@ export function rankStations(sessions,border){
     }
     index.stations.forEach(([name,x,y,,number],id)=>{
       const weight=weights[id];
-      if(!weight)return;
       let place=places.get(name);
+      // A station without a train at this hour exists all the same: it comes last.
       if(!place){
         if(!inside(border,x,y))return;
-        places.set(name,place={name,x,y,number:0,rank:0,best:0,search:searchable(name)});
+        places.set(name,place={name,x,y,number,rank:0,best:0,search:searchable(name)});
       }
       place.rank+=weight;
       if(weight>place.best){place.best=weight;place.x=x;place.y=y;place.number=number;}
