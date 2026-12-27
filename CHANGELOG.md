@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The start page welcomes you: “Belle matinée, où va-t-on ?”, right above the search. The words follow the time of day.
+
 ## 0.11.0
 
 - The start page says three things: search, how many trains run, and what to do next. The late trains open with one tap on their number, the kinds of trains moved lower down, and the list of stations is shorter.

@@ -11,6 +11,8 @@ export function momentOf(day,seconds){
   const near=days=>new Date(Date.parse(day+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);
   return {day,yesterday:near(-1),tomorrow:near(1),seconds};
 }
+// The welcome follows the moment of the day.
+export const greeting=hour=>hour<5||hour>=23?'Belle nuit':hour<11?'Belle matinée':hour<14?'Bonjour':hour<18?'Bel après-midi':'Bonsoir';
 // Seconds between midnight of a trip's day and midnight today: trips count from their own day.
 export const offsetOf=(today,day)=>(Date.parse(today)-Date.parse(day))/1000;
 // Names a trip in the same way after the timetable has been published again.

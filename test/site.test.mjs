@@ -21,7 +21,7 @@ import {coaches,formations,toilets} from '../scripts/rolling-stock.mjs';
 import {encodeFormations,encodeOccupancy,periodStart,planFormations} from '../scripts/train-data.mjs';
 import {matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
 import {pathIndex,sample} from '../web/paths.js';
-import {alternatives,calculate,clock,countdown,createStations,departures,groupOf,rankStations,runs,momentOf,offsetOf,searchable,searchStations,searchTrains,targetsFor,timeNow,watchList} from '../web/trains.js';
+import {alternatives,calculate,clock,countdown,createStations,departures,greeting,groupOf,rankStations,runs,momentOf,offsetOf,searchable,searchStations,searchTrains,targetsFor,timeNow,watchList} from '../web/trains.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=file=>readFileSync(join(root,file),'utf8');
@@ -402,4 +402,7 @@ test('shows the movements on every device until someone reduces them',()=>{
   assert.equal(motion(null),'full');
   assert.equal(motion('{"motion":"auto"}'),'full');
   assert.equal(motion('{"motion":"reduced"}'),'reduced');
+});
+test('the welcome follows the moment of the day',()=>{
+  assert.deepEqual([0,4.99,5,10.99,11,13.99,14,17.99,18,22.99,23].map(greeting),['Belle nuit','Belle nuit','Belle matinée','Belle matinée','Bonjour','Bonjour','Bel après-midi','Bel après-midi','Bonsoir','Bonsoir','Belle nuit']);
 });
