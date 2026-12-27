@@ -12,7 +12,18 @@ const noses={
   long:{body:t=>`M0 ${t}H232C268 ${t} 296 30 312 45Q318 54 306 54H0Z`,cab:236,glass:t=>`M260 ${t+5}Q283 27 297 36.5L276 37.5Q265 36 260 ${t+5}Z`,mask:t=>`M250 ${t}Q290 24 306 40L268 41Q256 34 250 ${t}Z`,lamp:[306,46]},
   high:{body:t=>`M0 ${t}H196C246 ${t+1} 294 30 317 47Q320 54 308 54H0Z`,cab:206,glass:()=>'M243 19Q266 26 282 37L262 36Q250 30 243 19Z',mask:()=>'M243 19Q266 26 282 37L262 36Q250 30 243 19Z',lamp:[308,47]},
 };
-function wheels(list){return list.map(x=>`<circle cx="${x}" cy="57" r="5" fill="#4a545c"/><circle cx="${x}" cy="57" r="1.8" fill="#aeb6bb"/>`).join('');}
+// Wheels in pairs hang in a bogie; the equipment of the train fills the room between two of them.
+function wheels(list){
+  const frames=[],boxes=[];let before=null;
+  for(let i=0;i<list.length;i++)if(list[i+1]-list[i]<=16){
+    const [a,b]=[list[i],list[i+1]];
+    if(before!==null&&a-before>34)boxes.push(rect(before+9,53,a-before-18,4.6,1.4,'#59646c'),rect(before+9,53,(a-before-18)*.42,4.6,1.4,'#47525a'));
+    frames.push(rect(a-4,53.4,b-a+8,4.4,2,'#262e34'),rect((a+b)/2-3,52.6,6,3.4,1.2,'#6f7b83'));before=b;i++;
+  }
+  return boxes.join('')+list.map(x=>`<circle cx="${x}" cy="57" r="5" fill="#39434a"/><circle cx="${x}" cy="57" r="3.9" fill="#87929a"/><circle cx="${x}" cy="57" r="3" fill="#4a555d"/><circle cx="${x}" cy="57" r="1.2" fill="#c3cacf"/>`).join('')+frames.join('');
+}
+// The light comes from above: the roof shines, the lower side falls into shade.
+const light=id=>`<linearGradient id="${id}-s" x2="0" y2="1"><stop offset=".12" stop-color="#fff" stop-opacity=".42"/><stop offset=".3" stop-color="#fff" stop-opacity=".06"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset=".9" stop-color="#000" stop-opacity=".2"/></linearGradient>`;
 const pairs=list=>list.flatMap(x=>[x-7,x+7]);
 const pantograph=(x,top)=>`<path d="M${x} ${top}l-9-5 9-4M${x-9} ${Math.max(2,top-9.5)}h18" fill="none" stroke="var(--art-line)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 function lettering(marks=[]){
@@ -29,22 +40,24 @@ function paint(t,top,end){
   return parts;
 }
 function glazing(t,from,to,doors,joints,rows){
-  const parts=[],blocked=(x,w)=>doors.some(d=>x+w>d-2.5&&x<d+14.5)||joints.some(j=>x+w>j-3.5&&x<j+3.5);
+  const parts=[],glare=[],blocked=(x,w)=>doors.some(d=>x+w>d-2.5&&x<d+14.5)||joints.some(j=>x+w>j-3.5&&x<j+3.5);
   for(const [y,h] of rows){
     if(t.windows==='ribbon'){
       const cuts=[from,...joints.flatMap(j=>[j-3,j+3]),to];
       for(let i=0;i<cuts.length;i+=2)parts.push(rect(cuts[i],y-1.5,cuts[i+1]-cuts[i],h+3,2.5,t.ribbon??ink));
     }
     for(let x=from+3;x+(t.pane??16)<=to-1;x+=(t.pane??16)+4.5)
-      if(!blocked(x,t.pane??16))parts.push(rect(x,y,t.pane??16,h,2.2,t.windows==='ribbon'?(t.ribbon?ink:pane):ink));
+      if(!blocked(x,t.pane??16)){const w=t.pane??16;parts.push(rect(x,y,w,h,2.2,t.windows==='ribbon'?(t.ribbon?ink:pane):ink));glare.push(`M${x+w*.5} ${y}h${w*.3}l${-h*.55} ${h}h${-w*.3}Z`);}
   }
+  // The sky in the windows.
+  if(glare.length)parts.push(path(glare.join(''),'#cfe6f3',' opacity=".2"'));
   return parts;
 }
 function door(t,x,top){
   const color=Array.isArray(t.doors)?t.doors[Math.round(x/40)%t.doors.length]:t.doors??t.body,low=t.duplex?31:top+6;
   return rect(x,low,12,54-low-1,2,color,` stroke="${ink}" stroke-opacity=".32" stroke-width=".7"`)+rect(x+1.6,low+2.5,3.9,t.duplex?9:13,1,ink)+rect(x+6.5,low+2.5,3.9,t.duplex?9:13,1,ink);
 }
-const wrap=(id,shape,inside,edge=true)=>`<clipPath id="${id}"><path d="${shape}"/></clipPath><g clip-path="url(#${id})">${inside}</g>${edge?`<path d="${shape}" fill="none" stroke="var(--art-edge)"/>`:''}`;
+const wrap=(id,shape,inside,edge=true)=>`<clipPath id="${id}"><path d="${shape}"/></clipPath>${light(id)}<g clip-path="url(#${id})">${inside}<path d="M0 0H330V60H0Z" fill="url(#${id}-s)"/></g>${edge?`<path d="${shape}" fill="none" stroke="var(--art-edge)"/>`:''}`;
 
 // Multiple units: one or two decks, with or without a power module in the middle.
 function unit(key,t){
@@ -58,7 +71,7 @@ function unit(key,t){
   if(t.front)parts.push(path(t.cut??`M${end+6} 0H330V60H${end+(t.nose==='flat'?6:22)}Z`,t.front));
   if(t.extra)parts.push(t.extra);
   if(t.mask!==false&&t.mask)parts.push(path(nose.mask(top),t.mask===true?ink:t.mask));
-  parts.push(path(nose.glass(top),t.mask?'#46545d':ink),rect(0,51.5,330,3,0,'#000',' opacity=".2"'),lettering(t.text));
+  parts.push(path(nose.glass(top),t.mask?'#33414a':ink),path(nose.glass(top),'none',' stroke="#dcecf5" stroke-opacity=".45" stroke-width=".9"'),rect(0,51.5,330,3,0,'#000',' opacity=".2"'),lettering(t.text));
   const under=t.under??(t.power?pairs([24,125,232,276]):pairs([24,joints[0],end-24,end+22].filter(x=>x<290)));
   return {under:wheels(under),top:t.pantograph===false?'':pantograph(t.power?130:166,top),body:wrap('art-'+key,shape,parts.join('')),lamp:nose.lamp};
 }
@@ -96,5 +109,5 @@ export function liveryOf(owner,line='',stops=''){
 export const companyOf=owner=>companies[owner]?.name??'';
 export function trainArt(key){
   const t=liveries[key],{under,top,body,lamp}=(t.kind==='hauled'?hauled:t.kind==='steam'?steam:unit)(key,t);
-  return `<svg class="train-art" viewBox="0 0 330 68" aria-hidden="true" focusable="false">${top}<g>${under}</g>${body}<circle cx="${lamp[0]}" cy="${lamp[1]}" r="1.8" fill="#fff3c4"/><path d="M0 63.5H330" stroke="var(--art-line)" stroke-width="2"/></svg>`;
+  return `<svg class="train-art" viewBox="0 0 330 62.4" aria-hidden="true" focusable="false">${top}<g>${under}</g>${body}<circle cx="${lamp[0]}" cy="${lamp[1]}" r="4.4" fill="#ffe9a6" opacity=".38"/><circle cx="${lamp[0]}" cy="${lamp[1]}" r="1.9" fill="#fffbe8"/></svg>`;
 }

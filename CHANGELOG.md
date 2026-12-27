@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0
+
+- A new look. The next stop of a train, the next departure of a station and the first journey stand out on solid cards in the colour of the train.
+- New animations: a card opens out of the row you touch, the train arrives and brakes, the ground runs under it while it moves, and the next departure takes its place when a train leaves.
+- New opening: the network draws itself, the country rises, and the name comes up behind the train that passes.
+- On a computer, a train or a journey opens beside its list, which stays in place.
+- The trains are drawn with light, reflections, bogies and equipment under the floor. On the map they show their front, and close up their coaches follow the curves of the line.
+- The map shows the country with a slight thickness, the shores of the lakes and, close up, the sleepers of the tracks. Close up, it is also faster to draw.
+- Long station names, large text and small screens are laid out better.
+- Going back finds the list where you left it. A planned journey keeps its stations when the page is reloaded.
+- A train of another day shows its date and the station where you get on.
+- Better contrast on the coloured cards, and the keyboard focus returns to the right place.
+- Zooming in and out is smooth, with the wheel, the fingers and the buttons, on the plan and on the satellite pictures.
+- A button on the map puts the open train in the middle and lets it go again.
+
 ## 0.8.6
 
 - The name no longer appears a second time over the map when a link opens a train or a station.
