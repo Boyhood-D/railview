@@ -149,6 +149,13 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .grounds{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.grounds button{font-weight:600;font-size:.92rem;padding-bottom:4px;transition:transform .2s var(--out)}.grounds button:active{transform:scale(.96)}.sample{display:block;height:88px;border-radius:16px;overflow:hidden;margin-bottom:8px;box-shadow:0 0 0 1px var(--hair);transition:box-shadow .25s var(--out)}.sample svg{width:100%;height:100%;display:block}.grounds [aria-pressed=true] .sample{box-shadow:0 0 0 3px var(--text)}
 .sample .land{fill:var(--land);stroke:none}.sample .rail{stroke:var(--rail);stroke-width:3}.sample circle{fill:var(--land);stroke:var(--long);stroke-width:3}.sample .g1{fill:#6d8a62;stroke:none}.sample .g2{fill:#4d6650;stroke:none}.sample .g3{fill:#eef2f2;stroke:none}.sample .g4{fill:#3f7188;stroke:none}.sample.satellite .rail{stroke:#f4f7f8}
 .zoom-row{margin-top:18px}
+:root[data-text=large]{font-size:115%}:root[data-text=larger]{font-size:132%}
+#options h3{font-size:1rem;font-weight:700;letter-spacing:-.006em;margin:22px 4px 8px}#options .head+h3{margin-top:4px}#options .grounds{margin-top:0}
+.switches{margin-top:22px;border-radius:16px;background:var(--group);overflow:hidden}.switches button{position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:54px;padding:10px 14px;text-align:left;line-height:1.3}
+.switches button+button::before{content:"";position:absolute;top:0;right:0;left:14px;height:.5px;background:var(--hair)}
+.switches i{position:relative;flex:none;width:50px;height:30px;border-radius:15px;background:var(--muted);transition:background .22s}.switches i::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .3s var(--ease)}
+.switches [aria-checked=true] i{background:var(--good)}.switches [aria-checked=true] i::after{transform:translateX(20px)}
+.danger{color:var(--late)}.rules{display:block;text-align:left;padding:0 4px;font-size:.92rem}
 .legend{display:grid;gap:12px;padding:14px 16px;border-radius:16px;background:var(--group);font-size:.95rem}.legend li{display:flex;align-items:center;gap:11px}.legend i{width:20px;height:9px;border-radius:3px 6px 6px 3px}
 @media(max-width:359px),(max-height:500px){.segments .more{display:none}}
 @media(max-width:899px),(max-height:500px){.tool.wide{width:46px;padding:0}.tool.wide span{display:none}}

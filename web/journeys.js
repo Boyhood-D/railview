@@ -48,6 +48,7 @@ export function createPlanner(sessions,day){
       }
     }
   }
+  let extra=0; // Seconds the traveller wants on top of every change.
   const count=from.length,foot=walks(places),change=places.map(p=>changeTime(p.name));
   // Sorted by minute without comparisons. The rides of one trip keep their order, also when they take no time.
   function sorted(times,backwards){
@@ -77,12 +78,12 @@ export function createPlanner(sessions,day){
       const a=F[c]*width,b=T[c]*width,seat=t*width,arrive=A[c];
       for(let k=1;k<width;k++){
         if(boarded[seat+k]<0){if(ready[a+k-1]>leave)continue;boarded[seat+k]=c;}
-        const next=arrive+change[T[c]];
+        const next=arrive+change[T[c]]+extra;
         if(next<ready[b+k]){ready[b+k]=next;via[b+k]=c;}
         if(T[c]===target&&arrive<done[k]){done[k]=arrive;last[k]=c;if(arrive<best)best=arrive;}
         for(const [near,time] of foot[T[c]]){
           const there=arrive+time;
-          if(there<ready[near*width+k]){ready[near*width+k]=there;via[near*width+k]=c;}
+          if(there+extra<ready[near*width+k]){ready[near*width+k]=there+extra;via[near*width+k]=c;}
           if(near===target&&there<done[k]){done[k]=there;last[k]=c;if(there<best)best=there;}
         }
       }
@@ -107,16 +108,17 @@ export function createPlanner(sessions,day){
   }
   return {day,has:name=>ids.has(name),size:count,
     // The next journeys from `start`. `cancelled` holds the keys of trains that do not run.
-    search(fromName,toName,start,{count:wanted=5,cancelled}={}){
+    search(fromName,toName,start,{count:wanted=5,cancelled,margin=0,changes=RIDES-1}={}){
+      const most=Math.min(RIDES,changes+1);extra=margin;
       const source=ids.get(fromName),target=ids.get(toName),found=new Map();
       if(source===undefined||target===undefined||source===target)return [];
       const skip=cancelled?.size?new Set(owners.flatMap(([{day},row],n)=>cancelled.has(keyOf(day,row))?[n]:[])):null;
       for(let tries=0;tries<wanted*3&&found.size<wanted+2;tries++){
-        const {done,best}=scan(forward,source,target,start,RIDES,PATIENCE,skip);
+        const {done,best}=scan(forward,source,target,start,most,PATIENCE,skip);
         if(best===NEVER)break;
         let next=Infinity,limit=NEVER;
         // The earliest arrival, and ways with fewer changes that arrive a little later.
-        for(let k=1;k<=RIDES;k++){
+        for(let k=1;k<=most;k++){
           if(done[k]>=limit||done[k]>best+PATIENCE)continue;
           limit=done[k];
           const late=scan(back,target,source,-done[k],k,0,skip),rides=late.done.indexOf(late.best);
