@@ -1,0 +1,519 @@
+// The map: a still layer (tiles, country, rails, station dots) that follows gestures as one block,
+// and a light layer above it that redraws only trains and names.
+import {mercator} from './geo.js';
+import {positionOf} from './trains.js';
+
+const $=id=>document.getElementById(id);
+const area=$('map'),world=$('world'),tiles=$('tiles'),still=$('still'),moving=$('moving');
+const base=still.getContext('2d'),ctx=moving.getContext('2d');
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const MARGIN=.22,CENTRE=[8225000,mercator(46815000)];
+const WMTS='https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/';
+export const levels={region:200,local:560,detail:1590};
+
+export function createMap({onSelectTrain,onSelectStation,onMove}){
+  let width=1,height=1,ratio=1,camera={x:CENTRE[0],y:CENTRE[1],k:80},fitted=80,drawn=null;
+  let network=null,places=[],trains=[],shown=[],labels=[],colors={},satellite=false;
+  let selected=null,station=null,route=null,routeStart=0,follow=false,filter='auto',flight=null,settle=0,frame=0,timer=0;
+  let free={left:0,top:0,right:0,bottom:0},moved=false,clockBase=[0,0],homeY=CENTRE[1];
+  const alphas={long:1,regional:0,suburban:0},labelAlpha=new Map(),bounds=new WeakMap(),images=new Map();
+  let focus=0,lastFrame=0;
+
+  const seconds=()=>clockBase[0]+(Date.now()-clockBase[1])/1000;
+  const middle=()=>[(free.left+width-free.right)/2,(free.top+height-free.bottom)/2];
+  const toScreen=(x,y)=>[width/2+(x-camera.x)*camera.k/1e6,height/2-(y-camera.y)*camera.k/1e6];
+  const toWorld=(px,py)=>[camera.x+(px-width/2)*1e6/camera.k,camera.y-(py-height/2)*1e6/camera.k];
+  const wake=()=>{if(!frame)frame=requestAnimationFrame(paint);};
+  const minimum=()=>fitted*.75,maximum=()=>Math.max(12000,fitted*150);
+
+  function wants(group){
+    if(filter!=='auto')return filter==='all'||filter===group;
+    if(trains.length<100)return true;
+    return group==='long'||camera.k>=(group==='regional'?levels.region:levels.local);
+  }
+  function touched(){
+    moved=true;flight=null;onMove?.({moved,follow});
+  }
+  function refreshStill(delay=110){
+    clearTimeout(settle);settle=setTimeout(()=>{drawn=null;wake();},delay);
+  }
+  function cameraChanged(){
+    if(drawn){
+      const f=camera.k/drawn.k;
+      const dx=(drawn.x-camera.x)*camera.k/1e6,dy=-(drawn.y-camera.y)*camera.k/1e6;
+      const slackX=width*(.5+MARGIN)*f-width/2,slackY=height*(.5+MARGIN)*f-height/2;
+      if(Math.abs(dx)>slackX||Math.abs(dy)>slackY||f>1.8||f<.7)drawn=null;
+    }
+    if(drawn)refreshStill();
+    wake();
+  }
+  function stop(){flight=null;}
+  function zoomAt(factor,px,py){
+    if(follow)[px,py]=middle();
+    const [wx,wy]=toWorld(px,py);
+    camera.k=Math.max(minimum(),Math.min(maximum(),camera.k*factor));
+    camera.x=wx-(px-width/2)*1e6/camera.k;camera.y=wy+(py-height/2)*1e6/camera.k;
+    cameraChanged();
+  }
+  function flyTo(target,duration=520){
+    if(calm.matches){Object.assign(camera,target);flight=null;cameraChanged();return;}
+    flight={from:{...camera},to:{...camera,...target},start:performance.now(),duration};wake();
+  }
+  // The world point that puts (x, y) in the centre of the part not covered by the panel.
+  function aim(x,y,k){
+    const [mx,my]=middle();
+    return {x:x-(mx-width/2)*1e6/k,y:y+(my-height/2)*1e6/k,k};
+  }
+  function fit(){
+    fitted=Math.min((width-free.left-free.right)/4.85,(height-free.top-free.bottom)/3.15);
+  }
+  function home(animate=true){
+    follow=false;moved=false;flight=null;
+    const target=aim(CENTRE[0],homeY,fitted);
+    if(animate)flyTo(target);else{Object.assign(camera,target);cameraChanged();}
+    onMove?.({moved,follow});
+  }
+  function reveal(x,y,k=0){
+    const [px,py]=toScreen(x,y),want=Math.max(camera.k,k);
+    const visible=px>free.left+40&&px<width-free.right-40&&py>free.top+50&&py<height-free.bottom-40;
+    if(visible&&want===camera.k)return;
+    moved=true;flyTo(aim(x,y,want));onMove?.({moved,follow});
+  }
+
+  // Still layer ------------------------------------------------------------------------------
+  function boundsOf(line){
+    let box=bounds.get(line);
+    if(!box){
+      box=[Infinity,Infinity,-Infinity,-Infinity];
+      for(let i=0;i<line.length;i+=2){
+        box[0]=Math.min(box[0],line[i]);box[1]=Math.min(box[1],line[i+1]);
+        box[2]=Math.max(box[2],line[i]);box[3]=Math.max(box[3],line[i+1]);
+      }
+      bounds.set(line,box);
+    }
+    return box;
+  }
+  function trace(target,line,step=.4){
+    const s=camera.k/1e6,left=width/2-camera.x*s,top=height/2+camera.y*s;
+    let lastX,lastY;
+    for(let i=0;i<line.length;i+=2){
+      const px=left+line[i]*s,py=top-line[i+1]*s;
+      if(i&&i<line.length-2&&Math.abs(px-lastX)<step&&Math.abs(py-lastY)<step)continue;
+      if(i)target.lineTo(px,py);else target.moveTo(px,py);
+      lastX=px;lastY=py;
+    }
+  }
+  function drawStill(){
+    drawn={...camera};world.style.transform='';
+    base.setTransform(ratio,0,0,ratio,width*MARGIN*ratio,height*MARGIN*ratio);
+    const x=-width*MARGIN,y=-height*MARGIN,w=width*(1+2*MARGIN),h=height*(1+2*MARGIN);
+    base.clearRect(x,y,w,h);
+    const s=camera.k/1e6,west=camera.x-w/2/s,east=camera.x+w/2/s,south=camera.y-h/2/s,north=camera.y+h/2/s;
+    if(!satellite){base.fillStyle=colors.outside;base.fillRect(x,y,w,h);}
+    if(!network)return;
+    const near=line=>{const b=boundsOf(line);return b[2]>=west&&b[0]<=east&&b[3]>=south&&b[1]<=north;};
+    base.beginPath();
+    for(const ring of network.border){trace(base,ring);base.closePath();}
+    if(satellite){base.strokeStyle='#ffffffb0';base.lineWidth=1.4;}
+    else{base.fillStyle=colors.land;base.fill('evenodd');base.strokeStyle=colors.border;base.lineWidth=1.2;}
+    base.lineJoin='round';base.stroke();
+    if(!satellite){
+      base.beginPath();
+      for(const lake of network.lakes)if(near(lake)){trace(base,lake);base.closePath();}
+      base.fillStyle=colors.water;base.fill('evenodd');
+    }
+    base.beginPath();
+    for(const rail of network.rails)if(near(rail))trace(base,rail);
+    const thick=camera.k<levels.region?1:camera.k<levels.local?1.4:camera.k<levels.detail?2:2.8;
+    if(satellite){base.strokeStyle='#0b1216a0';base.lineWidth=thick+2.4;base.stroke();}
+    base.strokeStyle=satellite?'#f4f7f8':colors.rail;base.lineWidth=thick;base.stroke();
+    const limit=camera.k<levels.region?40:camera.k<levels.local?260:places.length,radius=camera.k<levels.local?1.8:camera.k<levels.detail?2.6:3.6;
+    base.beginPath();
+    for(let i=0;i<Math.min(limit,places.length);i++){
+      const p=places[i];
+      if(p.x<west||p.x>east||p.y<south||p.y>north)continue;
+      const [px,py]=toScreen(p.x,p.y);base.moveTo(px+radius,py);base.arc(px,py,radius,0,Math.PI*2);
+    }
+    base.fillStyle=satellite?'#ffffff':colors.land;base.fill();base.strokeStyle=satellite?'#0b1216':colors.dot;base.lineWidth=1.3;base.stroke();
+    if(satellite)drawTiles(west,east,south,north);
+  }
+  function drawTiles(west,east,south,north){
+    const z=Math.max(8,Math.min(18,Math.round(Math.log2(camera.k*360/256)+(ratio>1?.4:0)))),count=2**z,span=360e6/count;
+    const x0=Math.floor((Math.max(west,5.7e6)+180e6)/span),x1=Math.floor((Math.min(east,10.7e6)+180e6)/span);
+    const y0=Math.floor((180e6-Math.min(north,54.9e6))/span),y1=Math.floor((180e6-Math.max(south,51.5e6))/span),wanted=new Set();
+    for(let tx=x0;tx<=x1;tx++)for(let ty=y0;ty<=y1;ty++)wanted.add(z+'/'+tx+'/'+ty);
+    for(const key of wanted)if(!images.has(key)){
+      const image=new Image();
+      image.decoding='async';image.alt='';image.draggable=false;
+      image.onload=()=>{image.classList.add('ready');prune();};
+      image.onerror=()=>{image.failed=true;image.remove();prune();};
+      image.src=WMTS+key+'.jpeg';images.set(key,image);tiles.append(image);
+    }
+    images.wanted=wanted;prune();
+    for(const [key,image] of images){
+      const [tz,tx,ty]=key.split('/').map(Number),size=360e6/2**tz,[px,py]=toScreen(tx*size-180e6,180e6-ty*size),side=size*camera.k/1e6;
+      image.style.cssText=`width:${side+.6}px;height:${side+.6}px;transform:translate(${px}px,${py}px)`;
+    }
+  }
+  function prune(){
+    const wanted=images.wanted??new Set();
+    const done=[...wanted].every(key=>images.get(key)?.failed||images.get(key)?.classList.contains('ready'));
+    for(const [key,image] of images)if(!wanted.has(key)&&(done||images.size>220)){image.remove();images.delete(key);}
+  }
+
+  // Moving layer -----------------------------------------------------------------------------
+  function layoutLabels(){
+    labels=[];
+    const s=camera.k/1e6,boxes=[],stops=selected&&route?new Set(route.names):null;
+    const limit=camera.k<levels.region?14:camera.k<levels.local?40:camera.k<levels.detail?90:240;
+    const list=stops?places.filter(p=>stops.has(p.name)):places;
+    const first=station?[station,...list.filter(p=>p!==station)]:list;
+    ctx.font='600 13px system-ui,sans-serif';
+    let tried=0;
+    for(const place of first){
+      const px=width/2+(place.x-camera.x)*s,py=height/2-(place.y-camera.y)*s;
+      if(px<4||py<10||px>width-20||py>height-10)continue;
+      if(!stops&&place!==station&&++tried>limit*2)break;
+      if(labels.length>=limit)break;
+      const w=ctx.measureText(place.name).width+4;
+      let side=0;
+      for(const option of [1,-1]){
+        const left=option>0?px+7:px-w-7,box=[left-3,py-10,left+w+3,py+10];
+        if(left<4||left+w>width-4||boxes.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))continue;
+        boxes.push(box);side=option;break;
+      }
+      if(side)labels.push({place,side,strong:place.rank>places[Math.min(12,places.length-1)].rank||place===station});
+    }
+  }
+  function capsule(target,px,py,angle,length,breadth){
+    const c=Math.cos(angle),s=Math.sin(angle),l=length/2,b=breadth/2;
+    const at=(u,v)=>[px+u*c-v*s,py+u*s+v*c];
+    target.moveTo(...at(-l,-b));target.lineTo(...at(l-b,-b));
+    target.quadraticCurveTo(...at(l,-b),...at(l,0));target.quadraticCurveTo(...at(l,b),...at(l-b,b));
+    target.lineTo(...at(-l,b));target.closePath();
+  }
+  const sizes={long:[12,5.4],regional:[9.5,5],suburban:[7.5,4.8]};
+  function drawTrains(now,step){
+    const grow=camera.k<levels.region?.72:camera.k<levels.local?.92:camera.k<levels.detail?1.2:1.7;
+    const quick=calm.matches?1:step/170;
+    const target=selected?1:0;focus+=Math.max(-quick,Math.min(quick,target-focus));
+    let busy=Math.abs(focus-target)>.001,fastest=false;shown=[];
+    for(const group of ['suburban','regional','long']){
+      const goal=wants(group)?1:0;
+      alphas[group]+=Math.max(-quick,Math.min(quick,goal-alphas[group]));
+      if(Math.abs(alphas[group]-goal)>.001)busy=true;
+      if(alphas[group]<=0)continue;
+      const strong=[],faint=[],[length,breadth]=sizes[group];
+      for(const train of trains){
+        if(train.group!==group||train.key===selected?.key)continue;
+        const [x,y,angle]=positionOf(train,now),[px,py]=toScreen(x,y);
+        train.angle=angle;
+        if(px<-20||py<-20||px>width+20||py>height+20)continue;
+        if(!train.atPlatform)fastest=true;
+        train.px=px;train.py=py;if(goal)shown.push(train);
+        (selected||(station&&!callsAt(train))?faint:strong).push(train);
+      }
+      for(const [list,alpha] of [[faint,selected?1-.76*focus:.22],[strong,1]]){
+        if(!list.length)continue;
+        ctx.globalAlpha=alphas[group]*alpha;ctx.beginPath();
+        for(const train of list)capsule(ctx,train.px,train.py,train.angle,length*grow,breadth*grow);
+        ctx.lineWidth=2.2;ctx.strokeStyle=satellite?'#0b1216':colors.casing;ctx.stroke();
+        ctx.fillStyle=satellite?colors.bright[group]:colors[group];ctx.fill();
+        if(camera.k>=levels.detail&&alpha===1)for(const train of list)pill(train,group);
+      }
+      ctx.globalAlpha=1;
+    }
+    return {busy,fastest};
+  }
+  const callsAt=train=>{
+    for(let i=train.pos;i<train.calls.length;i+=3)if(train.index.stations[train.calls[i]][0]===station.name)return true;
+    return false;
+  };
+  function pill(train,group){
+    ctx.font='700 11px system-ui,sans-serif';
+    const w=ctx.measureText(train.line).width+10,left=train.px-w/2,top=train.py-27;
+    ctx.fillStyle=satellite?colors.bright[group]:colors[group];ctx.beginPath();ctx.roundRect(left,top,w,16,4);ctx.fill();
+    ctx.fillStyle=satellite?'#10191f':colors.casing;ctx.textAlign='center';ctx.fillText(train.line,train.px,top+12);ctx.textAlign='left';
+  }
+  function drawRoute(time){
+    if(!route||!selected)return false;
+    const progress=calm.matches?1:Math.min(1,(time-routeStart)/600),eased=1-(1-progress)**3;
+    const color=satellite?colors.bright[selected.group]:colors[selected.group];
+    const [x,y]=positionOf(selected,seconds()),here=toScreen(x,y),points=route.points.map(p=>toScreen(p[0],p[1]));
+    const cut=Math.min(points.length,Math.floor(selected.pos/3)+(selected.atPlatform?1:0));
+    // Follow the rails between stops; the current leg is split where the train is.
+    const past=[points[0]],ahead=[here];
+    for(let i=1;i<points.length;i++){
+      const way=route.ways[i],leg=way?way.x.map((px,n)=>toScreen(px,way.y[n])):[points[i]];
+      if(i<cut)past.push(...leg);
+      else if(i>cut||!way||selected.atPlatform)ahead.push(...leg);
+      else{
+        const done=Math.max(0,Math.min(1,(seconds()+selected.offset-selected.start)/(selected.end-selected.start)))*way.along.at(-1);
+        leg.forEach((p,n)=>(way.along[n]<done?past:ahead).push(p));
+      }
+    }
+    past.push(here);
+    ctx.lineCap=ctx.lineJoin='round';
+    const line=(list,share)=>{
+      let total=0;for(let i=1;i<list.length;i++)total+=Math.hypot(list[i][0]-list[i-1][0],list[i][1]-list[i-1][1]);
+      let left=total*share;ctx.beginPath();ctx.moveTo(...list[0]);
+      for(let i=1;i<list.length&&left>0;i++){
+        const l=Math.hypot(list[i][0]-list[i-1][0],list[i][1]-list[i-1][1]),f=l?Math.min(1,left/l):1;
+        ctx.lineTo(list[i-1][0]+(list[i][0]-list[i-1][0])*f,list[i-1][1]+(list[i][1]-list[i-1][1])*f);left-=l;
+      }
+    };
+    ctx.globalAlpha=.4*focus;ctx.strokeStyle=color;ctx.lineWidth=3;line(past,1);ctx.stroke();
+    ctx.globalAlpha=focus;ctx.strokeStyle=satellite?'#0b1216':colors.casing;ctx.lineWidth=7;line(ahead,eased);ctx.stroke();
+    ctx.strokeStyle=color;ctx.lineWidth=4;ctx.stroke();
+    points.forEach((p,i)=>{
+      if((i+1)/points.length>eased+.05&&i>=cut)return;
+      ctx.globalAlpha=(i<cut?.5:1)*focus;ctx.beginPath();ctx.arc(p[0],p[1],3.6,0,Math.PI*2);
+      ctx.fillStyle=satellite?'#fff':colors.land;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke();
+    });
+    ctx.globalAlpha=1;
+    return progress<1;
+  }
+  function drawSelected(){
+    if(!selected)return;
+    const [x,y,angle]=positionOf(selected,seconds()),[px,py]=toScreen(x,y),color=satellite?colors.bright[selected.group]:colors[selected.group];
+    selected.px=px;selected.py=py;shown.push(selected);
+    ctx.globalAlpha=.24*focus;ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,12+8*focus,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+    const size=1.3+.6*focus;
+    ctx.beginPath();capsule(ctx,px,py,angle,12*size,5.6*size);
+    ctx.lineWidth=3;ctx.strokeStyle=satellite?'#fff':colors.casing;ctx.stroke();ctx.fillStyle=color;ctx.fill();
+  }
+  function drawLabels(step){
+    const wanted=new Map(labels.map(l=>[l.place.name,l])),quick=calm.matches?1:step/160;
+    for(const [name,entry] of labelAlpha)if(!wanted.has(name)){
+      entry.alpha-=quick;if(entry.alpha<=0)labelAlpha.delete(name);
+    }
+    let busy=false;
+    for(const [name,label] of wanted){
+      const entry=labelAlpha.get(name)??{alpha:0};
+      entry.label=label;entry.alpha=Math.min(1,entry.alpha+quick);labelAlpha.set(name,entry);
+    }
+    ctx.lineJoin='round';
+    for(const [name,{label,alpha}] of labelAlpha){
+      if(alpha<1)busy=true;
+      const [px,py]=toScreen(label.place.x,label.place.y);
+      if(px<-150||py<-20||px>width+150||py>height+20)continue;
+      ctx.globalAlpha=Math.max(0,alpha);
+      ctx.font=(label.strong?'700 14px':'500 13px')+' system-ui,sans-serif';ctx.textAlign=label.side>0?'left':'right';
+      if(label.place===station){ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fillStyle=satellite?'#fff':colors.text;ctx.fill();ctx.beginPath();ctx.arc(px,py,3,0,Math.PI*2);ctx.fillStyle=satellite?'#10191f':colors.land;ctx.fill();}
+      const tx=px+label.side*(label.place===station?12:selected&&Math.hypot(selected.px-px,selected.py-py)<16?22:8);
+      ctx.lineWidth=4;ctx.strokeStyle=satellite?'#0b1216d0':colors.halo;ctx.strokeText(name,tx,py+4.5);
+      ctx.fillStyle=satellite?'#fff':label.strong?colors.text:colors.muted;ctx.fillText(name,tx,py+4.5);
+    }
+    ctx.globalAlpha=1;ctx.textAlign='left';
+    return busy;
+  }
+  function paint(time){
+    frame=0;clearTimeout(timer);
+    if(document.hidden||!width)return;
+    const step=Math.min(60,time-lastFrame||16);lastFrame=time;
+    if(flight){
+      const t=Math.min(1,(time-flight.start)/flight.duration),e=t<.5?4*t**3:1-(-2*t+2)**3/2,{from,to}=flight;
+      // Zoom moves evenly on a logarithmic scale; the centre follows what is seen on screen.
+      camera.k=from.k*(to.k/from.k)**e;
+      const p=Math.abs(to.k-from.k)<1e-6*from.k?e:(1/from.k-1/camera.k)/(1/from.k-1/to.k);
+      camera.x=from.x+(to.x-from.x)*p;camera.y=from.y+(to.y-from.y)*p;
+      if(t>=1)flight=null;
+      cameraChanged();
+    }else if(follow&&selected){
+      const [x,y]=positionOf(selected,seconds()),next=aim(x,y,camera.k);
+      if(Math.hypot(next.x-camera.x,next.y-camera.y)*camera.k/1e6>.25){Object.assign(camera,next);cameraChanged();}
+    }
+    if(!drawn){drawStill();layoutLabels();}
+    else{
+      const f=camera.k/drawn.k,dx=(drawn.x-camera.x)*camera.k/1e6,dy=-(drawn.y-camera.y)*camera.k/1e6;
+      world.style.transform=f===1&&!dx&&!dy?'':`translate(${dx}px,${dy}px) scale(${f})`;
+    }
+    ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
+    if(!network)return;
+    const growing=drawRoute(time),{busy,fastest}=drawTrains(seconds(),step);
+    drawSelected();
+    const fading=drawLabels(step);
+    if(flight||growing||busy||fading||(selected?focus<1:focus>0))wake();
+    else if((fastest||selected)&&!calm.matches){
+      // At 140 km/h a train covers about 0.0005 degree a second: wait until that shows on screen.
+      timer=setTimeout(wake,Math.max(40,Math.min(3000,500/ratio/(camera.k*.0005))));
+    }
+  }
+
+  // Gestures ---------------------------------------------------------------------------------
+  const pointers=new Map();
+  let drag=null,pinch=null,tapped=null;
+  function pinchState(){
+    const [a,b]=pointers.values();
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+  }
+  function pan(dx,dy){camera.x-=dx*1e6/camera.k;camera.y+=dy*1e6/camera.k;}
+  function leaveFollow(){if(follow){follow=false;onMove?.({moved:true,follow});}}
+  function pick(px,py,touch){
+    let nearest=touch?24:14,train=null,place=null;
+    for(const item of shown){
+      const distance=Math.hypot(item.px-px,item.py-py);
+      if(distance<nearest){nearest=distance;train=item;}
+    }
+    let near=touch?20:12;
+    for(const {place:p} of camera.k>=levels.local?places.map(place=>({place})):labels){
+      const [x,y]=toScreen(p.x,p.y),distance=Math.hypot(x-px,y-py);
+      if(distance<near){near=distance;place=p;}
+    }
+    for(const {place:p,side} of labels){
+      const [x,y]=toScreen(p.x,p.y),w=ctx.measureText(p.name).width+14;
+      if(near>8&&Math.abs(py-y)<13&&(px-x)*side>4&&(px-x)*side<w&&(!train||nearest>9)){place=p;near=0;}
+    }
+    if(place&&(!train||near<nearest))onSelectStation(place.name);
+    else if(train&&train.key!==selected?.key)onSelectTrain(train.key);
+  }
+  function release(event){
+    if(!pointers.delete(event.pointerId))return;
+    if(pointers.size>1){pinch=pinchState();return;}
+    if(pinch){const [rest]=pointers.values();pinch=null;drag={...rest,travel:Infinity,slop:0,trail:[]};return;}
+    const last=drag;drag=null;area.classList.remove('drag');
+    if(!last||event.type!=='pointerup')return;
+    if(last.travel<=last.slop){
+      const now=event.timeStamp,double=tapped&&now-tapped.time<300&&Math.hypot(tapped.x-event.clientX,tapped.y-event.clientY)<30;
+      tapped=double?null:{time:now,x:event.clientX,y:event.clientY};
+      if(double)zoomBy(2,event.clientX,event.clientY);else pick(event.clientX,event.clientY,event.pointerType==='touch');
+      return;
+    }
+    // Let the map glide on after a quick throw.
+    const recent=last.trail.filter(p=>event.timeStamp-p.t<90);
+    if(recent.length>1&&!calm.matches){
+      const a=recent[0],b=recent.at(-1),time=Math.max(16,b.t-a.t),vx=(b.x-a.x)/time,vy=(b.y-a.y)/time;
+      if(Math.hypot(vx,vy)>.35){
+        const from={...camera},reach=170;
+        flight={from,to:{...camera,x:camera.x-vx*reach*1e6/camera.k,y:camera.y+vy*reach*1e6/camera.k},start:performance.now()-190,duration:640};
+        glide();
+      }
+    }
+  }
+  // A throw starts fast and only slows down, unlike a flight between two places.
+  function glide(){
+    const {from,to}=flight,start=performance.now();flight=null;
+    const token=glide.token={};
+    const move=time=>{
+      if(glide.token!==token||drag||pinch||flight)return;
+      const t=Math.min(1,Math.max(0,(time-start)/520)),e=1-(1-t)**3;
+      camera.x=from.x+(to.x-from.x)*e;camera.y=from.y+(to.y-from.y)*e;cameraChanged();
+      if(t<1)requestAnimationFrame(move);
+    };
+    requestAnimationFrame(move);
+  }
+  function zoomBy(factor,px,py){
+    if(px===undefined)[px,py]=middle();
+    const k=Math.max(minimum(),Math.min(maximum(),camera.k*factor)),[wx,wy]=toWorld(px,py);
+    touched();flyTo(follow?{k}:{k,x:wx-(px-width/2)*1e6/k,y:wy+(py-height/2)*1e6/k},260);
+  }
+  area.addEventListener('pointerdown',event=>{
+    if(event.button!==0)return;
+    glide.token=null;flight=null;area.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    if(pointers.size>1){drag=null;pinch=pinchState();}
+    else drag={x:event.clientX,y:event.clientY,travel:0,slop:event.pointerType==='touch'?8:3,trail:[]};
+  });
+  area.addEventListener('pointermove',event=>{
+    const pointer=pointers.get(event.pointerId);
+    if(!pointer)return;
+    pointer.x=event.clientX;pointer.y=event.clientY;
+    if(pinch){
+      const next=pinchState();
+      touched();if(!follow)pan(next.x-pinch.x,next.y-pinch.y);
+      zoomAt(next.distance/pinch.distance,next.x,next.y);pinch=next;return;
+    }
+    if(!drag)return;
+    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+    drag.travel+=Math.abs(dx)+Math.abs(dy);drag.x=event.clientX;drag.y=event.clientY;
+    drag.trail.push({x:event.clientX,y:event.clientY,t:event.timeStamp});if(drag.trail.length>12)drag.trail.shift();
+    if(drag.travel>drag.slop){leaveFollow();touched();pan(dx,dy);area.classList.add('drag');cameraChanged();}
+  });
+  area.addEventListener('pointerup',release);area.addEventListener('pointercancel',release);
+  area.addEventListener('wheel',event=>{
+    event.preventDefault();
+    const amount=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?200:1);
+    if(!amount)return;
+    glide.token=null;touched();zoomAt(Math.exp(-Math.max(-120,Math.min(120,amount))*(event.ctrlKey?.01:.0022)),event.clientX,event.clientY);
+  },{passive:false});
+  area.addEventListener('keydown',event=>{
+    const step={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[event.key];
+    if(step){leaveFollow();touched();pan(...step);cameraChanged();}
+    else if(event.key==='+'||event.key==='=')zoomBy(1.5);
+    else if(event.key==='-')zoomBy(1/1.5);
+    else if(event.key==='Home')home();
+    else return;
+    event.preventDefault();
+  });
+  function resize(){
+    const first=width===1;
+    width=area.clientWidth;height=area.clientHeight;
+    if(!width||!height)return;
+    ratio=Math.min(devicePixelRatio||1,2);
+    moving.width=Math.round(width*ratio);moving.height=Math.round(height*ratio);
+    still.width=Math.round(width*(1+2*MARGIN)*ratio);still.height=Math.round(height*(1+2*MARGIN)*ratio);
+    still.style.cssText=`left:${-MARGIN*100}%;top:${-MARGIN*100}%;width:${100+200*MARGIN}%;height:${100+200*MARGIN}%`;
+    fit();drawn=null;if(first||!moved)home(false);
+    cancelAnimationFrame(frame);frame=0;paint(performance.now());
+  }
+  new ResizeObserver(resize).observe(area);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();});
+
+  return {
+    setNetwork(value){
+      network=value;
+      let south=Infinity,north=-Infinity;
+      for(const ring of value.border){const b=boundsOf(ring);south=Math.min(south,b[1]);north=Math.max(north,b[3]);}
+      homeY=(south+north)/2;drawn=null;if(!moved)home(false);wake();
+    },
+    setPlaces(value){places=value;drawn=null;wake();},
+    setTrains(value,now){
+      trains=value;clockBase=[now,Date.now()];
+      if(selected)selected=value.find(t=>t.key===selected.key)??null;
+      if(!selected&&follow){follow=false;onMove?.({moved,follow});}
+      wake();
+    },
+    setColors(value){colors=value;drawn=null;wake();},
+    setSatellite(on){
+      satellite=on;area.classList.toggle('satellite',on);
+      if(!on){for(const image of images.values())image.remove();images.clear();images.wanted=null;}
+      drawn=null;wake();
+    },
+    setFilter(value){filter=value;wake();},
+    setFree(value,keep=true){
+      const before=middle();free=value;
+      if(width===1)return;
+      fit();
+      if(!moved)home(keep);
+      else if(selected&&keep&&!follow){const after=middle();if(Math.hypot(after[0]-before[0],after[1]-before[1])>4)reveal(selected.x,selected.y);}
+      wake();
+    },
+    selectTrain(train,way){
+      const changed=train?.key!==selected?.key;
+      selected=train;station=null;if(!train)follow=false;
+      if(train&&changed){
+        focus=0;routeStart=performance.now();route={names:[],points:[],ways:[]};
+        for(let i=0;i<train.calls.length;i+=3){const s=train.index.stations[train.calls[i]];route.names.push(s[0]);route.points.push([s[1],s[2]]);route.ways.push(i&&way?way(train.calls[i-3],train.calls[i]):null);}
+        reveal(train.x,train.y,levels.region*1.6);
+      }
+      if(changed){drawn=null;wake();}
+    },
+    selectStation(place){
+      selected=null;follow=false;station=place;drawn=null;
+      if(place)reveal(place.x,place.y,levels.local*1.3);
+      wake();
+    },
+    setFollow(on){
+      follow=on&&Boolean(selected);moved=true;
+      if(follow)flyTo(aim(selected.x,selected.y,Math.max(camera.k,1700)),700);
+      onMove?.({moved,follow});
+    },
+    showPosition(x,y){moved=true;flyTo(aim(x,y,Math.max(camera.k,levels.local*1.4)),700);onMove?.({moved,follow});},
+    placesInView(limit){
+      return places.filter(p=>{const [x,y]=toScreen(p.x,p.y);return x>free.left&&x<width-free.right&&y>free.top&&y<height-free.bottom;}).slice(0,limit);
+    },
+    trainsInView:()=>trains.filter(t=>{const [x,y]=toScreen(t.x,t.y);return x>free.left&&x<width-free.right&&y>free.top&&y<height-free.bottom;}),
+    counts(){return {total:trains.length,visible:trains.filter(t=>wants(t.group)).length};},
+    zoomBy,home,wake,camera:()=>({...camera})
+  };
+}

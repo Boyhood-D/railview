@@ -11,7 +11,7 @@
 
 ## Overview
 
-**RailView Switzerland is a free map that shows passenger trains moving across the country.** Search for a station, line or destination, pick a train, and follow it to its next stops. The interface is in French.
+**RailView Switzerland is a free live map of the passenger trains moving across the country.** Open a station to see its next departures, or pick a train and follow it along the tracks. It runs in any modern browser, on phones, tablets and computers. The interface is in French.
 
 ![The national map with a selected train](docs/readme/map.png)
 
@@ -19,10 +19,10 @@
 
 | Map | Trains |
 | --- | --- |
-| The Swiss rail network and its stations | Estimated positions, updated every three seconds |
-| Zoom with the buttons, the wheel or two fingers | Search by station, line or destination |
-| Labels limited to the selected train's stops | Next stop, upcoming stops and scheduled times |
-| Works in any modern browser | Follow mode that keeps a train centered |
+| Map or satellite images, light or dark | Smooth movement along the real tracks |
+| More trains and stations appear as you zoom in | Live delays, platforms and cancellations when known |
+| Next departures for every station | Every stop, and a drawing of the usual train |
+| Favorite stations, nearest station, shareable links | Follow mode that keeps a train centered |
 
 **Follow a train.** Select **Suivre le train** to zoom in and keep it at the center of the map.
 
@@ -30,17 +30,18 @@
 
 ## Get started
 
-- **Online:** [open RailView](https://boyhood-d.github.io/railview-switzerland/). There is nothing to install.
-- **Offline:** download the standalone HTML file from the [latest release](https://github.com/Boyhood-D/railview-switzerland/releases/latest) and open it. The map and timetable are inside.
+- **Online:** [open RailView](https://boyhood-d.github.io/railview-switzerland/). There is nothing to install. On a phone, **Add to Home Screen** gives it its own icon.
+- **Offline:** download the standalone HTML file from the [latest release](https://github.com/Boyhood-D/railview-switzerland/releases/latest) and open it. The map and timetable are inside; delays and satellite images need a connection.
 - **On your own site:** host the contents of the website ZIP from the same page.
 
 ## How it works
 
-RailView reads the bundled Swiss timetable, finds the trains running now, and estimates each position between two consecutive stops. The network comes from federal railway geometries and the border from swissBOUNDARIES3D.
+RailView reads the official Swiss timetable, refreshed twice a week, and finds the trains running now. It places each one on the track between two stops, using the live delay when there is one. The tracks come from the Federal Office of Transport; the border, lakes and satellite images come from swisstopo.
 
 ## Good to know
 
-- Positions come from the timetable, not GPS. They do not show live delays and can sit slightly off the track.
+- Positions are calculated, not measured by GPS. Trains without live data follow the timetable.
+- Live delays come from a free shared service, so RailView asks only for what is on screen.
 - Only passenger trains in the bundled timetable appear, while they are inside Switzerland.
 - **For personal observation only.** Check the official timetable before you travel.
 
@@ -53,11 +54,11 @@ npm start    # serves web/ at http://127.0.0.1:4173
 npm test
 ```
 
-The website lives in `web/`. The `desktop/` folder holds the earlier Windows version. See the [contribution guide](CONTRIBUTING.md).
+The website lives in `web/` and has no build step. `npm run data` rebuilds the timetable. See the [contribution guide](CONTRIBUTING.md).
 
 ## Credits and license
 
-Data: Federal Office of Transport, swisstopo and Open Data Platform Mobility Switzerland. See [data sources](docs/DATA.md) for details.
+Data: Federal Office of Transport, swisstopo, [opentransportdata.swiss](https://opentransportdata.swiss) and [transport.opendata.ch](https://transport.opendata.ch). See [data sources](docs/DATA.md) for details.
 
 The code is under the [MIT license](LICENSE). Data keep their providers' terms.
 

@@ -2,8 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101c27">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://wmts.geo.admin.ch; connect-src 'self' https://transport.opendata.ch; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#dfe7ea">
+<meta name="apple-mobile-web-app-title" content="RailView">
 <title>RailView Suisse</title>
 <meta name="description" content="Carte des trains voyageurs en Suisse : positions estimées d’après les horaires, recherche par gare, ligne ou destination et suivi d’un train.">
 <meta property="og:type" content="website">
@@ -16,33 +18,78 @@
 <meta property="og:image:width" content="1920">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 42'%3E%3Crect width='42' height='42' rx='13' fill='%2375e3cf'/%3E%3Cg transform='translate(8.5 8.5) scale(1.04)' fill='none' stroke='%23101c27' stroke-width='1.9' stroke-linecap='round'%3E%3Crect x='5' y='3' width='14' height='15' rx='4'/%3E%3Cpath d='M5 10h14m-9-7v7M8 18l-2 3m10-3 2 3M9 14h.01m6 0h.01'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
 <script type="module" src="app.js"></script>
 </head>
 <body>
 <main class="app">
-  <header class="toolbar">
-    <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3" width="14" height="15" rx="4"/><path d="M5 10h14m-9-7v7M8 18l-2 3m10-3 2 3M9 14h.01m6 0h.01"/></svg></span><div><h1>RailView Suisse</h1><p id="source" role="status">Chargement des horaires suisses…</p></div></div>
-    <button id="show-list" class="control" aria-controls="sidebar" aria-expanded="true">Trains</button>
-  </header>
-  <section class="map" aria-label="Carte ferroviaire suisse">
-    <canvas id="map" tabindex="0" role="application" aria-label="Carte des trains. Utilisez les flèches pour déplacer la carte et les touches plus et moins pour zoomer."></canvas>
-    <div class="map-controls" role="group" aria-label="Commandes de la carte"><button id="zoom-in" class="control" aria-label="Zoom avant">+</button><button id="zoom-out" class="control" aria-label="Zoom arrière">−</button><button id="reset" class="control" aria-label="Recentrer la carte sur la Suisse">⌖</button></div>
-    <div class="legend"><span><i class="station-key"></i>Gare</span><span><i class="train-key"></i>Train estimé</span></div>
-    <span class="attribution">Réseau OFT · Frontières swisstopo · Horaires OTD Suisse</span>
-    <section id="detail" class="detail" aria-label="Train sélectionné" hidden>
-      <div class="detail-head"><div><span id="detail-line" class="line"></span><h2 id="destination"></h2></div><button id="close-detail" class="control" aria-label="Fermer la fiche">×</button></div>
-      <div class="next"><div><small id="next-label">Prochain arrêt</small><strong id="next-stop"></strong></div><time id="next-time"></time></div>
-      <ol id="stops" class="stops"></ol>
-      <button id="follow" class="follow" aria-pressed="false">Suivre le train</button>
-    </section>
+  <h1 class="sr">RailView Suisse</h1>
+  <section id="map" class="map" tabindex="0" role="application" aria-label="Carte des trains. Flèches pour déplacer, plus et moins pour zoomer.">
+    <div id="world" class="world"><div id="tiles" class="tiles"></div><canvas id="still"></canvas></div>
+    <canvas id="moving" class="moving"></canvas>
   </section>
-  <aside id="sidebar" class="sidebar" aria-label="Recherche et liste des trains">
-    <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Gare, ligne ou destination" aria-label="Rechercher une gare, une ligne ou une destination"></label>
-    <div class="list-head"><h2>Trains</h2><span id="count"></span></div>
-    <div id="empty" class="empty">Chargement…</div><ul id="list" class="train-list"></ul>
+  <p id="status" class="status" role="status"><i></i><span id="status-text">Chargement de la carte…</span></p>
+  <div class="tools" role="group" aria-label="Commandes de la carte">
+    <button id="open-options" class="tool" aria-label="Choisir la carte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 9l9 5 9-5zM4 13.5l8 4.5 8-4.5"/></svg></button>
+    <button id="locate" class="tool" aria-label="Aller à ma position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 11l7 2 2 7z"/></svg></button>
+    <div class="zoom"><button id="zoom-in" class="tool" aria-label="Zoom avant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="zoom-out" class="tool" aria-label="Zoom arrière"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button></div>
+    <button id="recentre" class="tool wide" aria-label="Voir toute la Suisse" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><span>Toute la Suisse</span></button>
+  </div>
+  <p id="credits" class="credits"></p>
+  <div id="toast" class="toast" role="status"></div>
+  <aside id="panel" class="panel" aria-label="Recherche et informations">
+    <button id="grip" class="grip" aria-label="Agrandir le panneau" aria-expanded="false"><i></i></button>
+    <div id="finder" class="finder">
+      <button id="leave-search" class="icon" aria-label="Quitter la recherche" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input id="search" type="search" placeholder="Gare ou train" aria-label="Chercher une gare, une ligne ou une destination" autocomplete="off" enterkeyhint="search"></label>
+    </div>
+    <div id="scroller" class="scroller">
+      <section id="home" class="view">
+        <div id="filters" class="chips" role="group" aria-label="Trains affichés"></div>
+        <p id="summary" class="summary"></p>
+        <div id="favourites-block" hidden><h2>Mes gares</h2><ul id="favourites" class="rows"></ul></div>
+        <h2>Gares sur la carte</h2><ul id="nearby" class="rows"></ul>
+        <p class="note">Positions calculées avec les horaires et les retards connus. Vérifiez votre train auprès de votre compagnie avant de partir.</p>
+      </section>
+      <section id="results" class="view" hidden>
+        <div id="found-stations-block"><h2>Gares</h2><ul id="found-stations" class="rows"></ul></div>
+        <div id="found-trains-block"><h2 id="found-trains-title">Trains</h2><ul id="found-trains" class="rows"></ul><button id="more" class="quiet" hidden>Afficher plus</button></div>
+        <p id="nothing" class="empty" hidden></p>
+      </section>
+      <section id="station" class="view" hidden>
+        <header class="head"><button class="icon" data-back aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="station-name" tabindex="-1"></h2><button id="favourite" class="icon" aria-label="Ajouter à mes gares" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.7-5 2.7 1.1-5.5L4 9.7 9.6 9z"/></svg></button><button class="icon" data-share aria-label="Partager cette gare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4 4-4 4 4M6 12v7h12v-7"/></svg></button></header>
+        <p id="station-status" class="freshness"></p>
+        <ul id="departures" class="rows departures"></ul>
+        <p id="no-departures" class="empty" hidden>Aucun départ dans la prochaine heure et demie.</p>
+      </section>
+      <section id="train" class="view" hidden>
+        <header class="head"><button class="icon" data-back aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="title"><span id="train-line" class="pill"></span><h2 id="train-destination" tabindex="-1"></h2></div><button class="icon" data-share aria-label="Partager ce train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4 4-4 4 4M6 12v7h12v-7"/></svg></button></header>
+        <figure class="portrait"><div id="train-art"></div><figcaption id="train-model"></figcaption></figure>
+        <div class="next"><div><span id="next-label"></span><strong id="next-stop"></strong><span id="next-platform"></span></div><div class="when"><strong id="next-wait"></strong><span id="next-time"></span></div></div>
+        <p id="train-status" class="freshness"></p>
+        <button id="follow" class="main-action" aria-pressed="false">Suivre le train</button>
+        <ol id="stops" class="stops"></ol>
+      </section>
+      <section id="options" class="view" hidden>
+        <header class="head"><button class="icon" data-back aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 tabindex="-1">Carte</h2></header>
+        <div class="grounds" role="group" aria-label="Fond de carte">
+          <button data-ground="plan"><span class="sample plan"><svg viewBox="0 0 120 64" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><path class="land" d="M0 0h120v64H0z"/><path class="rail" d="M-4 46C20 44 30 20 56 26s34 26 70 8M56 26 70-4M40 68l8-40"/><circle cx="56" cy="26" r="4"/></svg></span>Plan</button>
+          <button data-ground="satellite"><span class="sample satellite"><svg viewBox="0 0 120 64" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><path class="g1" d="M0 0h120v64H0z"/><path class="g2" d="M0 30 22 8l18 18L62 4l26 30 14-12 18 16v26H0z"/><path class="g3" d="m22 8 8 8-6 4-9-5zM62 4l12 14-9 3-9-10z"/><path class="g4" d="M0 52c30-10 60 8 120-6v18H0z"/><path class="rail" d="M-4 46c30-4 70 6 128-8"/></svg></span>Satellite</button>
+        </div>
+        <h2>Apparence</h2>
+        <div class="segments" role="group" aria-label="Apparence"><button data-theme-choice="auto">Automatique</button><button data-theme-choice="light">Clair</button><button data-theme-choice="dark">Sombre</button></div>
+        <h2>Trains sur la carte</h2>
+        <ul class="legend"><li><i class="long"></i>Grandes lignes</li><li><i class="regional"></i>Régional</li><li><i class="suburban"></i>S-Bahn</li></ul>
+        <div class="zoom-row"><button id="option-zoom-out">Éloigner</button><button id="option-zoom-in">Rapprocher</button></div>
+        <p class="note">Voies : Office fédéral des transports. Frontières et images : swisstopo. Horaires : Plateforme open data mobilité suisse. Retards : transport.opendata.ch.</p>
+      </section>
+    </div>
   </aside>
 </main>
+<noscript>RailView a besoin de JavaScript pour afficher la carte.</noscript>
 </body>
 </html>
