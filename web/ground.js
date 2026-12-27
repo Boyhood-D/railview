@@ -201,12 +201,12 @@ export function createGround(){
     const end=performance.now()+milliseconds;
     do job.done=job.work.next().done;while(!job.done&&--pieces>0&&performance.now()<end);
   }
-  function swap(soft){
+  // The new sheet comes over the old one: the lines change width without a jump, even on the way.
+  function swap(time){
     [front,back]=[back,front];front.view=job.view;job=null;
     front.canvas.style.zIndex=2;back.canvas.style.zIndex=1;front.canvas.style.opacity=1;
     if(satellite)placePictures(front.view);
-    if(soft&&!calm.matches){front.canvas.animate([{opacity:0},{opacity:1}],{duration:130,easing:'linear'});fading=performance.now()+140;}
-    else back.canvas.style.opacity=0;
+    front.canvas.animate([{opacity:0},{opacity:1}],{duration:time,easing:'linear'});fading=performance.now()+time+10;
   }
   // Where the gesture will be in a moment: the next sheet is drawn for that place.
   function ahead(camera,goal){
@@ -265,7 +265,7 @@ export function createGround(){
       if(job&&!job.done)work(beat*(rest?.5:.3),Math.round(beat/16*(rest?6:3)));
       if(job?.done){
         if(job.layer===under){under.view=job.view;job=null;}
-        else if(rest||covers(job.view,camera)||(job.view.k<front.view.k&&!covers(front.view,camera))){swap(rest);fresh=true;}
+        else if(rest||covers(job.view,camera)||(job.view.k<front.view.k&&!covers(front.view,camera))){swap(rest||goal&&same(job.view,goal)?130:80);fresh=true;}
         else if(camera.k<job.view.k*.6)job=null;
       }
       place(front.canvas,front.view,camera);if(back.view)place(back.canvas,back.view,camera);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1
+
+- The zoom buttons move the map softly: it starts gently, quick taps follow each other without a jerk, and the lines change width without a jump.
+- The movements show on every device. One that asks for fewer movements used to lose them all, often without its owner knowing; now it gets the question once, and the settings can still reduce them.
+- With reduced movements, the zoom is a short glide instead of a jump.
+
 ## 0.10.0
 
 - Pages follow each other: the one that leaves and the one that comes move together, in the direction of the tabs or of the Back button.
