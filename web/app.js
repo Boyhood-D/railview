@@ -432,8 +432,11 @@ async function openPage(ready){
   opened=true;
   // The train always finishes its way under the name, counted from the moment the page appeared, however late that was.
   // A slow timetable never holds the map back.
-  const appeared=performance.getEntriesByName('first-contentful-paint')[0]?.startTime??performance.now();
-  await Promise.all([Promise.race([ready,wait(4500)]),wait(calm.matches||!opening()?0:Math.max(0,appeared+4100-performance.now()))]);
+  if(opening()){
+    const seen=await window.railviewSeen,appeared=seen??performance.getEntriesByName('first-contentful-paint')[0]?.startTime??performance.now();
+    // With reduced motion the picture stands still, long enough to be read.
+    await Promise.all([Promise.race([ready,wait(4500)]),wait(Math.max(0,appeared+(calm.matches?2400:4100)-performance.now()))]);
+  }else await Promise.race([ready,wait(4500)]);
   const intro=$('intro'),drawing=$('intro-map'),late=!opening();
   document.documentElement.classList.remove('opening');
   // What waited behind the opening: the number that counts up, and the focus of a shared link.
@@ -442,6 +445,11 @@ async function openPage(ready){
   const target=late||calm.matches?null:map.country();
   map.reveal(late?0:target?760:200);
   if(late){intro.remove();return;}
+  if(calm.matches){
+    intro.classList.add('fading');
+    intro.animate([{opacity:1},{opacity:0}],{duration:400,easing:'ease-out',fill:'forwards'}).finished.finally(()=>intro.remove());
+    return;
+  }
   intro.classList.add('leaving');
   if(target){
     // The camera turns to face the map while it moves, from wherever it is.
