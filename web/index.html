@@ -49,16 +49,16 @@
     <button id="grip" class="grip" aria-label="Agrandir le panneau" aria-expanded="false"><i></i></button>
     <div id="finder" class="finder">
       <button id="leave-search" class="icon" aria-label="Quitter la recherche" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input id="search" type="search" placeholder="Gare ou train" aria-label="Chercher une gare, une ligne ou une destination" autocomplete="off" enterkeyhint="search"></label>
+      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input id="search" type="search" placeholder="Une gare ou un train" aria-label="Chercher une gare, une ligne ou une destination" autocomplete="off" enterkeyhint="search"></label>
     </div>
     <div id="scroller" class="scroller">
       <section id="home" class="view">
-        <div id="filters" class="segments" role="group" aria-label="Trains affichés"></div>
-        <p id="summary" class="summary"><strong id="total"></strong><span id="summary-text"></span><small id="summary-live"></small><button id="summary-late" class="late-chip" hidden></button></p>
+        <p id="summary" class="summary"><strong id="total"></strong><span id="summary-text"></span><button id="summary-late" class="late-chip" aria-expanded="false" aria-controls="delayed-block" hidden></button></p>
+        <p id="hint" class="hint" hidden>Choisissez un train sur la carte.</p>
+        <div id="delayed-block" hidden><h2>Trains en retard</h2><ul id="delayed" class="rows"></ul><button id="delayed-all" class="text-button" aria-expanded="false" hidden>Tout voir</button><p id="delayed-note" class="note"></p></div>
         <div id="motion-offer" class="offer" hidden><p>Votre appareil demande moins d’animations. Voulez-vous les réduire ici aussi ?</p><button id="motion-less" class="text-button">Les réduire</button><button id="motion-keep" class="text-button">Non merci</button></div>
-        <div id="delayed-block" hidden><h2>Retards en direct <span id="delayed-count" class="count"></span></h2><ul id="delayed" class="rows"></ul><button id="delayed-all" class="text-button" aria-expanded="false" hidden>Tout voir</button><p id="delayed-note" class="note"></p></div>
         <div id="nearby-block" hidden><h2>Gares sur la carte</h2><ul id="nearby" class="rows"></ul></div>
-        <p id="coverage" class="note" hidden></p>
+        <div id="filters-block"><h2>Afficher sur la carte</h2><div id="filters" class="segments" role="group" aria-label="Trains affichés"></div></div>
         <p class="note">Positions calculées avec les horaires et les retards connus. Vérifiez votre train auprès de votre compagnie avant de partir.</p>
       </section>
       <section id="results" class="view" hidden>
