@@ -10,7 +10,7 @@
   }
   system.addEventListener('change',apply);
   window.railviewTheme={read,choose(choice){try{localStorage.setItem('railview-theme',choice);}catch{}window.railviewTheme.read=()=>choice;
-    if(document.startViewTransition&&document.documentElement.dataset.motion!=='reduced')document.startViewTransition(apply);else apply();}};
+    if(document.startViewTransition&&document.documentElement.dataset.motion!=='reduced')document.startViewTransition(apply).ready.catch(()=>{});else apply();}};
   apply();
   // The other settings: only these values count, whatever the storage holds.
   const choices={text:['normal','large','larger'],start:['home','plan','favourites'],margin:['0','3','6'],changes:['any','1','0'],awake:['off','on'],opening:['on','off'],motion:['unasked','full','reduced']};

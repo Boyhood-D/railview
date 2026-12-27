@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0
+
+- The start page shows a platform: the next train of your first favourite station stands there, drawn as it really looks, with its destination, its track and the time left. Without a favourite, it is the largest station in view. When its time comes, the train leaves and the next one rolls in. A touch opens it.
+- The number of trains running is a quiet line below, and the resting panel on a phone shows only the greeting, the search and the platform.
+- The resting panel takes the height of its content: nothing hides behind the tabs, whatever the length of a name or the size of the text.
+
 ## 0.12.1
 
 - Small texts are larger: the names of the tabs, the platforms and the notes.

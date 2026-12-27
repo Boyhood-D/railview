@@ -18,14 +18,14 @@
 <meta property="og:image" content="https://raw.githubusercontent.com/Boyhood-D/railview/main/docs/readme/banner.png">
 <meta property="og:image:width" content="1920">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="RailView : la carte de la Suisse avec ses trains">
+<meta property="og:image:alt" content="RailView : un train suisse à quai">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="app.css">
 <script src="theme.js"></script>
-<link rel="modulepreload" href="dom.js"><link rel="modulepreload" href="geo.js"><link rel="modulepreload" href="data.js"><link rel="modulepreload" href="motion.js"><link rel="modulepreload" href="pointer.js"><link rel="modulepreload" href="paths.js"><link rel="modulepreload" href="ground.js"><link rel="modulepreload" href="trains.js"><link rel="modulepreload" href="live.js"><link rel="modulepreload" href="journeys.js"><link rel="modulepreload" href="pages.js"><link rel="modulepreload" href="formation.js"><link rel="modulepreload" href="coaches.js"><link rel="modulepreload" href="map.js"><link rel="modulepreload" href="sheet.js"><link rel="modulepreload" href="art.js"><link rel="modulepreload" href="liveries.js">
+<link rel="modulepreload" href="dom.js"><link rel="modulepreload" href="geo.js"><link rel="modulepreload" href="data.js"><link rel="modulepreload" href="motion.js"><link rel="modulepreload" href="pointer.js"><link rel="modulepreload" href="paths.js"><link rel="modulepreload" href="ground.js"><link rel="modulepreload" href="trains.js"><link rel="modulepreload" href="live.js"><link rel="modulepreload" href="journeys.js"><link rel="modulepreload" href="pages.js"><link rel="modulepreload" href="formation.js"><link rel="modulepreload" href="coaches.js"><link rel="modulepreload" href="map.js"><link rel="modulepreload" href="sheet.js"><link rel="modulepreload" href="quay.js"><link rel="modulepreload" href="art.js"><link rel="modulepreload" href="liveries.js">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -55,6 +55,7 @@
     </div>
     <div id="scroller" class="scroller">
       <section id="home" class="view">
+        <button id="quay" class="quay" hidden><span class="line" aria-hidden="true"><span id="quay-train"></span></span><span class="platform"><span id="quay-line" class="pill"></span><span class="text"><strong id="quay-to"></strong><small id="quay-from"></small></span><span class="when"><b id="quay-wait"></b><small id="quay-time"></small></span></span></button>
         <p id="summary" class="summary"><strong id="total"></strong><span id="summary-text"></span><button id="summary-late" class="late-chip" aria-expanded="false" aria-controls="delayed-block" hidden></button></p>
         <div id="delayed-block" hidden><h2>Trains en retard</h2><ul id="delayed" class="rows"></ul><button id="delayed-all" class="text-button" aria-expanded="false" hidden>Tout voir</button><p id="delayed-note" class="note"></p></div>
         <div id="motion-offer" class="offer" hidden><p>Votre appareil demande moins d’animations. Voulez-vous les réduire ici aussi ?</p><button id="motion-less" class="text-button">Les réduire</button><button id="motion-keep" class="text-button">Non merci</button></div>
@@ -153,7 +154,7 @@
         <p class="note">Sans compte, sans publicité et sans traceur. Votre position, vos favoris, vos trajets récents et vos réglages restent sur votre appareil. Pour connaître les retards, l’application demande à transport.opendata.ch les gares et les trains affichés, dont vos favoris quand vous les ouvrez ; si vous utilisez votre position, c’est la gare la plus proche. Les images satellite viennent de swisstopo.</p>
         <button id="erase" class="quiet danger">Effacer mes données</button>
         <p class="note">Retire de cet appareil les favoris, les trajets récents et les réglages.</p>
-        <p class="note version">RailView 0.12.1, <time datetime="2026-12-27">27 décembre 2026</time></p>
+        <p class="note version">RailView 0.13.0, <time datetime="2026-12-27">27 décembre 2026</time></p>
       </section>
     </div>
     <i id="shade" class="shade-foot"></i>
