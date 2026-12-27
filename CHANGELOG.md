@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2
+
+- The opening shows a small Swiss flag beside the name.
+- The settings page says that the site is independent and unofficial.
+
 ## 0.8.1
 
 - The date and the time of a journey have their own clear buttons, with a calendar and a clock.
