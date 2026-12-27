@@ -18,6 +18,11 @@ const dayName=(day,today)=>{
   return days===0?'aujourd’hui':days===1?'demain':new Intl.DateTimeFormat('fr-CH',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(Date.parse(day));
 };
 
+const shortDay=(day,today)=>{
+  const days=(Date.parse(day)-Date.parse(today))/86400000;
+  return days===0||days===1?dayName(day,today):new Intl.DateTimeFormat('fr-CH',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'}).format(Date.parse(day)).replace(',','');
+};
+
 // The date of a time counted from the midnight of another day: night trains keep the day they started.
 const dateOf=(day,seconds)=>new Date(Date.parse(day)+Math.floor(seconds/86400)*86400000).toISOString().slice(0,10);
 
@@ -94,6 +99,7 @@ export function createPages(app){
     $('plan-keep').hidden=!complete;mark($('plan-keep'),kept,'ce trajet');
     for(const b of document.querySelectorAll('[data-when]'))b.setAttribute('aria-pressed',(b.dataset.when==='later')===Boolean(route.moment));
     $('plan-moment').hidden=!route.moment;
+    if(route.moment){const name=shortDay(route.moment.day,now.day);text($('plan-date-text'),name[0].toUpperCase()+name.slice(1));text($('plan-time-text'),clock(route.moment.seconds));}
     const answer=complete?ask(route.from,route.to,moment(),wanted):{list:[]};
     const shown=route.moment&&answer.list.length?dateOf(answer.list[0].day,answer.list[0].departure):now.day;
     fill($('journeys'),answer.list,j=>j.id,j=>journeyRow(j,now,shown));
@@ -251,21 +257,29 @@ export function createPages(app){
   $('edit').addEventListener('click',()=>{editing=!editing;app.refresh();});
   $('empty-station').addEventListener('click',()=>app.open({name:'search'}));
   $('empty-route').addEventListener('click',()=>app.open({name:'plan'}));
-  const field=$('plan-moment'),write=({day,seconds})=>day+'T'+clock(seconds);
+  // The page writes the date and the time itself; the fields of the system lie over them, unseen, and open its own pickers.
+  const date=$('plan-date'),hour=$('plan-time'),write=({day,seconds})=>{date.value=day;hour.value=clock(seconds);};
   for(const b of document.querySelectorAll('[data-when]'))b.addEventListener('click',()=>{
     if(b.dataset.when==='now')route.moment=null;
     else if(!route.moment){
-      const now=timeNow(),editions=app.editions();route.moment=momentOf(now.day,Math.floor(now.seconds/60)*60);field.value=write(route.moment);
-      if(editions.length){field.min=now.day+'T00:00';field.max=editions.at(-1).last+'T23:59';}
+      const now=timeNow(),editions=app.editions();route.moment=momentOf(now.day,Math.floor(now.seconds/60)*60);write(route.moment);
+      if(editions.length){date.min=now.day;date.max=editions.at(-1).last;}
     }
     wanted=5;app.refresh();app.placeThumbs();
   });
-  field.addEventListener('change',()=>{
-    const [,day,h,m]=field.value.match(/^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/)??[];
-    if(!day)return;
-    if(!app.editions().some(e=>day>=e.first&&day<=e.last)){app.toast('Aucun horaire pour cette date.');field.value=write(route.moment);return;}
-    route.moment=momentOf(day,h*3600+m*60);wanted=5;app.refresh();
-  });
+  for(const field of [date,hour]){
+    field.addEventListener('change',()=>{
+      const day=date.value,[h,m]=hour.value.split(':');
+      // An emptied field takes its value back; a year still being typed waits.
+      if(!day||!m){write(route.moment);return;}
+      if(day<'2000')return;
+      if(!app.editions().some(e=>day>=e.first&&day<=e.last)){app.toast('Aucun horaire pour cette date.');write(route.moment);return;}
+      route.moment=momentOf(day,h*3600+m*60);wanted=5;app.refresh();
+    });
+    field.addEventListener('blur',()=>{if(route.moment)write(route.moment);});
+    // On a computer only the small icon of the field would open the picker.
+    field.addEventListener('click',()=>{try{field.showPicker();}catch{}});
+  }
 
   return {
     choose,setRoute,toggleRoute,pop,

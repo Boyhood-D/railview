@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- The date and the time of a journey have their own clear buttons, with a calendar and a clock.
+
 ## 0.8.0
 
 - New settings: text size, opening page, more time to change trains, fewer changes, screen kept on while following a train, opening animation, and one button that erases your data from the device.
