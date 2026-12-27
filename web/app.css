@@ -102,9 +102,32 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 @keyframes arrive{from{opacity:0;transform:translateY(-14px)}}
 .status,.tools{animation:arrive .6s .25s var(--out) backwards}
 
+/* Opening: the border draws itself, trains run on the main lines, then the drawing lands on the live map. */
+.intro{display:none;position:fixed;inset:0;pointer-events:none;--thin:2.2;--thick:8}
+.opening .intro,.intro.leaving{display:block}.opening .intro{z-index:9;pointer-events:auto}
+.intro::before{content:"";position:absolute;inset:0;background:var(--outside)}
+.intro svg{position:absolute;inset:0;margin:auto;width:min(78vw,680px,105vh);height:auto;overflow:visible;transform-origin:0 0;will-change:transform}
+.intro p{position:absolute;left:0;right:0;top:calc(50% + min(78vw,680px,105vh)*.36);text-align:center;font-size:clamp(1.35rem,2.4vw,1.8rem);font-weight:700;letter-spacing:-.025em;animation:settle .7s .5s var(--out) backwards}
+.country{fill:var(--land);stroke:var(--border);stroke-width:var(--thin);stroke-dasharray:100 100;animation:draw 1.3s cubic-bezier(.65,0,.35,1) backwards,ground .7s .55s ease backwards}
+.ways path{stroke:var(--rail);stroke-width:var(--thin);stroke-dasharray:100 100;animation:draw .9s var(--out) backwards}
+.runs path{stroke:var(--long);stroke-width:var(--thick);animation:run 2.6s linear infinite backwards}
+.hubs circle{fill:var(--land);stroke:var(--dot);stroke-width:calc(var(--thin)*1.5);transform-box:fill-box;transform-origin:center;animation:settle .45s var(--out) backwards}
+.ways :nth-child(1){animation-delay:.5s}.ways :nth-child(2){animation-delay:.58s}.ways :nth-child(3){animation-delay:.66s}.ways :nth-child(4){animation-delay:.74s}.ways :nth-child(5){animation-delay:.82s}.ways :nth-child(6){animation-delay:.9s}
+.runs :nth-child(1){animation-delay:.85s}.runs :nth-child(2){animation-delay:1.05s;animation-duration:2.2s}.runs :nth-child(3){animation-delay:.95s;animation-duration:2s}.runs :nth-child(4){animation-delay:1.2s;animation-duration:1.7s}.runs :nth-child(5){animation-delay:1.35s;animation-duration:2.3s}.runs :nth-child(6){animation-delay:1.1s;animation-duration:1.6s}
+.hubs circle{animation-delay:.9s}.hubs :nth-child(3n+1){animation-delay:.7s}.hubs :nth-child(3n+2){animation-delay:.8s}
+@keyframes draw{from{stroke-dashoffset:100}}
+@keyframes ground{from{fill:transparent}}
+@keyframes settle{from{opacity:0;transform:scale(.9)}}
+@keyframes run{from{stroke-dashoffset:4;opacity:0}8%,90%{opacity:1}to{stroke-dashoffset:-100;opacity:0}}
+.leaving::before{opacity:0;transition:opacity .35s .5s}.leaving p{opacity:0;transition:opacity .2s}.leaving svg{opacity:0;transition:opacity .28s .72s}.leaving .runs{opacity:0;transition:opacity .3s}
+/* The controls wait for the map. */
+.credits{animation:appear .5s .7s backwards}
+.opening .status,.opening .tools,.opening .panel,.opening .credits{animation-play-state:paused}
+@media(max-width:719px){.intro{--thin:4;--thick:14}}
+
 /* Phone and upright tablet: a sheet that slides over the map. It is 40px longer than the screen, so a bounce never shows its end. */
 @media(max-width:719px) and (min-height:501px),(min-width:720px) and (max-width:899px) and (orientation:portrait){
-  .panel{left:0;right:0;max-width:560px;margin:auto;top:calc(60px + env(safe-area-inset-top));height:calc(100dvh - 20px - env(safe-area-inset-top));transform:translateY(100dvh);border-radius:26px 26px 0 0;will-change:transform}
+  .panel{left:0;right:0;max-width:560px;margin:auto;top:calc(60px + env(safe-area-inset-top));height:calc(100dvh - 20px - env(safe-area-inset-top));transform:translateY(100dvh);border-radius:26px 26px 0 0;will-change:transform;animation:rise .7s .25s var(--ease) backwards}
   .grip{display:grid;place-items:center;height:22px;width:100%;flex:none;touch-action:none}.grip i{width:38px;height:5px;border-radius:3px;background:var(--muted);opacity:.45;transition:width .25s var(--out),opacity .2s}.dragging .grip i{width:52px;opacity:.8}
   .panel:not(.full) .scroller{overflow:hidden}
   .scroller{padding-bottom:calc(var(--below,0px) + 40px + env(safe-area-inset-bottom))}
@@ -112,9 +135,11 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 }
 /* Desktop, tablet and phone held sideways: a floating panel on the left. */
 @media(min-width:900px),(min-width:720px) and (orientation:landscape),(max-height:500px){
-  .panel{left:calc(16px + env(safe-area-inset-left));top:16px;bottom:16px;width:384px;border-radius:24px;padding-top:16px;overflow:hidden;animation:enter .7s var(--ease) backwards}.grip,.zoom-row{display:none}
+  .panel{left:calc(16px + env(safe-area-inset-left));top:16px;bottom:16px;width:384px;border-radius:24px;padding-top:16px;overflow:hidden;animation:enter .7s .15s var(--ease) backwards}.grip,.zoom-row{display:none}
   .status{left:calc(416px + env(safe-area-inset-left));top:16px}.tools{top:16px;right:calc(16px + env(safe-area-inset-right))}
 }
+@keyframes appear{from{opacity:0}}
+@keyframes rise{from{translate:0 220px}}
 @keyframes enter{from{opacity:0;transform:translateX(-40px)}}
 @media(max-height:500px){.panel{top:8px;bottom:8px;left:calc(8px + env(safe-area-inset-left));width:320px;padding-top:12px;border-radius:20px}.status{left:calc(340px + env(safe-area-inset-left));top:8px;max-width:calc(100% - 408px)}.tools{top:8px;gap:8px}.zoom{display:none}.zoom-row{display:flex}}
 /* Very large screens are read from further away. */
