@@ -5,6 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101c27">
 <title>RailView Suisse</title>
+<meta name="description" content="Carte des trains voyageurs en Suisse : positions estimées d’après les horaires, recherche par gare, ligne ou destination et suivi d’un train.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_CH">
+<meta property="og:site_name" content="RailView Suisse">
+<meta property="og:title" content="RailView Suisse">
+<meta property="og:description" content="Carte des trains voyageurs en Suisse : positions estimées d’après les horaires, recherche par gare, ligne ou destination et suivi d’un train.">
+<meta property="og:url" content="https://boyhood-d.github.io/railview-switzerland/">
+<meta property="og:image" content="https://raw.githubusercontent.com/Boyhood-D/railview-switzerland/main/docs/readme/banner.png">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 42'%3E%3Crect width='42' height='42' rx='13' fill='%2375e3cf'/%3E%3Cg transform='translate(8.5 8.5) scale(1.04)' fill='none' stroke='%23101c27' stroke-width='1.9' stroke-linecap='round'%3E%3Crect x='5' y='3' width='14' height='15' rx='4'/%3E%3Cpath d='M5 10h14m-9-7v7M8 18l-2 3m10-3 2 3M9 14h.01m6 0h.01'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="app.css">
 <script type="module" src="app.js"></script>
 </head>
@@ -15,13 +27,13 @@
     <button id="show-list" class="control" aria-controls="sidebar" aria-expanded="true">Trains</button>
   </header>
   <section class="map" aria-label="Carte ferroviaire suisse">
-    <canvas id="map" tabindex="0" aria-label="Carte des trains. Utilisez les flèches pour déplacer la carte et les touches plus et moins pour zoomer."></canvas>
-    <div class="map-controls" aria-label="Commandes de la carte"><button id="zoom-in" class="control" aria-label="Zoom avant">+</button><button id="zoom-out" class="control" aria-label="Zoom arrière">−</button><button id="reset" class="control" aria-label="Recentrer la carte sur la Suisse">⌖</button></div>
+    <canvas id="map" tabindex="0" role="application" aria-label="Carte des trains. Utilisez les flèches pour déplacer la carte et les touches plus et moins pour zoomer."></canvas>
+    <div class="map-controls" role="group" aria-label="Commandes de la carte"><button id="zoom-in" class="control" aria-label="Zoom avant">+</button><button id="zoom-out" class="control" aria-label="Zoom arrière">−</button><button id="reset" class="control" aria-label="Recentrer la carte sur la Suisse">⌖</button></div>
     <div class="legend"><span><i class="station-key"></i>Gare</span><span><i class="train-key"></i>Train estimé</span></div>
     <span class="attribution">Réseau OFT · Frontières swisstopo · Horaires OTD Suisse</span>
     <section id="detail" class="detail" aria-label="Train sélectionné" hidden>
       <div class="detail-head"><div><span id="detail-line" class="line"></span><h2 id="destination"></h2></div><button id="close-detail" class="control" aria-label="Fermer la fiche">×</button></div>
-      <div class="next"><div><small>Prochain arrêt</small><strong id="next-stop"></strong></div><time id="next-time"></time></div>
+      <div class="next"><div><small id="next-label">Prochain arrêt</small><strong id="next-stop"></strong></div><time id="next-time"></time></div>
       <ol id="stops" class="stops"></ol>
       <button id="follow" class="follow" aria-pressed="false">Suivre le train</button>
     </section>
