@@ -1,0 +1,110 @@
+import {keyOf} from './trains.js';
+
+// Live delays from transport.opendata.ch, a free service shared by many applications: one request at a
+// time, a few stations only, nothing while the page is hidden, and longer pauses after an error.
+const API='https://transport.opendata.ch/v1/',PAUSE=2000,FRESH=8*60e3;
+
+export function secondsOf(iso,day){
+  const [,date,h,m,s]=iso.match(/^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d):(\d\d)/);
+  return (Date.parse(date)-Date.parse(day))/1000+h*3600+m*60+ +s;
+}
+// Expected calls: each stop takes its own delay, or the nearest one known. Times never go backwards.
+export function shift(calls,delays){
+  const result=calls.slice(),known=[];
+  delays.forEach((delay,i)=>{if(delay!=null)known.push(i);});
+  if(!known.length)return result;
+  let last=-Infinity;
+  for(let i=0,k=0;i<calls.length/3;i++){
+    while(k+1<known.length&&Math.abs(known[k+1]-i)<=Math.abs(known[k]-i))k++;
+    const delay=delays[known[k]]*60;
+    result[3*i+1]=last=Math.max(last,calls[3*i+1]+delay);
+    result[3*i+2]=last=Math.max(last,calls[3*i+2]+delay);
+  }
+  return result;
+}
+// Nothing from the network is trusted: a delay is a number of minutes, a platform a short text.
+const minutes=value=>Number.isFinite(value)&&value>=-30&&value<=600?value:null;
+const load=value=>value===1||value===2||value===3?value:0;
+const track=value=>typeof value==='string'||typeof value==='number'?String(value).slice(0,8):'';
+export function matchBoard(entries,sessions,station){
+  const scheduled=new Map(),result=[];
+  for(const {day,index,trips} of sessions){
+    const ids=new Set(index.stations.flatMap((s,id)=>s[4]===station?[id]:[]));
+    if(ids.size)for(const trip of trips)for(let i=0;i<trip[4].length;i+=3)
+      if(ids.has(trip[4][i]))scheduled.set(day+'|'+trip[2]+'|'+trip[4][i+2],[keyOf(day,trip),trip,i/3,index]);
+  }
+  for(const entry of Array.isArray(entries)?entries:[]){
+    const {name,number,stop}=entry??{};
+    if(typeof stop?.departure!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(stop.departure))continue;
+    for(const {day} of sessions){
+      const time=secondsOf(stop.departure,day),found=scheduled.get(day+'|'+Number(name)+'|'+time)??scheduled.get(day+'|'+Number(number)+'|'+time);
+      if(!found)continue;
+      const [key,trip,at,index]=found,delays=Array(trip[4].length/3).fill(null);
+      const delay=delays[at]=minutes(stop.delay);
+      result.push({key,delay,calls:shift(trip[4],delays),platforms:{[index.stations[trip[4][3*at]][0]]:track(stop.prognosis?.platform||stop.platform)},load:load(stop.prognosis?.capacity2nd)});
+      break;
+    }
+  }
+  return result;
+}
+export function matchTrip(trips,train){
+  const {calls,index,day}=train,stops=[];
+  for(let i=0;i<calls.length;i+=3)stops.push([index.stations[calls[i]][4],calls[i+1],calls[i+2]]);
+  for(const found of Array.isArray(trips)?trips:[]){
+    const {passList,cancelled}=found??{};
+    const passes=(Array.isArray(passList)?passList:[]).filter(p=>p?.station&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(p.departure??p.arrival)).map(p=>({number:Number(p.station.id),time:secondsOf(p.departure??p.arrival,day),delay:minutes(p.delay),platform:track(p.prognosis?.platform||p.platform)}));
+    const matched=stops.map(([number,arrival,departure])=>passes.find(p=>p.number===number&&(p.time===departure||p.time===arrival)));
+    if(matched.filter(Boolean).length*2<=stops.length)continue;
+    const delays=matched.map(p=>p?.delay??null),platforms={};
+    matched.forEach((p,i)=>{if(p?.platform)platforms[index.stations[calls[3*i]][0]]=p.platform;});
+    return {key:train.key,cancelled:Boolean(cancelled),delay:delays.find(d=>d!=null)??null,calls:shift(calls,delays),platforms,complete:true};
+  }
+  return null;
+}
+
+export function createLive({sessions,wanted,onChange}){
+  const values=new Map(),asked=new Map();
+  let busy=false,wait=0,failures=0,next=0;
+  async function ask(path){
+    const response=await fetch(API+path,{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer'});
+    if(!response.ok)throw Object.assign(Error('Live request failed'),{wait:Math.min(3600,Number(response.headers.get('Retry-After'))||0)});
+    return response.json();
+  }
+  const fields=(...names)=>names.map(name=>'&fields[]='+name).join('');
+  function store(entry){
+    if(!entry||(entry.delay===null&&!entry.cancelled))return;
+    const old=values.get(entry.key);
+    if(old?.complete&&!entry.complete&&Date.now()-old.time<90e3)return;
+    values.set(entry.key,{...entry,load:entry.load||old?.load||0,platforms:{...old?.platforms,...entry.platforms},time:Date.now()});
+  }
+  async function run(job){
+    asked.set(job.id,Date.now());
+    if(job.train){
+      const {trips}=await ask('trip?number='+job.train.number+'&date='+job.train.day);
+      store(matchTrip(trips??[],job.train));
+    }else{
+      const from=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zurich',dateStyle:'short',timeStyle:'short'}).format(Date.now()-(job.past??25)*60e3);
+      const {stationboard}=await ask('stationboard?id='+job.station+'&limit=60&datetime='+encodeURIComponent(from)
+        +fields('stationboard/name','stationboard/number','stationboard/stop/departure','stationboard/stop/delay','stationboard/stop/platform','stationboard/stop/prognosis/platform','stationboard/stop/prognosis/capacity2nd'));
+      for(const entry of matchBoard(stationboard??[],sessions(),job.station))store(entry);
+    }
+  }
+  async function step(){
+    clearTimeout(wait);
+    const before=values.size;
+    for(const [key,value] of values)if(Date.now()-value.time>FRESH)values.delete(key);
+    if(values.size<before)onChange();
+    if(busy||document.hidden||!navigator.onLine||Date.now()<next){schedule();return;}
+    const job=wanted().find(({id,every})=>Date.now()-(asked.get(id)??0)>=every*1000);
+    if(!job){schedule();return;}
+    busy=true;
+    try{await run(job);failures=0;next=Date.now()+PAUSE;onChange();}
+    catch(error){
+      failures++;
+      next=Date.now()+Math.max((error.wait??0)*1000,Math.min(15*60e3,30e3*2**(failures-1))*(.8+Math.random()*.4));
+    }finally{busy=false;schedule();}
+  }
+  function schedule(){clearTimeout(wait);if(!document.hidden)wait=setTimeout(step,Math.max(PAUSE,Math.min(60e3,next-Date.now())));}
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)step();});
+  return {values,now:step,forget(){values.clear();asked.clear();}};
+}

@@ -1,0 +1,212 @@
+// Timetable logic: what runs, where each train is, and what leaves a station. No page access here.
+import {mercator,inside} from './geo.js';
+import {sample} from './paths.js';
+
+const formatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Zurich',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+export function timeNow(date=new Date()){
+  const t=Object.fromEntries(formatter.formatToParts(date).map(v=>[v.type,v.value]));
+  const day=[t.year,t.month,t.day].join('-');
+  const yesterday=new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+  const tomorrow=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+  return {day,yesterday,tomorrow,seconds:+t.hour*3600 + +t.minute*60 + +t.second};
+}
+// Seconds between midnight of a trip's day and midnight today: trips count from their own day.
+export const offsetOf=(today,day)=>(Date.parse(today)-Date.parse(day))/1000;
+// Names a trip in the same way after the timetable has been published again.
+export const keyOf=(day,trip)=>trip.key??=[day,trip[2],trip[4][2],trip[1]].join('_');
+export function clock(value){
+  const minutes=((Math.floor(value/60)%1440)+1440)%1440;
+  return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+}
+export function countdown(seconds){
+  const minutes=Math.floor(seconds/60);
+  if(minutes<1)return 'maintenant';
+  if(minutes<60)return minutes+' min';
+  return Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0');
+}
+export function runs(services,id,day){
+  const [first,last,mask,exceptions]=services[id];
+  const override=exceptions[day.replaceAll('-','')];
+  if(override!==undefined)return override===1;
+  const weekday=(new Date(day+'T00:00:00Z').getUTCDay()+6)%7;
+  return day>=first&&day<=last&&Boolean(mask&(1<<weekday));
+}
+const longDistance=new Set(['IC','IR','EC','ICE','RJX','RJ','TGV','NJ','EN','GEX','BEX','GPX','PE']);
+export function groupOf(line){
+  const type=line.match(/^[A-Za-z]*/)[0].toUpperCase();
+  return longDistance.has(type)?'long':type==='S'||type==='SN'?'suburban':'regional';
+}
+// Accents, case, punctuation, the space in "IC 1" and the spelling of Saint are ignored.
+export function searchable(text){
+  return text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+    .replace(/\b(saint|sainte|sankt|santa|san|ste)\b/g,'st').replace(/\bhbf\b/g,'hb').replace(/([a-z]) (?=\d)/g,'$1');
+}
+// Names of Swiss cities in the other languages, and names people use instead of the official one.
+const otherNames={bale:'basel',basle:'basel',basilea:'basel',berne:'bern',berna:'bern',lucerne:'luzern',lucerna:'luzern',soleure:'solothurn',coire:'chur',coira:'chur','st gall':'st gallen',
+  geneva:'geneve',genf:'geneve',ginevra:'geneve',cornavin:'geneve',zurigo:'zurich',winterthour:'winterthur',schaffhouse:'schaffhausen',thoune:'thun',brigue:'brig',viege:'visp',loeche:'leuk',
+  sitten:'sion',siders:'sierre',zoug:'zug',glaris:'glarus',bellinzone:'bellinzona',morat:'murten',neuenburg:'neuchatel',delsberg:'delemont',losanna:'lausanne',milan:'milano',
+  'zurich aeroport':'zurich flughafen','zurich airport':'zurich flughafen','geneva airport':'geneve aeroport'};
+function spellings(query){
+  const text=searchable(query);
+  if(!text)return [];
+  const others=Object.entries(otherNames).filter(([name])=>name===text||(text.length>2&&name.startsWith(text))||text.startsWith(name+' '))
+    .map(([name,official])=>[name===text,text.startsWith(name)?official+text.slice(name.length):official]);
+  // An exact name of a city goes before stations that only begin with the same letters.
+  return [...new Set([...others.filter(([exact])=>exact).map(o=>o[1]),text,...others.map(o=>o[1])])];
+}
+
+export function createStations(index){
+  if(index.places)return index.places;
+  const {stations}=index;
+  for(const station of stations)station[2]=mercator(station[2]);
+  return index.places=stations;
+}
+// The files for the last half hour (late trains) and the next hour and a half (departures).
+export function targetsFor(now,editions){
+  const targets=[];
+  for(const [day,offset] of [[now.day,0],[now.yesterday,86400],[now.tomorrow,-86400]]){
+    const edition=editions.find(e=>day>=e.first&&day<=e.last);
+    if(!edition)continue;
+    const seconds=now.seconds+offset;
+    const buckets=[...new Set([seconds-1800,seconds,seconds+5400].map(time=>Math.floor(time/21600)))].filter(b=>b>=0&&edition.buckets[b]);
+    if(buckets.length)targets.push({day,offset,year:edition.year,buckets});
+  }
+  return targets;
+}
+
+export function calculate(sessions,now,border,live=new Map()){
+  const result=[];
+  for(const {day,offset,index,trips,path} of sessions){
+    const {stations}=index,seconds=now.seconds+offset;
+    for(const trip of trips){
+      const [id,line,number,,calls,owner]=trip,key=keyOf(day,trip),known=live.get(key),times=known?.calls??calls;
+      if(known?.cancelled||seconds<times[1]||seconds>=times.at(-1))continue;
+      let pos=0;
+      while(pos+3<times.length&&times[pos+2]<=seconds)pos+=3;
+      const previous=Math.max(0,pos-3),atPlatform=seconds>=times[pos+1];
+      const late=known?Math.round((times[pos+1+!pos]-calls[pos+1+!pos])/60):0;
+      const train={key,id,day,offset,owner,late,line:line||String(number||'Train'),number,calls,times,index,pos,live:known,atPlatform,
+        from:stations[calls[previous]],to:stations[calls[pos]],
+        way:pos?path?.(calls[previous],calls[pos]):path?.(calls[0],calls[3]),
+        start:times[previous+2],end:Math.max(times[previous+2]+1,times[pos+1])};
+      const [x,y,angle]=positionOf(train,now.seconds);
+      if(!inside(border,x,y))continue;
+      Object.assign(train,{x,y,angle,group:groupOf(train.line),origin:stations[calls[0]][0],destination:stations[calls.at(-3)][0],next:train.to[0]});
+      result.push(train);
+    }
+  }
+  return result;
+}
+// [x, y, angle] on the rails when the way is known, else on a straight line. Seconds count from midnight today.
+export function positionOf(train,seconds){
+  const {from,to,way,pos}=train;
+  const share=!pos?0:train.atPlatform?1:Math.max(0,Math.min(1,(seconds+train.offset-train.start)/(train.end-train.start)));
+  if(way)return sample(way,share);
+  const next=pos?to:train.index.stations[train.calls[3]];
+  return [from[1]+(to[1]-from[1])*share,from[2]+(to[2]-from[2])*share,Math.atan2(-(next[2]-from[2]),next[1]-from[1])];
+}
+// Stations are merged by name: Zürich HB alone has more than thirty platform records.
+export function rankStations(sessions,border){
+  const places=new Map();
+  for(const {index,trips} of sessions){
+    const weights=new Uint32Array(index.stations.length);
+    for(const [,line,,,calls] of trips){
+      const weight=groupOf(line||'')==='long'?5:1;
+      for(let i=0;i<calls.length;i+=3)weights[calls[i]]+=weight;
+    }
+    index.stations.forEach(([name,x,y,,number],id)=>{
+      const weight=weights[id];
+      if(!weight)return;
+      let place=places.get(name);
+      if(!place){
+        if(!inside(border,x,y))return;
+        places.set(name,place={name,x,y,number:0,rank:0,best:0,search:searchable(name)});
+      }
+      place.rank+=weight;
+      if(weight>place.best){place.best=weight;place.x=x;place.y=y;place.number=number;}
+    });
+  }
+  return [...places.values()].sort((a,b)=>b.rank-a.rank);
+}
+// Which trips call at each station, built once for the trips of a day.
+const callsByName=new WeakMap();
+function callsAt({index,trips},name){
+  let names=callsByName.get(trips);
+  if(!names){
+    callsByName.set(trips,names=new Map());
+    for(const trip of trips)for(let i=0,calls=trip[4];i<calls.length-3;i+=3){
+      const station=index.stations[calls[i]][0],list=names.get(station);
+      if(list)list.push(trip,i);else names.set(station,[trip,i]);
+    }
+  }
+  return names.get(name)??[];
+}
+export function departures(sessions,now,name,live=new Map(),{limit=40,ahead=5400}={}){
+  const found=new Map();
+  for(const session of sessions){
+    const {day,offset,index}=session,list=callsAt(session,name);
+    for(let n=0;n<list.length;n+=2){
+      const trip=list[n],i=list[n+1],calls=trip[4];
+      const [,line,number]=trip,key=keyOf(day,trip),known=live.get(key),time=calls[i+2]-offset,expected=(known?.calls??calls)[i+2]-offset;
+      if(expected<now.seconds||time>now.seconds+ahead)continue;
+      const platform=index.stations[calls[i]][3];
+      found.set(key,{key,line:line||String(number||'Train'),number,time,expected,live:known,platform:known?.platforms?.[name]||platform,
+        changed:Boolean(known?.platforms?.[name]&&platform&&known.platforms[name]!==platform),
+        destination:index.stations[calls.at(-3)][0],calls,index,day,offset});
+    }
+  }
+  return [...found.values()].sort((a,b)=>a.time-b.time||collator.compare(a.line,b.line)).slice(0,limit);
+}
+const collator=new Intl.Collator('fr',{numeric:true});
+// Trains that leave the same station later and also call at the destination.
+export function alternatives(sessions,now,from,to,key,live){
+  return departures(sessions,now,from,live,{limit:400}).filter(d=>{
+    if(d.key===key||d.live?.cancelled)return false;
+    let left=false;
+    for(let i=0;i<d.calls.length;i+=3){const name=d.index.stations[d.calls[i]][0];if(left&&name===to)return true;left||=name===from;}
+    return false;
+  }).sort((a,b)=>a.expected-b.expected).slice(0,3);
+}
+// The few stations whose departure boards together name the most trains now running.
+export function watchList(trains,seconds,count=30){
+  const boards=new Map(),result=[],seen=new Set();
+  for(const {key,calls,index,offset} of trains)for(let i=0;i<calls.length-3;i+=3){
+    const time=calls[i+2]-offset,number=index.stations[calls[i]][4];
+    if(!number||time<seconds-1500||time>seconds+2700)continue;
+    if(!boards.has(number))boards.set(number,[]);
+    boards.get(number).push([time,key]);
+  }
+  // A board has sixty rows, so a very large station only reaches a few minutes ahead.
+  for(const [number,rows] of boards)boards.set(number,rows.sort((a,b)=>a[0]-b[0]).slice(0,45).map(r=>r[1]));
+  while(result.length<count){
+    let best=0,chosen=null;
+    for(const [number,keys] of boards){let gain=0;for(const key of keys)if(!seen.has(key))gain++;if(gain>best){best=gain;chosen=number;}}
+    if(!best)break;
+    result.push(chosen);for(const key of boards.get(chosen))seen.add(key);
+  }
+  return result;
+}
+export function searchTrains(trains,query){
+  const order=['long','regional','suburban'],texts=spellings(query);
+  if(!texts.length)return [...trains].sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group)||collator.compare(a.line,b.line));
+  const best=train=>texts.reduce((found,text)=>{const s=score(train,text);return s>=0&&(found<0||s<found)?s:found;},-1);
+  const score=(train,text)=>{
+    const line=searchable(train.line);
+    if(line===text||String(train.number)===text)return 0;
+    if(line.startsWith(text))return 1;
+    if(searchable(train.destination).includes(text))return 2;
+    for(let i=train.pos;i<train.calls.length;i+=3)
+      if(searchable(train.index.stations[train.calls[i]][0]).includes(text))return 3;
+    return -1;
+  };
+  return trains.map(train=>[best(train),train]).filter(([s])=>s>=0)
+    .sort(([s,a],[t,b])=>s-t||collator.compare(a.line,b.line)).map(([,train])=>train);
+}
+export function searchStations(stations,query,limit=6){
+  const starts=new Set(),words=new Set();
+  for(const text of spellings(query))for(const place of stations){
+    if(place.search.startsWith(text))starts.add(place);
+    else if(place.search.includes(' '+text)||(text.length>2&&place.search.includes(text)))words.add(place);
+  }
+  return [...new Set([...starts,...words])].slice(0,limit);
+}
