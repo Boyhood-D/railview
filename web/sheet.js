@@ -4,7 +4,7 @@ export function createSheet({onChange}){
   const panel=$('panel'),grip=$('grip'),scroller=$('scroller'),credits=$('credits');
   const isSheet=()=>getComputedStyle(grip).display!=='none';
   const calm=matchMedia('(prefers-reduced-motion: reduce)');
-  let stop='peek',offset=innerHeight,drag=null,moving=0,speed=0;
+  let stop='peek',offset=innerHeight,drag=null,moving=0,speed=0,top=0;
   const height=()=>panel.offsetHeight-40;
   function offsets(){
     const full=height(),screen=innerHeight,safe=parseFloat(getComputedStyle(panel).scrollPaddingBottom)||0,peek=Math.min(182+safe,screen*.36);
@@ -12,7 +12,7 @@ export function createSheet({onChange}){
   }
   function place(value){
     offset=value;panel.style.transform=`translateY(${value}px)`;
-    credits.style.transform=`translateY(${panel.offsetTop+value-20}px)`;
+    credits.style.transform=`translateY(${top+value-20}px)`;
   }
   // A spring can be caught and thrown again at any moment: it starts from the current place and speed.
   function halt(){cancelAnimationFrame(moving);moving=0;}
@@ -37,7 +37,7 @@ export function createSheet({onChange}){
   function set(next,{velocity,instant=false}={}){
     stop=next;
     if(!isSheet()){halt();panel.style.transform=credits.style.transform=credits.style.opacity='';panel.classList.remove('full','dragging');scroller.style.removeProperty('--below');tell();return;}
-    panel.classList.remove('dragging');panel.classList.toggle('full',next==='full');
+    top=panel.offsetTop;panel.classList.remove('dragging');panel.classList.toggle('full',next==='full');
     const target=offsets()[next];
     scroller.style.setProperty('--below',(next==='full'?0:target)+'px');
     if(next!=='full')scroller.scrollTop=0;
@@ -96,5 +96,5 @@ export function createSheet({onChange}){
     scroller.style.marginBottom=isSheet()&&stop==='full'&&hidden>80?hidden+'px':'';});
   addEventListener('resize',()=>set(stop,{instant:true}));
   set('peek');
-  return {set};
+  return {set,stop:()=>isSheet()?stop:'side'};
 }

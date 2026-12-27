@@ -34,7 +34,7 @@ jobs:
         # Without it, the copy kept in the repository is published.
         run: |
           cp -r web/data "$RUNNER_TEMP/data"
-          if ! (npm run data && node --test); then
+          if ! (timeout 12m npm run data && node --test); then
             echo "::warning::The current timetable could not be used. Publishing the copy of the repository."
             rm -r web/data && cp -r "$RUNNER_TEMP/data" web/data
           fi

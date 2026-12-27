@@ -21,12 +21,15 @@ export function parseRow(line){
     p=comma+1;
   }
 }
+const LONGEST=1<<20;
 async function* chunksOfLines(stream){
   const decoder=new TextDecoder(); // Drops the byte order mark.
   let rest='';
   for await(const chunk of stream){
     const text=rest+decoder.decode(chunk,{stream:true}),end=text.lastIndexOf('\n');
     rest=text.slice(end+1);
+    // A damaged file must fail quickly instead of being read again and again.
+    if(rest.length>LONGEST)throw Error('A line of the timetable is far too long');
     if(end>=0)yield text.slice(0,end).split('\n');
   }
   rest+=decoder.decode();
@@ -43,7 +46,7 @@ export async function readTable(zip,name,columns,visit,{required=true,skip}={}){
     if(line.endsWith('\r'))line=line.slice(0,-1);
     if(!line)continue;
     const row=parseRow(line);
-    if(!row){pending=line;continue;}
+    if(!row){if(line.length>20000)throw Error('Unclosed quote in '+name);pending=line;continue;}
     if(!picks){
       picks=columns.map(column=>row.indexOf(column));
       if(required&&picks[0]<0)throw Error('Missing column '+columns[0]+' in '+name);

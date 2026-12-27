@@ -16,7 +16,7 @@ const order=[],seen=new Set();
   for(const [,name] of load(file).matchAll(/^import .* from '\.\/([^']+)';$/gm))visit(name);
   order.push(file);
 })('app.js');
-const scoped=['map.js','sheet.js','app.js','live.js'];
+const scoped=['map.js','sheet.js','app.js','live.js','art.js','liveries.js'];
 const joined=order.map(file=>{
   const body=load(file).replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
   // These files keep private helpers with the same short names.
@@ -29,7 +29,7 @@ const script='const embedded = '+JSON.stringify(files)+';\n'+swap(joined,
   "await fetch('data/'+path,{cache:cacheMode,signal:AbortSignal.timeout(120000)})",
   'new Response(Uint8Array.from(atob(embedded[path]),c=>c.charCodeAt(0)))');
 const icon='data:image/svg+xml;base64,'+readFileSync(join(directory,'icons/icon.svg')).toString('base64');
-let html=load('index.html').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/,'').replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>\n/g,'');
+let html=load('index.html').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/,'').replace(/<link rel="(?:manifest|apple-touch-icon|modulepreload)"[^>]*>\n?/g,'');
 html=swap(html,'icons/icon.svg',icon);
 html=swap(html,'<link rel="stylesheet" href="app.css">','<style>'+load('app.css')+'</style>');
 html=swap(html,'<script src="theme.js"></script>','<script>'+load('theme.js')+'</script>');

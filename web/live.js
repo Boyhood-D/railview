@@ -23,7 +23,8 @@ export function shift(calls,delays){
   return result;
 }
 // Nothing from the network is trusted: a delay is a number of minutes, a platform a short text.
-const minutes=value=>Number.isFinite(value)&&Math.abs(value)<1440?value:null;
+const minutes=value=>Number.isFinite(value)&&value>=-30&&value<=600?value:null;
+const load=value=>value===1||value===2||value===3?value:0;
 const track=value=>typeof value==='string'||typeof value==='number'?String(value).slice(0,8):'';
 export function matchBoard(entries,sessions,station){
   const scheduled=new Map(),result=[];
@@ -32,14 +33,15 @@ export function matchBoard(entries,sessions,station){
     if(ids.size)for(const trip of trips)for(let i=0;i<trip[4].length;i+=3)
       if(ids.has(trip[4][i]))scheduled.set(day+'|'+trip[2]+'|'+trip[4][i+2],[keyOf(day,trip),trip,i/3,index]);
   }
-  for(const {name,number,stop} of entries){
+  for(const entry of Array.isArray(entries)?entries:[]){
+    const {name,number,stop}=entry??{};
     if(typeof stop?.departure!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(stop.departure))continue;
     for(const {day} of sessions){
       const time=secondsOf(stop.departure,day),found=scheduled.get(day+'|'+Number(name)+'|'+time)??scheduled.get(day+'|'+Number(number)+'|'+time);
       if(!found)continue;
       const [key,trip,at,index]=found,delays=Array(trip[4].length/3).fill(null);
       const delay=delays[at]=minutes(stop.delay);
-      result.push({key,delay,calls:shift(trip[4],delays),platforms:{[index.stations[trip[4][3*at]][0]]:track(stop.prognosis?.platform||stop.platform)}});
+      result.push({key,delay,calls:shift(trip[4],delays),platforms:{[index.stations[trip[4][3*at]][0]]:track(stop.prognosis?.platform||stop.platform)},load:load(stop.prognosis?.capacity2nd)});
       break;
     }
   }
@@ -48,12 +50,13 @@ export function matchBoard(entries,sessions,station){
 export function matchTrip(trips,train){
   const {calls,index,day}=train,stops=[];
   for(let i=0;i<calls.length;i+=3)stops.push([index.stations[calls[i]][4],calls[i+1],calls[i+2]]);
-  for(const {passList,cancelled} of trips){
-    const passes=passList.map(p=>({number:Number(p.station.id),time:secondsOf(p.departure??p.arrival,day),delay:minutes(p.delay),platform:track(p.prognosis?.platform||p.platform)}));
-    const found=stops.map(([number,arrival,departure])=>passes.find(p=>p.number===number&&(p.time===departure||p.time===arrival)));
-    if(found.filter(Boolean).length*2<=stops.length)continue;
-    const delays=found.map(p=>p?.delay??null),platforms={};
-    found.forEach((p,i)=>{if(p?.platform)platforms[index.stations[calls[3*i]][0]]=p.platform;});
+  for(const found of Array.isArray(trips)?trips:[]){
+    const {passList,cancelled}=found??{};
+    const passes=(Array.isArray(passList)?passList:[]).filter(p=>p?.station&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(p.departure??p.arrival)).map(p=>({number:Number(p.station.id),time:secondsOf(p.departure??p.arrival,day),delay:minutes(p.delay),platform:track(p.prognosis?.platform||p.platform)}));
+    const matched=stops.map(([number,arrival,departure])=>passes.find(p=>p.number===number&&(p.time===departure||p.time===arrival)));
+    if(matched.filter(Boolean).length*2<=stops.length)continue;
+    const delays=matched.map(p=>p?.delay??null),platforms={};
+    matched.forEach((p,i)=>{if(p?.platform)platforms[index.stations[calls[3*i]][0]]=p.platform;});
     return {key:train.key,cancelled:Boolean(cancelled),delay:delays.find(d=>d!=null)??null,calls:shift(calls,delays),platforms,complete:true};
   }
   return null;
@@ -64,7 +67,7 @@ export function createLive({sessions,wanted,onChange}){
   let busy=false,wait=0,failures=0,next=0;
   async function ask(path){
     const response=await fetch(API+path,{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer'});
-    if(!response.ok)throw Object.assign(Error('Live request failed'),{wait:Number(response.headers.get('Retry-After'))||0});
+    if(!response.ok)throw Object.assign(Error('Live request failed'),{wait:Math.min(3600,Number(response.headers.get('Retry-After'))||0)});
     return response.json();
   }
   const fields=(...names)=>names.map(name=>'&fields[]='+name).join('');
@@ -72,7 +75,7 @@ export function createLive({sessions,wanted,onChange}){
     if(!entry||(entry.delay===null&&!entry.cancelled))return;
     const old=values.get(entry.key);
     if(old?.complete&&!entry.complete&&Date.now()-old.time<90e3)return;
-    values.set(entry.key,{...entry,platforms:{...old?.platforms,...entry.platforms},time:Date.now()});
+    values.set(entry.key,{...entry,load:entry.load||old?.load||0,platforms:{...old?.platforms,...entry.platforms},time:Date.now()});
   }
   async function run(job){
     asked.set(job.id,Date.now());
@@ -82,7 +85,7 @@ export function createLive({sessions,wanted,onChange}){
     }else{
       const from=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zurich',dateStyle:'short',timeStyle:'short'}).format(Date.now()-(job.past??25)*60e3);
       const {stationboard}=await ask('stationboard?id='+job.station+'&limit=60&datetime='+encodeURIComponent(from)
-        +fields('stationboard/name','stationboard/number','stationboard/stop/departure','stationboard/stop/delay','stationboard/stop/platform','stationboard/stop/prognosis/platform'));
+        +fields('stationboard/name','stationboard/number','stationboard/stop/departure','stationboard/stop/delay','stationboard/stop/platform','stationboard/stop/prognosis/platform','stationboard/stop/prognosis/capacity2nd'));
       for(const entry of matchBoard(stationboard??[],sessions(),job.station))store(entry);
     }
   }
