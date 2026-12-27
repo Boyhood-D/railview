@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0
+
+- The start page says three things: search, how many trains run, and what to do next. The late trains open with one tap on their number, the kinds of trains moved lower down, and the list of stations is shorter.
+- Seen whole, the map is calmer: long-distance trains lead, local ones stay in the background and come forward with the zoom. Fewer names, far from each other, and only the lakes of the country.
+- Late trains are ringed on the map while their list is open, and always from closer.
+- Lists change softly everywhere: rows slide to their new place, new ones come up, old ones fade. This covers search, late trains, favourites, journeys and departures.
+
 ## 0.10.1
 
 - The zoom buttons move the map softly: it starts gently, quick taps follow each other without a jerk, and the lines change width without a jump.

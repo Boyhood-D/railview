@@ -55,15 +55,74 @@ export function leavePage({x=0,row=null,card=null}={}){
   }else moves.push(page.animate([{opacity:1,transform:'none'},{opacity:0,transform:x?`translateX(${x}px)`:'scale(.985)'}],quick));
   Promise.all(moves.map(m=>m.finished)).then(()=>{if(last===own)dropPage();},()=>{});
 }
-// What appears in the middle of a page pushes the rest down softly.
-export function unfold(element,open){
-  if(element.hidden!==open)return;
-  const height=()=>element.offsetHeight+parseFloat(getComputedStyle(element).marginBottom),before=open?0:height();
-  element.hidden=!open;
-  if(calm.matches||!element.parentElement.offsetHeight)return;
-  const by=before-(open?height():0);
-  if(open)glide(element,{opacity:0,transform:'translateY(-12px) scale(.97)'},{duration:420,easing:curves.spring});
-  for(let next=element.nextElementSibling;next;next=next.nextElementSibling)if(!next.hidden)next.animate([{transform:`translateY(${by}px)`},{transform:'none'}],{duration:380,easing:curves.move});
+// What changes inside a page ----------------------------------------------------------------
+// Rows and blocks slide to their new place, what is new comes up softly, what goes fades where it was.
+// Only what really moved is touched, so a refresh in the middle of a movement does not disturb it.
+const parts=':scope>*,:scope>[id$=-block]>*,:scope>#formation>*,.rows>li,.cards>li,.stops>li,.legs>li',sliding=new WeakMap();
+export function vanish(element,box,holder,copy=element.cloneNode(true)){
+  const {top,left}=holder.getBoundingClientRect();
+  for(const part of [copy,...copy.querySelectorAll('[id]')])part.removeAttribute('id');
+  copy.classList.add('ghost');copy.inert=true;copy.hidden=false;copy.setAttribute('aria-hidden','true');
+  Object.assign(copy.style,{top:box.top-top-holder.clientTop+'px',left:box.left-left-holder.clientLeft+'px',width:box.width+'px',height:box.height+'px'});
+  holder.append(copy);
+  copy.animate([{opacity:1},{opacity:0}],{duration:190,easing:'ease-out',fill:'forwards'}).finished.then(()=>copy.remove(),()=>copy.remove());
+}
+export function reflow(page,change){
+  if(calm.matches||!page.offsetParent)return change();
+  const boxOf=element=>{const {top,left,width,height}=element.getBoundingClientRect();return {top,left,width,height};};
+  const all=()=>[...page.querySelectorAll(parts)].filter(element=>!element.closest('.ghost'));
+  const {top:from,bottom:to}=page.parentElement.getBoundingClientRect(),seen=box=>box.height>0&&box.top<to&&box.top+box.height>from;
+  // Further than a screen away is not a slide any more: it fades there and comes up here.
+  const far=(before,box)=>Math.abs(before.top-box.top)>to-from;
+  const old=new Map(all().map(element=>[element,Object.assign(boxOf(element),{list:element.parentElement})])),rows=new Map();
+  for(const [element,box] of old)if(element.rowKey!==undefined)rows.set(box.list.id+'/'+element.rowKey,element);
+  change();
+  const now=all(),boxes=new Map(now.map(element=>[element,boxOf(element)])),shifts=new Map(),fresh=new Set(),counts=new Map();
+  const above=element=>{let sum=0;for(let up=element.parentElement;up&&up!==page;up=up.parentElement)sum+=shifts.get(up)??0;return sum;};
+  for(const element of now){
+    const box=boxes.get(element);
+    if(!box.height)continue;
+    const twin=old.has(element)?element:rows.get(element.parentElement.id+'/'+element.rowKey),before=old.get(twin);
+    if(!before?.height||far(before,box)&&element.rowKey!==undefined){
+      // New: only the outermost part comes up. The first journeys have their own wave.
+      if(fresh.has(element.parentElement)){fresh.add(element);continue;}
+      fresh.add(element);
+      if(!seen(box)||element.wave?.playState==='running')continue;
+      const order=counts.get(element.parentElement)??0;counts.set(element.parentElement,order+1);
+      glide(element,{opacity:0,transform:'translateY(12px) scale(.985)'},{duration:360,easing:curves.out,delay:40+22*Math.min(order,7)});
+      continue;
+    }
+    const by=before.top-box.top-above(element);
+    if(Math.abs(by)>.5&&(seen(before)||seen(box))){
+      // Caught on its way, it goes on from where it is.
+      const going=sliding.get(twin),rest=going?.playState==='running'?parseFloat(getComputedStyle(twin).translate.split(' ')[1])||0:0,start=Math.max(from-to,Math.min(to-from,by))+rest;
+      going?.cancel();shifts.set(element,by);
+      sliding.set(element,element.animate([{translate:`0 ${start}px`},{translate:'0 0'}],{duration:380,easing:curves.move}));
+    }
+    if(twin!==element&&element.wave?.playState!=='running'&&(box.height!==before.height||element.firstElementChild?.className!==twin.firstElementChild?.className))glide(element,{opacity:0},{duration:260});
+    // A list that grows opens downwards.
+    if(box.height-before.height>8&&element.matches('.rows:not(.journeys),.stops,.legs'))element.animate([{clipPath:`inset(0 0 ${box.height-before.height}px round 22px)`},{clipPath:'inset(0 round 22px)'}],{duration:380,easing:curves.move});
+  }
+  // What has gone: the rows of a list together, on the ground of that list.
+  const gone=new Map();
+  for(const [element,box] of old){
+    const place=boxes.get(element);
+    if(!seen(box)||place?.height&&(element.rowKey===undefined||!far(box,place)))continue;
+    if([...old.keys()].some(other=>other!==element&&other.contains(element)&&!boxes.get(other)?.height&&other.isConnected))continue;
+    if(element.isConnected&&!place?.height){vanish(element,box,page);continue;}
+    if(!old.get(box.list)?.height)continue;
+    gone.set(box.list,[...gone.get(box.list)??[],[element,box]]);
+  }
+  for(const [list,lost] of gone){
+    const box=old.get(list),copy=list.cloneNode(false);
+    for(const [item,place] of lost){const row=item.isConnected?item.cloneNode(true):item;row.style.cssText=`top:${place.top-box.top}px;height:${place.height}px`;copy.append(row);}
+    vanish(list,box,page,copy);
+  }
+}
+// A small button comes and goes with a little spring.
+export function popIn(element,on){
+  if(on&&element.hidden)glide(element,{opacity:0,transform:'scale(.7)'},{duration:420,easing:curves.spring});
+  element.hidden=!on;
 }
 
 // Liquid thumb -----------------------------------------------------------------------------

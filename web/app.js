@@ -10,7 +10,7 @@ import {describe} from './journeys.js';
 import {createPages,dateOf,shortDay} from './pages.js';
 import {createMap} from './map.js';
 import {levels} from './ground.js';
-import {answerTouch,calm,curves,dropPage,glide,keepPage,leavePage,slideThumb} from './motion.js';
+import {answerTouch,calm,curves,dropPage,glide,keepPage,leavePage,popIn,reflow,slideThumb,vanish} from './motion.js';
 import {createSheet} from './sheet.js';
 import {companyOf,liveryOf,trainArt} from './art.js';
 import {liveries} from './liveries.js';
@@ -132,8 +132,10 @@ function show(target,direction=1){
   $('open-options').setAttribute('aria-expanded',target.name==='options');
   const field=$('finder').hidden,typing=main().name==='search';
   if(!shown('favourites'))pages.leave();
-  $('finder').hidden=!['home','search'].includes(main().name);
-  $('search').placeholder={from:'Gare de départ',to:'Gare d’arrivée'}[main().pick]??'Gare ou train';
+  const finding=['home','search'].includes(main().name);
+  if(!field&&!finding&&!calm.matches)vanish($('finder'),$('finder').getBoundingClientRect(),$('panel'));
+  $('finder').hidden=!finding;
+  $('search').placeholder={from:'Gare de départ',to:'Gare d’arrivée'}[main().pick]??'Une gare ou un train';
   if(typing&&$('leave-search').hidden&&!calm.matches){glide($('leave-search'),{opacity:0,transform:'scale(.6)'},{duration:420,easing:curves.spring});document.querySelector('.search').animate([{marginLeft:'-52px'},{marginLeft:0}],{duration:380,easing:curves.move});}
   $('leave-search').hidden=!typing;
   if(field&&!$('finder').hidden)glide($('finder'),{opacity:0,transform:'translateY(-10px)'});
@@ -143,7 +145,8 @@ function show(target,direction=1){
   $('detail-scroller').scrollTop=0;
   // The panel takes its place first: the map then aims at what stays visible.
   const height=direction<0&&visits[depth]?.name===target.name?visits[depth].stop:null;
-  sheet.set(height&&height!=='side'?height:{home:'peek',plan:'full',favourites:'full',journey:'half',search:'full',station:'half',train:'half',options:'half'}[target.name],{height:target.name==='train'?208:180});
+  sheet.set(height&&height!=='side'?height:{home:'peek',plan:'full',favourites:'full',journey:'half',search:'full',station:'half',train:'half',options:'half'}[target.name],{height:target.name==='train'?208:met?132:158});
+  if(target.name==='train'&&!met){met=true;store('met',true);}
   if(target.name==='train'){earlier=false;lastTrain=target.train??=findTrip(target.key);$('stops').rows?.clear();$('stops').replaceChildren();}
   placeThumbs();
   if(target.name!=='options'||before.name==='home'){
@@ -152,7 +155,7 @@ function show(target,direction=1){
     else if(target.name!=='train')map.selectStation(null);
   }
   if(target.name==='train'){map.showJourney(null);drawPortrait(target.train);const train=trains.find(t=>t.key===target.key);if(train)map.selectTrain(train,pathOf(train));}
-  update(false);
+  arriving=true;update(false);arriving=false;
   if(left&&!split&&!calm.matches){
     // The second panel comes out of the row that was touched, and returns there when it closes.
     const {top,height}=beside.getBoundingClientRect();
@@ -252,20 +255,21 @@ function stationRow(place){
     else open({name:'station',station:place.name});
   })};
 }
-let allLate=false;
+// The start page says three things: search, how many trains run, what to do. The late trains open on demand, here and on the map.
+let lateOpen=false,allLate=false,met=stored('met',false);
 function drawHome(){
   const visible=map.counts().visible,known=trains.filter(t=>t.live&&(filter==='all'||t.group===filter)).length;
   roll($('total'),sessions.length?visible:null);
   text($('summary-text'),!sessions.length?'':(visible>1?'trains':'train')+' en circulation');
   const delayed=trains.filter(t=>t.late>=3&&(filter==='all'||t.group===filter)).sort((a,b)=>b.late-a.late);
-  text($('summary-live'),known&&!delayed.length?'Aucun retard connu':'');
-  $('summary-late').hidden=!delayed.length;text($('summary-late'),delayed.length+' en retard');
-  $('delayed-block').hidden=!delayed.length;
-  text($('delayed-count'),String(delayed.length));
+  popIn($('summary-late'),delayed.length>0);text($('summary-late'),delayed.length+' en retard');
+  if(!delayed.length)lateOpen=false;
+  $('summary-late').setAttribute('aria-expanded',lateOpen);$('delayed-block').hidden=!lateOpen;map.showLate(lateOpen);
+  $('hint').hidden=met||!sessions.length;
   fill($('delayed'),allLate?delayed:delayed.slice(0,5),t=>t.key,trainRow);
   $('delayed-all').hidden=delayed.length<6;text($('delayed-all'),allLate?'Réduire':'Voir les '+delayed.length+' retards');
   text($('delayed-note'),known?'Retards connus en direct pour '+known+(known>1?' trains':' train')+' sur '+trains.filter(t=>filter==='all'||t.group===filter).length+'.':'');
-  const near=map.placesInView(sheet.stop()==='side'?Math.max(6,Math.floor((innerHeight-430)/57)):6);$('nearby-block').hidden=!near.length;
+  const near=map.placesInView(4);$('nearby-block').hidden=!near.length;
   fill($('nearby'),near,p=>p.name,stationRow);
 }
 // The first number counts up while the trains appear on the map.
@@ -301,10 +305,6 @@ function drawStation(now){
   const known=list.filter(d=>d.live).length;
   text($('station-status'),known?'Retards en direct pour '+known+' départ'+(known>1?'s':'')+' sur '+list.length+'.':'Horaire prévu');
   fill($('departures'),list,d=>d.key,d=>departureRow(d,now,name));
-  // Once a train has left, the next one takes its place at the top.
-  const rows=$('departures'),first=rows.firstElementChild,top=name+'|'+list[0]?.key;
-  if(rows.top?.startsWith(name+'|')&&rows.top!==top&&first&&!calm.matches)first.animate([{opacity:.4,transform:'translateY(46px) scale(.94)'},{opacity:1,transform:'none'}],{duration:520,easing:'cubic-bezier(.23,1,.32,1)'});
-  rows.top=top;
   $('no-departures').hidden=list.length>0;
 }
 function departureRow(d,now,at){
@@ -354,9 +354,7 @@ function drawFormation(train,at){
   const stop=Math.min(at,calls.length-6);
   // Only the coaches of this section: others can join or leave on the way.
   const {units}=formation;
-  const arrived=!formation.drawn;formation.drawn=true;
   drawCoaches({...formation,units:units?.filter(({start,end})=>start<=stop&&end>stop)??null,later:units?.find(({start})=>start>stop)?.since??'',crowd:formation.crowds?.[stop/3]??null,from:name(stop),to:name(stop+3)},()=>update(false));
-  if(arrived&&!calm.matches)$('formation').animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.23,1,.32,1)'});
 }
 function drawTrain(now){
   const running=trains.find(t=>t.key===view.key),train=running??findTrip(view.key);
@@ -454,8 +452,10 @@ function drawStatus(){
   status.className='status'+(problem?' error':count&&!offline?' live':'');
   text($('status-text'),problem||(!network?'Chargement de la carte…':!sessions.length?'Chargement des horaires…':offline?'Hors ligne':count?'En direct':'Horaire prévu'));
   text($('status-share'),problem?'':offline&&sessions.length?'horaire prévu':'');
-  $('coverage').hidden=!count||offline;text($('coverage'),'Retards connus en direct pour '+count+' train'+(count>1?'s':'')+' sur '+trains.length+'.');
 }
+// A page that is already open changes softly; one that arrives is drawn at once and moves as a whole.
+let arriving=false;
+const soften=(id,change)=>arriving?change():reflow($(id),change);
 function update(recalculate=true){
   if(!network){drawStatus();if(shown('plan'))pages.drawPlan(timeNow());return;}
   const now=timeNow();
@@ -469,14 +469,14 @@ function update(recalculate=true){
     if(train)map.selectTrain(train,pathOf(train));
   }
   drawStatus();
-  if(shown('home'))drawHome();
-  if(shown('search'))drawResults();
-  if(shown('station'))drawStation(now);
-  if(shown('train'))drawTrain(now);
+  if(shown('home'))soften('home',drawHome);
+  if(shown('search'))soften('results',drawResults);
+  if(shown('station'))soften('station',()=>drawStation(now));
+  if(shown('train'))soften('train',()=>drawTrain(now));
   if(editions.length||problem){
-    if(shown('plan'))pages.drawPlan(now);
-    if(editions.length&&shown('favourites'))pages.drawFavourites(now);
-    if(editions.length&&shown('journey'))pages.drawJourney(now,shown('journey').key);
+    if(shown('plan'))soften('plan',()=>pages.drawPlan(now));
+    if(editions.length&&shown('favourites'))soften('favourites',()=>pages.drawFavourites(now));
+    if(editions.length&&shown('journey'))soften('journey',()=>pages.drawJourney(now,shown('journey').key));
   }
   // The row of what is open beside the list stays marked.
   for(const row of $('panel').querySelectorAll('.rows>li'))row.classList.toggle('chosen',Boolean(left)&&row.rowKey===view.key);
@@ -615,7 +615,7 @@ for(const [target,type] of [[document,'visibilitychange'],[window,'pageshow'],[w
 // Controls ----------------------------------------------------------------------------------
 const filters=[['all','Tous'],...Object.entries(groupNames)];
 $('filters').append(...filters.map(([id,name])=>{
-  const chip=button('',[...(groupNames[id]?[make('i',id)]:[]),...(id==='long'?[make('span','',['Grandes',make('span','more',' lignes')])]:[name])],()=>{filter=id;map.setFilter(id);drawFilters();drawHome();});
+  const chip=button('',[...(groupNames[id]?[make('i',id)]:[]),...(id==='long'?[make('span','',['Grandes',make('span','more',' lignes')])]:[name])],()=>{filter=id;map.setFilter(id);drawFilters();soften('home',drawHome);});
   chip.dataset.filter=id;return chip;
 }));
 function drawFilters(){for(const chip of $('filters').querySelectorAll('button'))chip.setAttribute('aria-pressed',chip.dataset.filter===filter);placeThumbs();}
@@ -649,10 +649,10 @@ function applyColors(){
 }
 // Tab passes through the field; a click or typing opens the search.
 $('search').addEventListener('click',()=>{if(main().name!=='search')open({name:'search'});});
-$('search').addEventListener('input',()=>{results=50;if(main().name!=='search')open({name:'search'});drawResults();$('scroller').scrollTop=0;});
+$('search').addEventListener('input',()=>{results=50;if(main().name!=='search')open({name:'search'});$('scroller').scrollTop=0;soften('results',drawResults);});
 $('search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(!$('search').value.trim())return;$('results').querySelector('.rows button')?.click();if(view.name!=='plan')$('search').blur();}});
 $('leave-search').addEventListener('click',()=>{$('search').blur();leave();});
-$('more').addEventListener('click',()=>{results+=50;drawResults();});
+$('more').addEventListener('click',()=>{results+=50;soften('results',drawResults);});
 for(const element of document.querySelectorAll('[data-back]'))element.addEventListener('click',leave);
 for(const element of document.querySelectorAll('[data-share]'))element.addEventListener('click',async()=>{
   const page=left&&$('panel').contains(element)?left:view,url=new URL(hashOf(page),location.href).href;
@@ -676,10 +676,13 @@ for(const b of document.querySelectorAll('[data-ground]'))b.addEventListener('cl
 for(const b of document.querySelectorAll('[data-theme-choice]'))b.addEventListener('click',()=>window.railviewTheme.choose(b.dataset.themeChoice));
 for(const group of document.querySelectorAll('[data-setting]'))group.addEventListener('click',({target})=>{
   const value=target.closest('button')?.dataset.value;
-  if(value){settings.set(group.dataset.setting,value);drawOptions();}
+  if(!value)return;
+  // The letters change size everywhere at once: the page melts into the new one, like for the theme.
+  const apply=()=>{settings.set(group.dataset.setting,value);drawOptions();};
+  if(group.dataset.setting==='text'&&document.startViewTransition&&!calm.matches)document.startViewTransition(apply);else apply();
 });
 for(const b of document.querySelectorAll('[data-switch]'))b.addEventListener('click',()=>{settings.set(b.dataset.switch,settings.get(b.dataset.switch)==='on'?'off':'on');drawOptions();keepAwake();});
-const move=value=>{settings.set('motion',value);$('motion-offer').hidden=true;drawOptions();};
+const move=value=>{settings.set('motion',value);reflow($('home'),()=>{$('motion-offer').hidden=true;});drawOptions();};
 $('reduce').addEventListener('click',()=>move(calm.matches?'full':'reduced'));
 // A device can ask for less without its owner knowing: the question comes once, until it is answered.
 $('motion-offer').hidden=!(settings.get('motion')==='unasked'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -697,8 +700,8 @@ $('erase').addEventListener('click',()=>{
 });
 addEventListener('themechange',()=>{applyColors();drawOptions();});
 for(const [id,factor] of [['zoom-in',1.6],['zoom-out',1/1.6],['option-zoom-in',1.6],['option-zoom-out',1/1.6]])$(id).addEventListener('click',()=>map.zoomBy(factor));
-$('delayed-all').addEventListener('click',()=>{allLate=!allLate;$('delayed-all').setAttribute('aria-expanded',allLate);drawHome();});
-$('summary-late').addEventListener('click',()=>{sheet.set('half');$('delayed-block').scrollIntoView({block:'nearest',behavior:calm.matches?'auto':'smooth'});});
+$('delayed-all').addEventListener('click',()=>{allLate=!allLate;$('delayed-all').setAttribute('aria-expanded',allLate);soften('home',drawHome);});
+$('summary-late').addEventListener('click',()=>{lateOpen=!lateOpen;if(lateOpen&&sheet.stop()==='peek')sheet.set('half');soften('home',drawHome);});
 $('recentre').addEventListener('click',()=>map.home());
 $('centre').addEventListener('click',()=>map.setFollow(!followed,false));
 function locate(found){
