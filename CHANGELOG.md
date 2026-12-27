@@ -12,6 +12,8 @@
 - Going back finds the list where you left it. A planned journey keeps its stations when the page is reloaded.
 - A train of another day shows its date and the station where you get on.
 - Better contrast on the coloured cards, and the keyboard focus returns to the right place.
+- Zooming in and out is smooth, with the wheel, the fingers and the buttons, on the plan and on the satellite pictures.
+- A button on the map puts the open train in the middle and lets it go again.
 
 ## 0.8.6
 

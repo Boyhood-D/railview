@@ -8,14 +8,14 @@ import {crowdOf,unitsOf} from './formation.js';
 import {drawCoaches} from './coaches.js';
 import {describe} from './journeys.js';
 import {createPages,dateOf,shortDay} from './pages.js';
-import {createMap,levels} from './map.js';
+import {createMap} from './map.js';
+import {calm,levels} from './ground.js';
 import {createSheet} from './sheet.js';
 import {companyOf,liveryOf,trainArt} from './art.js';
 import {liveries} from './liveries.js';
 
 // The only HTML the page can build is its own train drawings, chosen by name, and its only worker keeps it offline.
 const drawing=window.trustedTypes?.createPolicy('railview',{createHTML:trainArt,createScriptURL:()=>'sw.js'})??{createHTML:trainArt,createScriptURL:()=>'sw.js'};
-const calm=matchMedia('(prefers-reduced-motion: reduce)');
 const opening=()=>document.documentElement.classList.contains('opening');
 const groupNames={long:'Grandes lignes',regional:'Régional',suburban:'S-Bahn'};
 
@@ -37,7 +37,7 @@ const map=createMap({
   onSelectTrain:key=>open({name:'train',key}),
   onSelectStation:name=>open({name:'station',station:name}),
   onMove:({moved,follow})=>{
-    $('recentre-block').hidden=!moved;followed=follow;drawFollow();
+    $('recentre').hidden=!moved;followed=follow;drawFollow();
     clearTimeout(map?.pause);if(map)map.pause=setTimeout(()=>{if(shown('home'))drawHome();},250);
   }
 });
@@ -415,6 +415,10 @@ document.addEventListener('visibilitychange',keepAwake);
 function drawFollow(){
   keepAwake();
   text($('follow'),followed?'Arrêter le suivi':'Suivre le train');$('follow').setAttribute('aria-pressed',followed);
+  // On the map, one button puts the open train in the middle or lets it go.
+  const centre=$('centre'),name=followed?'Décentrer le train':'Centrer le train';
+  centre.hidden=view.name!=='train'||$('follow').hidden;centre.setAttribute('aria-pressed',followed);centre.setAttribute('aria-label',name);centre.title=name;
+  $('recentre-block').hidden=centre.hidden&&$('recentre').hidden;
 }
 function drawStatus(){
   const count=trains.filter(t=>t.live).length,status=$('status'),offline=!navigator.onLine;
@@ -661,6 +665,7 @@ addEventListener('themechange',()=>{applyColors();drawOptions();});
 for(const [id,factor] of [['zoom-in',1.6],['zoom-out',1/1.6],['option-zoom-in',1.6],['option-zoom-out',1/1.6]])$(id).addEventListener('click',()=>map.zoomBy(factor));
 $('summary-late').addEventListener('click',()=>{sheet.set('half');$('delayed-block').scrollIntoView({block:'nearest',behavior:calm.matches?'auto':'smooth'});});
 $('recentre').addEventListener('click',()=>map.home());
+$('centre').addEventListener('click',()=>map.setFollow(!followed,false));
 function locate(found){
   if(!navigator.geolocation){toast('Position indisponible. Cherchez votre gare.');return;}
   toast('Recherche de votre position…');

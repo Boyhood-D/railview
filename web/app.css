@@ -28,8 +28,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .app{position:fixed;inset:0;overflow:hidden;overflow:clip}
 .map{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;background:var(--outside);user-select:none;-webkit-user-select:none}
 .map.over{cursor:pointer}.map.drag{cursor:grabbing}.map:focus-visible{outline-offset:-3px}
-.world{position:absolute;inset:0;transform-origin:50% 50%;will-change:transform;opacity:0;transition:opacity .6s var(--out)}.world.ready{opacity:1}
-.world canvas{position:absolute}.moving{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.world{position:absolute;inset:0;isolation:isolate;opacity:0;transition:opacity .6s var(--out)}.world.ready{opacity:1}
+.world canvas,.tiles{position:absolute;will-change:transform}.tiles{inset:0}.moving{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .tiles img{position:absolute;left:0;top:0;transform-origin:0 0;opacity:0;transition:opacity .25s;max-width:none}.tiles img.ready{opacity:1}
 .tiles{filter:brightness(.8) saturate(.85)}[data-theme=dark] .tiles{filter:brightness(.58) saturate(.75)}.map.satellite{background:#26343a}
 
@@ -44,6 +44,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .tool{display:grid;place-items:center;width:48px;height:48px;transition:background .15s}.tool svg{width:23px;height:23px;transition:transform .3s var(--out)}
 .tool+.tool{box-shadow:inset 0 .5px var(--hair)}.tool:active{background:var(--fill)}.tool:active svg{transform:scale(.84);transition-duration:.08s}
 .cluster.whole{animation:materialise .28s var(--out)}
+#centre{transition:background .25s,color .25s}#centre .heart{fill:currentColor;stroke:none;transform-origin:12px 12px;transform:scale(0);transition:transform .3s var(--out)}#centre[aria-pressed=true]{background:var(--action);color:var(--on-action)}#centre[aria-pressed=true] .heart{transform:none}
 .credits{position:absolute;z-index:1;font-size:11px;white-space:nowrap;color:var(--muted);right:10px;bottom:6px;pointer-events:none;text-shadow:0 0 3px var(--outside),0 0 3px var(--outside);transition:opacity .15s}
 .map.satellite~.credits{color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
 .toast{position:absolute;z-index:4;left:50%;top:calc(62px + env(safe-area-inset-top));transform:translate(-50%,-14px) scale(.94);opacity:0;pointer-events:none;width:max-content;max-width:calc(100% - 32px);padding:12px 20px;border-radius:24px;font-size:.92rem;font-weight:600;text-align:center;transition:opacity .22s,transform .42s var(--spring)}
@@ -175,6 +176,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .ground{position:absolute;left:0;right:0;bottom:9px;height:4px;overflow:hidden}.ground i{position:absolute;inset:0 -48px 0 0;background:repeating-linear-gradient(90deg,var(--line) 0 9px,#0000 9px 24px);border-radius:2px}
 #train>.main-action{margin-top:12px}#train>.freshness{padding:10px 4px 0}
 .next strong{display:block;font-size:1.36rem;line-height:1.16;letter-spacing:-.024em;margin:3px 0 5px}.next .when strong{font-size:2.5rem;line-height:1;letter-spacing:-.045em;margin:0 0 6px}.next .when .late-chip{margin:0 0 0 8px;padding:2px 9px}.next #next-time{display:inline}.next .track{display:inline-block;color:inherit;background:rgba(0,0,0,.18)}.next .track:empty{display:none}.next .track.late{background:#fff;color:var(--deep)}.when{text-align:right;flex:none;font-variant-numeric:tabular-nums}
+.next .when{flex:1 0 auto}
 @media(max-width:359px){:root[data-text=normal] .next>div:first-child{flex-wrap:nowrap;padding:12px 16px}:root[data-text=normal] .next strong{font-size:1.2rem;overflow-wrap:anywhere}:root[data-text=normal] .next .when strong{font-size:1.7rem}.next .when{max-width:55%}}
 /* On a very short phone, the drawing of the train waits until the panel is raised: the button to follow it comes first. */
 @media(max-width:719px) and (min-height:501px) and (max-height:619px){.panel:not(.full) .scene{display:none}.panel:not(.full) .next{background-size:100% 100%,auto}}
