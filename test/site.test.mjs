@@ -15,15 +15,16 @@ import {companyOf,liveryOf,trainArt} from '../web/art.js';
 import {companies,liveries} from '../web/liveries.js';
 import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
 import {createBorder,inside,mercator} from '../web/geo.js';
+import {changeTime,createPlanner,expect,nextRun} from '../web/journeys.js';
 import {matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
 import {pathIndex,sample} from '../web/paths.js';
-import {alternatives,calculate,clock,countdown,createStations,departures,groupOf,rankStations,runs,offsetOf,searchable,searchStations,searchTrains,targetsFor,timeNow,watchList} from '../web/trains.js';
+import {alternatives,calculate,clock,countdown,createStations,departures,groupOf,rankStations,runs,momentOf,offsetOf,searchable,searchStations,searchTrains,targetsFor,timeNow,watchList} from '../web/trains.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=file=>readFileSync(join(root,file),'utf8');
 const manifest=JSON.parse(read('web/data/manifest.json')),{files,editions}=manifest;
 const data=name=>JSON.parse(gunzipSync(readFileSync(join(root,'web/data',files[name]))));
-const html=read('web/index.html'),modules=readdirSync(join(root,'web')).filter(name=>name.endsWith('.js'));
+const html=read('web/index.html'),modules=readdirSync(join(root,'web')).filter(name=>name.endsWith('.js')&&name!=='sw.js');
 
 test('every id used by the scripts exists once in the page',()=>{
   const ids=[...html.matchAll(/ id="([^"]+)"/g)].map(match=>match[1]);
@@ -80,7 +81,7 @@ test('published scripts carry one shared version',()=>{
     execFileSync(process.execPath,[join(root,'scripts/stamp.mjs'),join(root,'web'),directory]);
     const versions=new Set();
     for(const name of ['index.html',...modules])
-      for(const [,file,version] of readFileSync(join(directory,name),'utf8').matchAll(/["']\.?\/?([\w-]+\.(?:js|css))(\?v=\w+)?["']/g)){assert.ok(version,name+': '+file);versions.add(version);}
+      for(const [,file,version] of readFileSync(join(directory,name),'utf8').matchAll(/["']\.?\/?([\w-]+\.(?:js|css))(\?v=\w+)?["']/g))if(file!=='sw.js'){assert.ok(version,name+': '+file);versions.add(version);}
     assert.equal(versions.size,1);
   }finally{rmSync(directory,{recursive:true,force:true});}
 });
@@ -261,6 +262,62 @@ test('a complete day can be shown: trains on rails, stations, departures and liv
   const complete=matchTrip([{passList:passList.slice(0,1)},{passList,cancelled:false}],train);
   assert.equal(complete.calls[1]-train.calls[1],0);assert.equal(complete.calls.at(-1)-train.calls.at(-1),120);
   assert.equal(calculate(sessions,now,border,new Map([[train.key,{...complete,cancelled:true}]])).some(t=>t.key===train.key),false);
+});
+
+test('journeys are possible, as early as they can be, and react to live data',()=>{
+  const edition=editions.at(-1),day=new Date(Date.parse(edition.first)+29*86400000).toISOString().slice(0,10),now=momentOf(day,8*3600),index=data('index-'+edition.year);createStations(index);
+  const sessions=targetsFor(now,editions,12*3600).map(({day,offset,buckets})=>{
+    const trips=new Map();
+    for(const b of buckets)for(const trip of decodeTrips(data('trips-'+edition.year+'-'+b),service=>runs(index.services,service,day)))trips.set(trip[0],trip);
+    return {day,offset,index,trips:[...trips.values()]};
+  }),planner=createPlanner(sessions,day),name=id=>index.stations[id][0];
+  // The earliest arrival found in the plainest way: ride after ride, without counting changes or walks.
+  const rides=[];
+  for(const {offset,trips} of sessions)for(const trip of trips)for(let i=3,c=trip[4];i<c.length;i+=3)rides.push([c[i-1]-offset,c[i+1]-offset,name(c[i-3]),name(c[i]),trip,rides.length]);
+  rides.sort((a,b)=>a[0]-b[0]||a[5]-b[5]);
+  const earliest=(from,to,start)=>{
+    const ready=new Map([[from,start]]),on=new Set();let best=Infinity;
+    for(const [leaves,arrives,a,b,trip] of rides){
+      if(leaves<start)continue;if(leaves>best)break;
+      if(!on.has(trip)&&!((ready.get(a)??Infinity)<=leaves))continue;
+      on.add(trip);ready.set(b,Math.min(ready.get(b)??Infinity,arrives+changeTime(b)));if(b===to)best=Math.min(best,arrives);
+    }
+    return best;
+  };
+  for(const [from,to] of [['Bern','Genève'],['Genève','St. Moritz'],['Porrentruy','Zermatt'],['Basel SBB','Lugano'],['Schaffhausen','Sion'],['Appenzell','Interlaken Ost'],['La Chaux-de-Fonds','Davos Platz']]){
+    const list=planner.search(from,to,now.seconds),title=from+' '+to;
+    assert.equal(list.length,5,title);
+    assert.ok(Math.min(...list.map(j=>j.arrival))<=earliest(from,to,now.seconds),title);
+    list.forEach((journey,n)=>{
+      assert.ok(journey.departure>=now.seconds&&(!n||journey.departure>=list[n-1].departure)&&journey.arrival>journey.departure,title);
+      let here=from,time=journey.departure,rode=false;
+      for(const leg of journey.legs){
+        assert.equal(leg.from,here,title);
+        if(leg.walk){assert.ok(leg.seconds>=120);time+=leg.seconds;rode=false;}
+        else{
+          const {calls,index}=leg.train;
+          assert.ok(leg.departure>=time+(rode?changeTime(here):0),title+' change at '+here);
+          assert.equal(index.stations[calls[leg.start]][0],leg.from);assert.equal(index.stations[calls[leg.end]][0],leg.to);assert.ok(leg.end>leg.start);
+          time=leg.arrival;rode=true;
+        }
+        here=leg.to;
+      }
+      assert.equal(here,to);assert.equal(time,journey.arrival);
+    });
+  }
+  assert.ok(planner.search('Lausanne','Zermatt GGB',now.seconds)[0].legs.at(-1).walk,'a short walk to the next station');
+  assert.deepEqual([planner.search('Bern','Bern',0),planner.search('Bern','Nowhere',0)],[[],[]]);
+  // A cancelled train is left out, a delay can break a change.
+  const journey=planner.search('Lausanne','Zermatt',now.seconds)[0],[first,second]=journey.trains,late=minutes=>new Map([[first.key,{calls:shift(first.train.calls,first.train.calls.filter((_,i)=>i%3===0).map(()=>minutes))}]]);
+  assert.ok(!planner.search('Lausanne','Zermatt',now.seconds,{cancelled:new Set([first.key])}).some(j=>j.trains.some(leg=>leg.key===first.key)));
+  const gap=(second.departure-first.arrival)/60;
+  assert.deepEqual([expect(journey,new Map()).problem,expect(journey,late(gap-1)).tight,expect(journey,late(gap-1)).problem,expect(journey,late(gap+1)).problem],['',true,'','missed']);
+  assert.equal(expect(journey,new Map([[first.key,{cancelled:true,calls:first.train.calls}]])).problem,'cancelled');
+  assert.equal(expect(planner.search('Bern','Genève',now.seconds)[0],new Map()).late,0);
+  // A saved train is found again on its next day, and on the same day until it arrives.
+  const {train}=journey.trains[0],trip=sessions.find(s=>s.day===train.day).trips.find(t=>t[0]===train.id),run=seconds=>nextRun([trip],index,'Lausanne',momentOf(day,seconds),edition);
+  assert.deepEqual([run(now.seconds).days,run(journey.departure+60).days,run(now.seconds).train.key],[0,0,train.key]);
+  assert.ok(run(23*3600).days>0);assert.equal(nextRun([trip],index,'Nowhere',now,edition),null);
 });
 
 test('delays shift stops without going back in time',()=>{
