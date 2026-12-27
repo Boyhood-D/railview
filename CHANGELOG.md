@@ -9,6 +9,9 @@
 - The trains are drawn with light, reflections, bogies and equipment under the floor. On the map they show their front, and close up their coaches follow the curves of the line.
 - The map shows the country with a slight thickness, the shores of the lakes and, close up, the sleepers of the tracks. Close up, it is also faster to draw.
 - Long station names, large text and small screens are laid out better.
+- Going back finds the list where you left it. A planned journey keeps its stations when the page is reloaded.
+- A train of another day shows its date and the station where you get on.
+- Better contrast on the coloured cards, and the keyboard focus returns to the right place.
 
 ## 0.8.6
 

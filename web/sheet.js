@@ -8,7 +8,7 @@ export function createSheet({onChange}){
   const height=()=>panel.offsetHeight-40;
   function offsets(){
     const full=height(),screen=innerHeight,safe=parseFloat(getComputedStyle(panel).scrollPaddingBottom)||0,letters=parseFloat(getComputedStyle(document.documentElement).fontSize)/16,peek=Math.min(low*letters+safe,screen*.5);
-    return places={full:0,half:Math.max(0,full-Math.max(peek+60,Math.round(screen*.54))),peek:full-peek};
+    return places={full:0,half:Math.max(0,full-Math.max(peek+60,Math.round(screen*(screen<620?.68:.54)))),peek:full-peek};
   }
   function place(value){
     offset=value;panel.style.transform=`translateY(${value}px)`;

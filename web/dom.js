@@ -53,7 +53,7 @@ export function fill(list,items,keyOf,draw){
         if(entrance)fresh.animate(entrance.effect.getKeyframes(),entrance.effect.getTiming()).currentTime=entrance.currentTime;
       }
       rows.set(key,row=fresh);
-      if(focused>=0){const buttons=fresh.querySelectorAll('button');(buttons[focused]??buttons[0])?.focus({preventScroll:true});}
+      if(focused>=0){const buttons=fresh.querySelectorAll('button');const near=buttons[focused]?.disabled?buttons[focused?focused-1:1]:buttons[focused];(near??buttons[0])?.focus({preventScroll:true});}
     }
     if(row===cursor)cursor=cursor.nextSibling;else list.insertBefore(row,cursor);
   }

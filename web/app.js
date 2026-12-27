@@ -7,7 +7,7 @@ import {createLive} from './live.js';
 import {crowdOf,unitsOf} from './formation.js';
 import {drawCoaches} from './coaches.js';
 import {describe} from './journeys.js';
-import {createPages} from './pages.js';
+import {createPages,dateOf,shortDay} from './pages.js';
 import {createMap,levels} from './map.js';
 import {createSheet} from './sheet.js';
 import {companyOf,liveryOf,trainArt} from './art.js';
@@ -45,7 +45,10 @@ const sheet=createSheet({onChange:free=>map.setFree(free)});
 const live=createLive({sessions:()=>sessions,wanted:liveJobs,onChange:()=>update()});
 const settings=window.railviewSettings;
 const pages=createPages({problem:()=>problem,rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,sessions:()=>sessions,place:name=>byName.get(name),editions:()=>editions,
-  loadSessions:(targets,used)=>loadSessions(targets,used),loadNumber,routeChanged(){history.replaceState(history.state,'',hashOf(view));update(false);live.now();}});
+  loadSessions:(targets,used)=>loadSessions(targets,used),loadNumber,openRules(){
+    open({name:'options'});if(sheet.stop()!=='side')sheet.set('full');
+    document.querySelector('[data-setting=changes]').closest('.setting').scrollIntoView({block:'center'});
+  },routeChanged(){history.replaceState(history.state,'',hashOf(view));update(false);live.now();}});
 
 // A short message --------------------------------------------------------------------------------
 let toastTimer=0;
@@ -80,13 +83,14 @@ function open(target,{replace=false}={}){
     const {name,key,station,at,pick}=view,stay=target.name===view.name||view.name==='train',base=view.under??{name:tab,steps:1},list=base.name===target.name?{name:tab,steps:base.steps+1}:base;
     target.under=stay?{...list,steps:list.steps+Number(!replace)}:{name,key,station,at,pick,steps:1};
   }
-  const {name,key,station,at,pick,under}=target,row=(tapped??document.activeElement)?.closest('li');
-  visits[depth]={scroll:$('scroller').scrollTop,list:row?.parentElement,row:row?.rowKey};
+  const {name,key,station,at,pick,under}=target,from=(tapped??document.activeElement)?.closest('button'),row=from?.closest('li');
+  visits[depth]={name:view.name,scroll:$('scroller').scrollTop,stop:sheet.stop(),list:row?.parentElement,row:row?.rowKey,button:row?[...row.querySelectorAll('button')].indexOf(from):0};
   if(replace)history.replaceState({name,key,station,at,pick,under,tab,depth},'',hashOf(target));
   else history.pushState({name,key,station,at,pick,under,tab,depth:++depth},'',hashOf(target));
   show(target);
 }
 // The first panel closes with what is open beside it.
+const rowOf=visit=>{const buttons=visit?.list?.rows?.get(visit.row)?.querySelectorAll('button');return buttons?.[visit.button]??buttons?.[0];};
 function leave({currentTarget}={}){
   const steps=left&&(!currentTarget||$('panel').contains(currentTarget))?left.steps+1:1;
   if(steps>1&&depth>=steps)history.go(-steps);else if(steps>1)open({name:tab});else back();
@@ -99,6 +103,8 @@ addEventListener('popstate',event=>{
   // After a reload, a journey that was only in memory gives way to its tab.
   const {under}=target;if(under?.name==='journey'&&!pages.journey(under.key))target.under={name:tab,steps:under.steps+1};
   show((target.name==='train'&&!findTrip(target.key))||(target.name==='journey'&&!pages.journey(target.key))?{name:tab==='plan'?'plan':'home'}:{...target},-1);
+  // The stations chosen since then belong in the address.
+  if(view.name==='plan')history.replaceState(history.state,'',hashOf(view));
 });
 const tabs=['home','plan','favourites'],sections={home:'home',plan:'plan',favourites:'favourites',journey:'journey',search:'results',station:'station',train:'train',options:'options'};
 function show(target,direction=1){
@@ -123,7 +129,8 @@ function show(target,direction=1){
   if(!kept)$('scroller').scrollTop=0;
   $('detail-scroller').scrollTop=0;
   // The panel takes its place first: the map then aims at what stays visible.
-  sheet.set({home:'peek',plan:'full',favourites:'full',journey:'half',search:'full',station:'half',train:'half',options:'half'}[target.name],{height:target.name==='train'?208:180});
+  const height=direction<0&&visits[depth]?.name===target.name?visits[depth].stop:null;
+  sheet.set(height&&height!=='side'?height:{home:'peek',plan:'full',favourites:'full',journey:'half',search:'full',station:'half',train:'half',options:'half'}[target.name],{height:target.name==='train'?208:180});
   if(target.name==='train'){earlier=false;lastTrain=target.train??=findTrip(target.key);$('stops').rows?.clear();$('stops').replaceChildren();}
   placeThumbs();
   if(target.name!=='options'||before.name==='home'){
@@ -143,7 +150,7 @@ function show(target,direction=1){
     if(backToField||(target.name==='search'&&target.pick)){backToField=false;$('search').focus({preventScroll:true});}
     else if(target.name==='plan'&&before.pick)$('plan-'+before.pick+'-button').focus({preventScroll:true});
     else{
-      const last=direction<0?visits[depth]:null,row=last?.list?.rows?.get(last.row)?.querySelector('button');
+      const last=direction<0?visits[depth]:null,row=rowOf(last)??(direction<0&&before.name==='options'?$(target.name==='plan'?'plan-rules':'open-options'):null);
       if(last&&!kept&&['side','full'].includes(sheet.stop()))$('scroller').scrollTop=last.scroll;
       // The focus moves once the panel has started, so opening stays fluid.
       requestAnimationFrame(()=>{if(view===target)(row??(['home','search'].includes(target.name)?null:section.querySelector('h2')))?.focus({preventScroll:true});});
@@ -151,7 +158,7 @@ function show(target,direction=1){
   }else if(split&&!left){
     // The page on the right has closed: the focus returns to the row that opened it.
     const last=visits[depth];
-    requestAnimationFrame(()=>{if(view===target)last?.list?.rows?.get(last.row)?.querySelector('button')?.focus({preventScroll:true});});
+    requestAnimationFrame(()=>{if(view===target)rowOf(last)?.focus({preventScroll:true});});
   }
   live.now();
 }
@@ -275,9 +282,9 @@ function drawStation(now){
 }
 function departureRow(d,now,at){
     const late=Math.round((d.expected-d.time)/60),wait=countdown(d.expected-now.seconds),platform=d.platform?'Voie '+d.platform:'',cancelled=d.live?.cancelled,busy=d.live?.load===3?'forte affluence':'';
-    return {signature:[late,wait,platform,Boolean(d.live),cancelled,busy].join(),build:()=>button(groupOf(d.line)+'-kind'+(cancelled?' cancelled':''),[pill(d.line),
+    return {signature:[late,wait,platform,Boolean(d.live),cancelled,busy].join(),build:()=>Object.assign(button(groupOf(d.line)+'-kind'+(cancelled?' cancelled':''),[pill(d.line),
       make('span','text',[make('strong','',d.destination),make('small',d.changed?'late':'',cancelled?'Supprimé':[...(platform?[make('span','track',platform+(d.changed?', changée':''))]:[]),busy])]),
-      make('span','due',[make('b',late>0?'':d.live?'good':'',cancelled?'':wait),make('small','',late>0&&!cancelled?[make('time','old',clock(d.time)),make('time','late',clock(d.expected))]:make('time','',clock(d.time)))])],()=>open({name:'train',key:d.key,at}))};
+      make('span','due',[make('b',late>0?'':d.live?'good':'',cancelled?'':wait),make('small','',late>0&&!cancelled?[make('time','old',clock(d.time)),make('time','late',clock(d.expected))]:make('time','',clock(d.time)))])],()=>open({name:'train',key:d.key,at})),{page:d.key})};
 }
 function drawPortrait(train){
   changed=true;
@@ -330,30 +337,29 @@ function drawTrain(now){
   if(running)lastTrain=running;
   const known=live.values.get(train.key),times=known?.calls??train.calls,{calls,index}=train,seconds=now.seconds+offsetOf(now.day,train.day);
   let pos=0;while(pos+3<times.length&&times[pos+2]<=seconds)pos+=3;
-  const early=seconds<times[2]&&pos===0,over=seconds>=times.at(-1),stop=index.stations[calls[pos]],atPlatform=!early&&seconds>=times[pos+1];
+  const early=seconds<times[2]&&pos===0,over=seconds>=times.at(-1),board=boardOf(train),here=early?board:pos,stop=index.stations[calls[here]],atPlatform=!early&&seconds>=times[pos+1];
   $('train').style.setProperty('--track',`var(--${groupOf(train.line)})`);$('train').style.setProperty('--deep',`var(--${groupOf(train.line)}-deep)`);
   ride(Boolean(running)&&!atPlatform&&!early&&!over&&!known?.cancelled);
   text($('train-line'),train.line);$('train-line').className='pill '+groupOf(train.line);
   heading($('train-destination'),train.destination);
   $('keep-train').hidden=!train.number;pages.mark($('keep-train'),pages.savedAt(train,boarding(train)),'ce train');
-  const time=early?times[2]:atPlatform&&pos+3<times.length?times[pos+2]:times[pos+1];
+  const time=early?times[here+2]:atPlatform&&pos+3<times.length?times[pos+2]:times[pos+1];
   const gone=Boolean(known?.cancelled);document.querySelector('.next').classList.toggle('cancelled',gone);$('leg').hidden=gone;$('stops').classList.toggle('cancelled',gone);
-  text($('next-label'),gone?'Train supprimé':over?'Arrivé à':early?'Départ':atPlatform?'À quai':pos+3>=calls.length?'Terminus':'Prochain arrêt');
+  text($('next-label'),gone?'Train supprimé':over?'Arrivé à':early?'Départ'+(time-seconds>43200?' '+shortDay(dateOf(train.day,time),now.day):''):atPlatform?'À quai':pos+3>=calls.length?'Terminus':'Prochain arrêt');
   text($('next-stop'),stop[0]);
   const platform=known?.platforms?.[stop[0]]||stop[3],moved=Boolean(platform&&stop[3]&&platform!==stop[3]);
   text($('next-platform'),gone||!platform?'':'Voie '+platform+(moved?', changée':''));$('next-platform').className='track'+(moved&&!gone?' late':'');
   // How far the train is on its way to the next stop.
   const share=over||early||atPlatform||!pos?Number(!early):Math.max(0,Math.min(1,(seconds-times[pos-1])/(times[pos+1]-times[pos-1]))),leg=$('leg'),mark=train.key+pos+atPlatform;
   leg.classList.toggle('gliding',leg.mark===mark);leg.mark=mark;leg.firstChild.style.transform=`translateX(${(share-1)*100}%)`;
-  const late=gone?0:Math.round((times[pos+2]-calls[pos+2])/60);
+  const late=gone?0:Math.round((times[here+2]-calls[here+2])/60);
   turn($('next-wait'),gone?'':over?clock(times.at(-2)):countdown(time-seconds),train.key);
-  const planned=early||(atPlatform&&pos+3<times.length)?calls[pos+2]:calls[pos+1],told=gone||over?'':(late>0?clock(planned)+'|':'')+(atPlatform?'Départ ':'')+clock(time);
+  const planned=early||(atPlatform&&pos+3<times.length)?calls[here+2]:calls[pos+1],told=gone||over?'':(late>0?clock(planned)+'|':'')+(atPlatform?'Départ ':'')+clock(time);
   if($('next-time').told!==told){$('next-time').told=told;$('next-time').replaceChildren(...(gone||over?[]:[...(late>0?[make('s','',clock(planned))]:[]),(atPlatform?'Départ ':'')+clock(time)]));}
   $('next-late').hidden=!(late>0);text($('next-late'),'+'+late+' min');
   drawOthers(now,train,stop[0],gone||(late>=10&&!over));
   // The crowding is the one of the section under way, or of the one that starts where the visitor gets on.
-  let board=0;while(board<calls.length-3&&index.stations[calls[board]][0]!==view.at)board+=3;
-  drawFormation(train,view.at&&board>=pos&&board<calls.length-3?board:atPlatform||early?pos:Math.max(0,pos-3));
+  drawFormation(train,index.stations[calls[board]][0]===view.at&&board>=pos?board:atPlatform||early?pos:Math.max(0,pos-3));
   $('train-status').className='freshness '+(known?.cancelled||late>0?'late':known?'good':'');
   text($('train-status'),known?.cancelled?'En direct : ce train est supprimé.':known?'En direct : '+(late>0?late+' min de retard':'à l’heure')+(known.load?', affluence '+['','faible','moyenne','forte'][known.load]+' en 2e classe.':'.'):
     over?'Ce train est arrivé.':!running&&!early?'Ce train est hors de Suisse.':'Horaire prévu, pas de donnée en direct pour l’instant.');
@@ -381,6 +387,7 @@ function turn(element,value,key){
 }
 // After a cancellation or a long delay: how to get there anyway.
 // Where the visitor takes this train: the station it was opened from, else its first stop.
+const boardOf=({calls,index})=>{for(let i=0;i<calls.length-3;i+=3)if(index.stations[calls[i]][0]===view.at)return i;return 0;};
 function boarding(train){
   for(let i=0;i<train.calls.length-3;i+=3)if(train.index.stations[train.calls[i]][0]===view.at)return view.at;
   return train.origin;
@@ -440,6 +447,7 @@ function update(recalculate=true){
   }
   // The row of what is open beside the list stays marked.
   for(const row of $('panel').querySelectorAll('.rows>li'))row.classList.toggle('chosen',Boolean(left)&&row.rowKey===view.key);
+  for(const b of $('favourites').querySelectorAll('.cards button'))b.classList.toggle('chosen',Boolean(left)&&Boolean(b.page)&&b.page===view.key);
 }
 const pathOf=train=>sessions.find(s=>s.day===train.day)?.path;
 

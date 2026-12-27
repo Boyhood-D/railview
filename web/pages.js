@@ -18,13 +18,13 @@ const dayName=(day,today)=>{
   return days===0?'aujourd’hui':days===1?'demain':new Intl.DateTimeFormat('fr-CH',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(Date.parse(day));
 };
 
-const shortDay=(day,today)=>{
+export const shortDay=(day,today)=>{
   const days=(Date.parse(day)-Date.parse(today))/86400000;
   return days===0||days===1?dayName(day,today):new Intl.DateTimeFormat('fr-CH',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'}).format(Date.parse(day)).replace(',','');
 };
 
 // The date of a time counted from the midnight of another day: night trains keep the day they started.
-const dateOf=(day,seconds)=>new Date(Date.parse(day)+Math.floor(seconds/86400)*86400000).toISOString().slice(0,10);
+export const dateOf=(day,seconds)=>new Date(Date.parse(day)+Math.floor(seconds/86400)*86400000).toISOString().slice(0,10);
 
 export function createPages(app){
   let stations=unique(list('favourites',isText,v=>v),v=>v),routes=unique(list('routes',isRoute,({from,to,label:l})=>({from,to,label:label(l)})),routeKey);
@@ -81,11 +81,11 @@ export function createPages(app){
     const note=e.problem==='cancelled'?'Train supprimé':e.problem==='missed'?'Changement manqué':e.tight?'Changement court':'';
     const date=dateOf(journey.day,e.departure),soon=wait<0?(from<e.arrival?'en route':'terminé'):wait<60?'part maintenant':wait<3600?'dans '+countdown(wait):'',late=e.lateStart>0,arrives=e.late>0;
     const signature=[e.departure,e.arrival,platform,note,soon,date===shown,e.known].join();
-    return {signature,build:()=>button('journey'+(e.problem?' broken':''),[
+    return {signature,build:()=>Object.assign(button('journey'+(e.problem?' broken':''),[
       make('span','times',[make('span','',[...(late?[make('time','old',clock(journey.departure))]:[]),make('time',late?'late':'',clock(e.departure)),make('i','arrow','→'),...(arrives?[make('time','old',clock(journey.arrival))]:[]),make('time',arrives?'late':'',clock(e.arrival))]),make('b','',lasting(e.arrival-e.departure))]),
       make('span','lines',journey.trains.map(leg=>pill(leg.train.line))),shape(e),
       make('small',note?'late':'',[note||(journey.changes?plural(journey.changes,'changement'):'Direct'),platform?'voie '+platform:'',soon||(date===shown?'':dayName(date,now.day))].filter(Boolean).join(', '))
-    ],()=>app.open({name:'journey',key:journey.id}))};
+    ],()=>app.open({name:'journey',key:journey.id})),{page:journey.id})};
   }
 
   // Trajet -------------------------------------------------------------------------------------------------------
@@ -244,8 +244,8 @@ export function createPages(app){
       due=[make('time',late>0?'late':'',clock(times[start+2])),make('small',known?.cancelled||late>0?'late':known?'good':'',delay)];
       if(known&&when!=='aujourd’hui')track+=', '+when;
     }
-    return {signature:[t.label,next?.train.key,due.map(d=>d.textContent),track,delay,Boolean(entry.rows)].join(),build:()=>button('',[pill(t.line),make('span','text',[make('strong','',t.label||t.to),make('small','',fromPlace(t.at)+(t.label?' vers '+t.to:'')+(next?track:entry.rows?', aucun départ ces 14 prochains jours':''))]),make('span','due',due)],
-      ()=>next?app.open({name:'train',key:next.train.key,at:t.at}):app.toast('Ce train ne circule pas ces prochains jours.'))};
+    return {signature:[t.label,next?.train.key,due.map(d=>d.textContent),track,delay,Boolean(entry.rows)].join(),build:()=>Object.assign(button('',[pill(t.line),make('span','text',[make('strong','',t.label||t.to),make('small','',fromPlace(t.at)+(t.label?' vers '+t.to:'')+(next?track:entry.rows?', aucun départ ces 14 prochains jours':''))]),make('span','due',due)],
+      ()=>next?app.open({name:'train',key:next.train.key,at:t.at}):app.toast('Ce train ne circule pas ces prochains jours.')),{page:next?.train.key})};
   }
   function drawFavourites(now){
     const total=stations.length+routes.length+saved.length;
@@ -275,7 +275,7 @@ export function createPages(app){
   const pop=element=>{if(!app.calm())element.animate([{transform:'scale(1)'},{transform:'scale(1.3)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});};
   $('plan-keep').addEventListener('click',()=>{if(toggleRoute(route))pop($('plan-keep'));app.refresh();});
   $('forget').addEventListener('click',()=>{recent=[];store('recent',recent);app.refresh();app.toast('Trajets récents effacés.');});
-  $('plan-rules').addEventListener('click',()=>app.open({name:'options'}));
+  $('plan-rules').addEventListener('click',app.openRules);
   $('later').addEventListener('click',()=>{wanted+=5;app.refresh();});
   $('edit').addEventListener('click',()=>{editing=!editing;app.refresh();});
   $('empty-station').addEventListener('click',()=>app.open({name:'search'}));
@@ -291,12 +291,15 @@ export function createPages(app){
     wanted=5;app.refresh();app.placeThumbs();
   });
   for(const field of [date,hour]){
-    field.addEventListener('change',()=>{
+    // A complete value counts at once, so nothing moves under the finger when the field is left; only leaving it corrects the rest.
+    for(const type of ['input','change'])field.addEventListener(type,()=>{
       const day=date.value,[h,m]=hour.value.split(':');
       // An emptied field takes its value back; a year still being typed waits.
-      if(!day||!m){write(route.moment);return;}
+      if(!route.moment)return;
+      if(!day||!m){if(type==='change')write(route.moment);return;}
       if(day<'2000')return;
-      if(!app.editions().some(e=>day>=e.first&&day<=e.last)){app.toast('Aucun horaire pour cette date.');write(route.moment);return;}
+      if(day===route.moment.day&&h*3600+m*60===route.moment.seconds)return;
+      if(!app.editions().some(e=>day>=e.first&&day<=e.last)){if(type==='input')return;app.toast('Aucun horaire pour cette date.');write(route.moment);return;}
       route.moment=momentOf(day,h*3600+m*60);wanted=5;app.refresh();
     });
     field.addEventListener('blur',()=>{if(route.moment)write(route.moment);});
