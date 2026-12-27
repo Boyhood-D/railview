@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Open with an animation: Switzerland draws itself, trains run on the main lines, then the drawing lands on the live map.
+
 ## 0.5.0
 
 RailView now runs in the browser only. The Windows version has been removed.
