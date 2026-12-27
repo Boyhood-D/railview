@@ -1,18 +1,25 @@
 // The panel: a sheet that is dragged between three heights on a phone, a fixed column elsewhere.
 const $=id=>document.getElementById(id);
 export function createSheet({onChange}){
-  const panel=$('panel'),grip=$('grip'),scroller=$('scroller'),credits=$('credits');
+  const panel=$('panel'),grip=$('grip'),scroller=$('scroller'),credits=$('credits'),back=$('back'),shade=$('shade'),tools=document.querySelector('.tools');
   const isSheet=()=>getComputedStyle(grip).display!=='none';
   const calm=matchMedia('(prefers-reduced-motion: reduce)');
-  let stop='peek',offset=innerHeight,drag=null,moving=0,speed=0,top=0;
+  let stop='peek',offset=innerHeight,drag=null,moving=0,speed=0,top=0,low=180,places={full:0,half:0,peek:0};
   const height=()=>panel.offsetHeight-40;
   function offsets(){
-    const full=height(),screen=innerHeight,safe=parseFloat(getComputedStyle(panel).scrollPaddingBottom)||0,peek=Math.min(182+safe,screen*.42);
-    return {full:0,half:Math.max(0,full-Math.max(peek+60,Math.round(screen*.54))),peek:full-peek};
+    const full=height(),screen=innerHeight,safe=parseFloat(getComputedStyle(panel).scrollPaddingBottom)||0,letters=parseFloat(getComputedStyle(document.documentElement).fontSize)/16,peek=Math.min(low*letters+safe,screen*.5);
+    return places={full:0,half:Math.max(0,full-Math.max(peek+60,Math.round(screen*.54))),peek:full-peek};
   }
   function place(value){
     offset=value;panel.style.transform=`translateY(${value}px)`;
     credits.style.transform=`translateY(${top+value-20}px)`;
+    // Low, the panel is a card that floats over the map. On its way up it widens to the edges of the screen.
+    const open=Math.max(0,Math.min(1,1-value/places.half)),gap=8*(1-open),round=34*(1-open),end=40+value+gap;
+    back.style.inset=`0 ${gap}px ${end}px`;back.style.borderBottomLeftRadius=back.style.borderBottomRightRadius=round+'px';
+    shade.style.inset=`auto ${gap}px ${end}px`;shade.style.borderRadius=`0 0 ${round}px ${round}px`;
+    scroller.style.clipPath=open===1?'':`inset(0 ${gap}px ${end}px round 0 0 ${round}px ${round}px)`;
+    // The buttons of the map leave before the panel covers them.
+    tools.style.opacity=Math.max(0,1-open*2.2);tools.style.visibility=open>.46?'hidden':'';
   }
   // A spring can be caught and thrown again at any moment: it starts from the current place and speed.
   function halt(){cancelAnimationFrame(moving);moving=0;}
@@ -30,17 +37,18 @@ export function createSheet({onChange}){
   }
   function tell(){
     // Its place without the entrance animation.
-    if(!isSheet()){onChange({left:panel.offsetLeft+panel.offsetWidth+8,top:54,right:64,bottom:16});return;}
+    if(!isSheet()){const last=[...document.querySelectorAll('.detail.on')].pop()??panel;onChange({left:last.offsetLeft+last.offsetWidth+8,top:54,right:64,bottom:16});return;}
     const covered=height()-Math.max(offsets()[stop],offsets().half);
     onChange({left:8,top:56,right:8,bottom:covered+16});
   }
-  function set(next,{velocity,instant=false}={}){
-    stop=next;
-    if(!isSheet()){halt();panel.style.transform=credits.style.transform=credits.style.opacity='';panel.classList.remove('full','dragging');scroller.style.removeProperty('--below');tell();return;}
+  // `height` is what the lowest position shows above the tabs.
+  function set(next,{velocity,instant=false,height=low}={}){
+    stop=next;low=height;
+    if(!isSheet()){halt();panel.style.transform=credits.style.transform=credits.style.opacity=back.style.cssText=shade.style.cssText=tools.style.cssText=scroller.style.clipPath='';panel.classList.remove('full','dragging');scroller.style.removeProperty('--below');tell();return;}
     top=panel.offsetTop;panel.classList.remove('dragging');panel.classList.toggle('full',next==='full');
     const target=offsets()[next];
     scroller.style.setProperty('--below',(next==='full'?0:target)+'px');
-    if(next!=='full')scroller.scrollTop=0;
+    if(next!=='full'&&scroller.scrollTop)scroller.scrollTo({top:0,behavior:instant||calm.matches?'auto':'smooth'});
     credits.style.opacity=next==='full'?0:'';
     grip.setAttribute('aria-expanded',next!=='peek');
     grip.setAttribute('aria-label',next==='full'?'Réduire le panneau':'Agrandir le panneau');
@@ -58,7 +66,7 @@ export function createSheet({onChange}){
       drag.moved=true;drag.y=y;panel.classList.add('dragging');return true;
     }
     drag.trail.push([y,time]);if(drag.trail.length>6)drag.trail.shift();
-    const wanted=drag.start+dy,limit=offsets().peek;
+    const wanted=drag.start+dy,limit=places.peek;
     const resist=over=>over*110/(200+Math.abs(over));
     place(wanted<0?resist(wanted):wanted>limit?limit+resist(wanted-limit):wanted);
     return true;
@@ -86,8 +94,10 @@ export function createSheet({onChange}){
   scroller.addEventListener('wheel',event=>{if(isSheet()&&stop!=='full'&&event.deltaY>0)set('full');},{passive:true});
   scroller.addEventListener('focusin',event=>{
     if(!isSheet()||stop==='full'||!event.target.matches(':focus-visible'))return;
-    if(event.target.getBoundingClientRect().bottom>innerHeight-8)set('full');
+    if(event.target.getBoundingClientRect().bottom>shade.getBoundingClientRect().top)set('full');
   });
+  // Under a title that stays in place, the content fades once it scrolls.
+  for(const area of [scroller,$('detail-scroller')])area.addEventListener('scroll',()=>area.parentElement.classList.toggle('scrolled',area.scrollTop>6),{passive:true});
   // Focus must never scroll the page itself, only the content of the panel.
   const app=panel.parentElement;app.addEventListener('scroll',()=>{app.scrollTop=app.scrollLeft=0;});
   // The iPhone keyboard covers the page without resizing it.

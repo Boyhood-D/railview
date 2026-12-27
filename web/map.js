@@ -2,6 +2,7 @@
 // and a light layer above it that redraws only trains and names.
 import {mercator} from './geo.js';
 import {positionOf} from './trains.js';
+import {sample} from './paths.js';
 
 const $=id=>document.getElementById(id);
 const area=$('map'),world=$('world'),tiles=$('tiles'),still=$('still'),moving=$('moving');
@@ -17,7 +18,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   let selected=null,station=null,route=null,routeStart=0,follow=false,filter='all',hovered=null,badges=[],flight=null,born=0,open=false,settle=0,frame=0,timer=0;
   let free={left:0,top:0,right:0,bottom:0},moved=false,clockBase=[0,0],homeY=CENTRE[1];
   const alphas={long:1,regional:0,suburban:0},labelAlpha=new Map(),bounds=new WeakMap(),images=new Map();
-  let focus=0,lastFrame=0,trip=null,tripStart=0;
+  let focus=0,dim=0,ghost=null,lastFrame=0,trip=null,tripStart=0;
 
   const seconds=()=>clockBase[0]+(Date.now()-clockBase[1])/1000;
   const middle=()=>[(free.left+width-free.right)/2,(free.top+height-free.bottom)/2];
@@ -53,9 +54,9 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     camera.x=wx-(px-width/2)*1e6/camera.k;camera.y=wy+(py-height/2)*1e6/camera.k;
     cameraChanged();
   }
-  function flyTo(target,duration=520){
+  function flyTo(target,duration=520,soft=false){
     if(calm.matches){Object.assign(camera,target);flight=null;cameraChanged();return;}
-    flight={from:{...camera},to:{...camera,...target},start:performance.now(),duration};wake();
+    flight={from:{...camera},to:{...camera,...target},start:performance.now(),duration,soft};wake();
   }
   // The world point that puts (x, y) in the centre of the part not covered by the panel.
   function aim(x,y,k){
@@ -101,6 +102,16 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       lastX=px;lastY=py;
     }
   }
+  // Only the part of a line that can be seen: close up, most of the network is far outside.
+  function traceNear(target,line,west,east,south,north){
+    const s=camera.k/1e6,left=width/2-camera.x*s,top=height/2+camera.y*s;let on=false;
+    for(let i=2;i<line.length;i+=2){
+      const ax=line[i-2],ay=line[i-1],bx=line[i],by=line[i+1];
+      if(Math.max(ax,bx)<west||Math.min(ax,bx)>east||Math.max(ay,by)<south||Math.min(ay,by)>north){on=false;continue;}
+      if(!on)target.moveTo(left+ax*s,top-ay*s);
+      target.lineTo(left+bx*s,top-by*s);on=true;
+    }
+  }
   function drawStill(){
     drawn={...camera};world.style.transform='';
     base.setTransform(ratio,0,0,ratio,width*MARGIN*ratio,height*MARGIN*ratio);
@@ -113,24 +124,34 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     base.beginPath();
     for(const ring of network.border){trace(base,ring);base.closePath();}
     if(satellite){base.strokeStyle='#ffffffb0';base.lineWidth=1.4;}
-    else{base.fillStyle=colors.land;base.fill('evenodd');base.strokeStyle=colors.border;base.lineWidth=1.2;}
+    else{
+      // The country has a little thickness, like in the opening: seen from far, its edge and its shadow show below.
+      const rise=Math.max(0,Math.min(1,(levels.region*1.5-camera.k)/(levels.region*.5)));
+      if(rise>0){
+        base.save();base.globalAlpha=rise;base.fillStyle=colors.border;base.shadowColor=colors.shade;base.shadowBlur=26*ratio;base.shadowOffsetY=12*ratio;
+        base.translate(0,4);base.fill('evenodd');base.restore();
+      }
+      base.fillStyle=colors.land;base.fill('evenodd');base.strokeStyle=colors.border;base.lineWidth=1;
+    }
     base.lineJoin='round';base.stroke();
     if(!satellite){
       base.beginPath();
       for(const lake of network.lakes)if(near(lake)){trace(base,lake);base.closePath();}
-      base.fillStyle=colors.water;base.fill('evenodd');
+      base.fillStyle=colors.water;base.fill('evenodd');base.strokeStyle=colors.shore;base.lineWidth=1;base.stroke();
     }
     base.beginPath();
-    for(const rail of network.rails)if(near(rail))trace(base,rail);
+    for(const rail of network.rails)if(near(rail)){if(camera.k<levels.local)trace(base,rail);else traceNear(base,rail,west,east,south,north);}
     const thick=camera.k<levels.region?1:camera.k<levels.local?1.4:camera.k<levels.detail?2:2.8;
     if(satellite){base.strokeStyle='#0b1216a0';base.lineWidth=thick+2.4;base.stroke();}
     base.strokeStyle=satellite?'#f4f7f8':colors.rail;base.lineWidth=thick;base.stroke();
+    // Close up, the lines show their sleepers.
+    if(!satellite&&camera.k>=levels.detail){base.setLineDash([1.3,6]);base.lineCap='butt';base.lineWidth=7;base.globalAlpha=.55;base.stroke();base.setLineDash([]);base.globalAlpha=1;}
     const limit=camera.k<levels.region?40:camera.k<levels.local?260:places.length,radius=camera.k<levels.local?1.8:camera.k<levels.detail?2.6:3.6;
     base.beginPath();
     for(let i=0;i<Math.min(limit,places.length);i++){
       const p=places[i];
       if(p.x<west||p.x>east||p.y<south||p.y>north)continue;
-      const [px,py]=toScreen(p.x,p.y);base.moveTo(px+radius,py);base.arc(px,py,radius,0,Math.PI*2);
+      const [px,py]=toScreen(p.x,p.y),r=radius+(i<14?1.1:0);base.moveTo(px+r,py);base.arc(px,py,r,0,Math.PI*2);
     }
     base.fillStyle=satellite?'#ffffff':colors.land;base.fill();base.strokeStyle=satellite?'#0b1216':colors.dot;base.lineWidth=1.3;base.stroke();
     if(satellite)drawTiles(west,east,south,north);
@@ -198,12 +219,18 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     target.quadraticCurveTo(...at(l,-b),...at(l,0));target.quadraticCurveTo(...at(l,b),...at(l-b,b));
     target.lineTo(...at(-l,b));target.closePath();
   }
+  // The windscreen shows which way a train goes.
+  function screen(target,px,py,angle,length,breadth){
+    const c=Math.cos(angle),s=Math.sin(angle),l=length/2,b=breadth/2,at=(u,v)=>[px+u*c-v*s,py+u*s+v*c];
+    target.moveTo(...at(l-b*1.35,-b*.62));target.quadraticCurveTo(...at(l-b*.3,-b*.6),...at(l-b*.3,0));target.quadraticCurveTo(...at(l-b*.3,b*.6),...at(l-b*1.35,b*.62));target.closePath();
+  }
   const sizes={long:[12,5.4],regional:[9.5,5],suburban:[7.5,4.8]};
   function drawTrains(now,step){
     const far=camera.k<levels.region,grow=far?(width<720?.6:.72):camera.k<levels.local?.92:camera.k<levels.detail?1.2:1.7;
     const quick=calm.matches?1:step/170;
-    const target=selected?1:0;focus+=Math.max(-quick,Math.min(quick,target-focus));
-    let busy=Math.abs(focus-target)>.001,fastest=false;shown=[];badges=[];
+    const target=selected?1:0,shade=selected||trip||station?1:0;focus+=Math.max(-quick,Math.min(quick,target-focus));dim+=Math.max(-quick,Math.min(quick,shade-dim));
+    if(selected||focus<=0)ghost=null;
+    let busy=Math.abs(focus-target)>.001||Math.abs(dim-shade)>.001,fastest=false;shown=[];badges=[];
     // On opening, the trains appear in a wave from the middle of the country.
     const age=performance.now()-born,opening=born&&age<1250,[mx,my]=middle(),reach=Math.hypot(width,height)/2;
     if(opening)busy=true;
@@ -225,9 +252,9 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
         if(px<-20||py<-20||px>width+20||py>height+20)continue;
         if(!train.atPlatform)fastest=true;
         train.px=px;train.py=py;if(goal)shown.push(train);
-        (selected||trip||(station&&!callsAt(train))?faint:strong).push(train);
+        (selected||trip||(station?!callsAt(train):dim>0)?faint:strong).push(train);
       }
-      for(const [list,alpha] of [[faint,selected?1-.76*focus:.22],[strong,1]]){
+      for(const [list,alpha] of [[faint,1-.77*dim],[strong,1]]){
         if(!list.length)continue;
         ctx.globalAlpha=alphas[group]*alpha;ctx.beginPath();
         for(const train of list){
@@ -235,10 +262,11 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
           if(s<=0)continue;
           // From far away local trains are dots, so that all of them fit on the map.
           if(far&&group!=='long'){const r=(width<720?2.1:2.6)*s/grow;ctx.moveTo(train.px+r,train.py);ctx.arc(train.px,train.py,r,0,Math.PI*2);}
-          else capsule(ctx,train.px,train.py,train.angle,length*s,breadth*s);
+          else{capsule(ctx,train.px,train.py,train.angle,length*s,breadth*s);if(camera.k>=levels.detail)coaches(ctx,train,now,length*s,breadth*s,group==='long'?2:1);}
         }
         ctx.lineWidth=far?1.5:2.2;ctx.strokeStyle=satellite?'#0b1216':colors.casing;ctx.stroke();
         ctx.fillStyle=satellite?colors.bright[group]:colors[group];ctx.fill();
+        if(camera.k>=levels.local){ctx.beginPath();for(const train of list)screen(ctx,train.px,train.py,train.angle,length*grow*size(train),breadth*grow*size(train));ctx.fillStyle=satellite?'#0b1216':colors.casing;ctx.fill();}
         if(alpha!==1||opening)continue;
         const late=list.filter(t=>t.late>=3);
         if(late.length){
@@ -280,20 +308,23 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(late)ctx.fillText(late,left+a+5,top+12.5);
     ctx.restore();return box;
   }
+  // The route of a train just closed fades away instead of vanishing.
+  function letGo(){if(selected&&route)ghost=selected;selected=null;}
   function drawRoute(time){
-    if(!route||!selected)return false;
+    const shownTrain=selected??ghost;
+    if(!route||!shownTrain)return false;
     const progress=calm.matches?1:Math.min(1,(time-routeStart)/600),eased=1-(1-progress)**3;
-    const color=satellite?colors.bright[selected.group]:colors[selected.group];
-    const [x,y]=positionOf(selected,seconds()),here=toScreen(x,y),points=route.points.map(p=>toScreen(p[0],p[1]));
-    const cut=Math.min(points.length,Math.floor(selected.pos/3)+(selected.atPlatform?1:0));
+    const color=satellite?colors.bright[shownTrain.group]:colors[shownTrain.group];
+    const [x,y]=positionOf(shownTrain,seconds()),here=toScreen(x,y),points=route.points.map(p=>toScreen(p[0],p[1]));
+    const cut=Math.min(points.length,Math.floor(shownTrain.pos/3)+(shownTrain.atPlatform?1:0));
     // Follow the rails between stops; the current leg is split where the train is.
     const past=[points[0]],ahead=[here];
     for(let i=1;i<points.length;i++){
       const way=route.ways[i],leg=way?way.x.map((px,n)=>toScreen(px,way.y[n])):[points[i]];
       if(i<cut)past.push(...leg);
-      else if(i>cut||!way||selected.atPlatform)ahead.push(...leg);
+      else if(i>cut||!way||shownTrain.atPlatform)ahead.push(...leg);
       else{
-        const done=Math.max(0,Math.min(1,(seconds()+selected.offset-selected.start)/(selected.end-selected.start)))*way.along.at(-1);
+        const done=Math.max(0,Math.min(1,(seconds()+shownTrain.offset-shownTrain.start)/(shownTrain.end-shownTrain.start)))*way.along.at(-1);
         leg.forEach((p,n)=>(way.along[n]<done?past:ahead).push(p));
       }
     }
@@ -336,14 +367,28 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     });
     return progress<1;
   }
+  // The coaches behind the front of a train follow it round the curves of its line; the first ones wait until it has left.
+  function coaches(target,train,now,length,breadth,count){
+    const {way}=train,s=camera.k/1e6,gap=length+1.5;
+    if(!way||!train.pos)return;
+    const total=way.along.at(-1),front=(train.atPlatform?1:Math.max(0,Math.min(1,(now+train.offset-train.start)/(train.end-train.start))))*total;
+    for(let n=1;n<=count;n++){
+      const back=front-n*gap/s;
+      if(back<0)return;
+      const [x,y,angle]=sample(way,back/total),[px,py]=toScreen(x,y),c=Math.cos(angle),k=Math.sin(angle),at=(u,v)=>[px+u*c-v*k,py+u*k+v*c],l=length/2,b=breadth/2;
+      target.moveTo(...at(-l,-b));target.lineTo(...at(l,-b));target.lineTo(...at(l,b));target.lineTo(...at(-l,b));target.closePath();
+    }
+  }
   function drawSelected(){
     if(!selected)return;
     const [x,y,angle]=positionOf(selected,seconds()),[px,py]=toScreen(x,y),color=satellite?colors.bright[selected.group]:colors[selected.group];
     selected.px=px;selected.py=py;shown.push(selected);
     ctx.globalAlpha=.24*focus;ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,12+8*focus,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
-    const size=1.3+.6*focus;
-    ctx.beginPath();capsule(ctx,px,py,angle,12*size,5.6*size);
-    ctx.lineWidth=3;ctx.strokeStyle=satellite?'#fff':colors.casing;ctx.stroke();ctx.fillStyle=color;ctx.fill();
+    const size=1.3+.6*focus,many=camera.k>=levels.region?2:0;
+    ctx.beginPath();if(many)coaches(ctx,selected,seconds(),12*size,5.6*size,many);
+    capsule(ctx,px,py,angle,12*size,5.6*size);
+    ctx.lineJoin='round';ctx.lineWidth=3.4;ctx.strokeStyle=satellite?'#fff':colors.casing;ctx.stroke();ctx.fillStyle=color;ctx.fill();
+    ctx.beginPath();screen(ctx,px,py,angle,12*size,5.6*size);ctx.fillStyle=satellite?'#0b1216':colors.casing;ctx.fill();
   }
   function drawLabels(step){
     const wanted=new Map(labels.map(l=>[l.place.name,l])),quick=calm.matches?1:step/160;
@@ -375,7 +420,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(document.hidden||!width)return;
     const step=Math.min(60,time-lastFrame||16);lastFrame=time;
     if(flight){
-      const t=Math.min(1,(time-flight.start)/flight.duration),e=t<.5?4*t**3:1-(-2*t+2)**3/2,{from,to}=flight;
+      const t=Math.min(1,(time-flight.start)/flight.duration),e=flight.soft?1-(1-t)**3:t<.5?4*t**3:1-(-2*t+2)**3/2,{from,to}=flight;
       // Zoom moves evenly on a logarithmic scale; the centre follows what is seen on screen.
       camera.k=from.k*(to.k/from.k)**e;
       const p=Math.abs(to.k-from.k)<1e-6*from.k?e:(1/from.k-1/camera.k)/(1/from.k-1/to.k);
@@ -477,8 +522,8 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   }
   function zoomBy(factor,px,py){
     if(px===undefined)[px,py]=middle();
-    const k=Math.max(minimum(),Math.min(maximum(),camera.k*factor)),[wx,wy]=toWorld(px,py);
-    touched();flyTo(follow&&selected?aim(...positionOf(selected,seconds()).slice(0,2),k):{k,x:wx-(px-width/2)*1e6/k,y:wy+(py-height/2)*1e6/k},260);
+    const k=Math.max(minimum(),Math.min(maximum(),(flight?.to.k??camera.k)*factor)),[wx,wy]=toWorld(px,py);
+    touched();flyTo(follow&&selected?aim(...positionOf(selected,seconds()).slice(0,2),k):{k,x:wx-(px-width/2)*1e6/k,y:wy+(py-height/2)*1e6/k},320,true);
   }
   area.addEventListener('pointerdown',event=>{
     if(event.button!==0)return;
@@ -597,7 +642,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
           if(!stops.length)stops.push([...points[0],0]);
           length+=along.at(-1);stops.push([...points.at(-1),length]);legs.push({group,points,along});
         }
-        trip={id:journey.id,legs,stops,names,length};tripStart=performance.now();selected=null;station=null;follow=false;
+        trip={id:journey.id,legs,stops,names,length};tripStart=performance.now();letGo();station=null;follow=false;
         const xs=legs.flatMap(l=>l.points.map(p=>p[0])),ys=legs.flatMap(l=>l.points.map(p=>p[1]));
         let west=Infinity,east=-Infinity,south=Infinity,north=-Infinity;for(const x of xs){west=Math.min(west,x);east=Math.max(east,x);}for(const y of ys){south=Math.min(south,y);north=Math.max(north,y);}
         const k=Math.min(levels.detail,(width-free.left-free.right-90)*1e6/Math.max(1,east-west),(height-free.top-free.bottom-90)*1e6/Math.max(1,north-south));
@@ -606,7 +651,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       wake();
     },
     selectStation(place){
-      const left=follow;selected=null;follow=false;station=place;drawn=null;if(left)onMove?.({moved,follow});
+      const left=follow;letGo();follow=false;station=place;drawn=null;if(left)onMove?.({moved,follow});
       if(place)reveal(place.x,place.y,levels.local*1.3);
       wake();
     },
