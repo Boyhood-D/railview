@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0
+
+- A small train pulls in beside “où allons-nous ?” when the start page opens, then stops there. It does not move when animations are reduced.
+- Each time you choose another train, the map goes to it, even when it was already in view. While you follow a train, the follow passes to the new one. A train that is not running shows its station: where it will leave, or where it stopped.
+- Turning a large tablet, or resizing the window, no longer sends the map back to the open station.
+
 ## 0.13.1
 
 - A simpler start page: the train on its platform is gone, and the greeting is much larger. Then come the search and the number of trains running.
