@@ -10,6 +10,13 @@
 - With a mouse, the buttons of the map lean towards it and a soft light follows it in the panels.
 - The picture of the satellite view is the one of the plan, in colour.
 - The version and its date are written at the very bottom of the settings.
+- Every page was gone through with tests at phone and computer sizes, and about thirty defects are gone. Among them:
+  - what you type stays in the search when the timetable arrives late, and touching the field raises a lowered panel;
+  - a date can be typed on the keyboard, and the list keeps its place when the window changes width;
+  - a train opened from a journey no longer leaves an empty panel behind, and a shared link finds a train that has not left yet;
+  - every Swiss station can be searched at any hour, also at night;
+  - the name of the train under the mouse shows at every zoom, and short messages no longer cover the title.
+- Less work for the device: following a train takes less than half as much, each letter typed in the search about a third less, and Favourites open with shorter pauses.
 
 ## 0.11.0
 
