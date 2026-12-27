@@ -16,7 +16,7 @@ function wheels(list){return list.map(x=>`<circle cx="${x}" cy="57" r="5" fill="
 const pairs=list=>list.flatMap(x=>[x-7,x+7]);
 const pantograph=(x,top)=>`<path d="M${x} ${top}l-9-5 9-4M${x-9} ${Math.max(2,top-9.5)}h18" fill="none" stroke="var(--art-line)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 function lettering(marks=[]){
-  return marks.map(([text,x,y,size,color,more=''])=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="700" font-family="system-ui,sans-serif" fill="${color}"${more}>${text}</text>`).join('');
+  return marks.map(([text,x,y,size,color,more=''])=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="700" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" fill="${color}"${more}>${text}</text>`).join('');
 }
 // The colours of a side from the roof down: roof, window zone, lower half, sill, and any extra lines.
 function paint(t,top,end){

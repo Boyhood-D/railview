@@ -39,6 +39,15 @@ Nothing is sent while the page is hidden. After an error, the page waits from 30
 
 `web/journeys.js` reads every ride of the next twelve hours in order of time, once forwards for the earliest arrival and once backwards for the latest departure. Changing trains takes three minutes, or four to seven in the large stations. Stations less than 450 metres apart are linked by a walk. These times are estimates, not official ones. A journey found in the timetable is then checked against the known delays.
 
+## Coaches and crowding
+
+`npm run trains` adds two kinds of files to the timetable. The site build runs it after `npm run data`; when a source does not answer, its display is left out and the timetable is still published.
+
+- `formation-<year>`: from [Jahresformation](https://data.sbb.ch/explore/dataset/jahresformation/) of SBB, the coaches planned for each train number. For each weekday, the composition of most weeks is kept, and only for trains whose times still agree within three minutes. Trains that depend on written lists of dates are left out. Until SBB publishes the list of the current timetable, the page names the year of the previous one.
+- `occupancy-<day>`: from the [occupancy forecast](https://data.opentransportdata.swiss/en/dataset/occupancy-forecast-json-dataset), the expected level in first and second class on each section, for yesterday and the next days. Nothing is published for single coaches. These files are not kept in the repository.
+
+Seats, bikes, wheelchair spaces and restaurants come from the [rolling stock list](https://data.sbb.ch/explore/dataset/rollmaterial/) of SBB and are kept in `scripts/rolling-stock.mjs`. No open list gives the toilets. They are shown for the Giruno, IC2000, ICN (step-free one only) and Railjet from [Stadler](https://www.stadlerrail.com/api/docs/x/dbe2419389/smile_sbb_de.pdf) and Wikipedia, as a total for each set of RABe 511 and RABe 512 ([Stadler](https://stadlerrail.com/api/docs/x/1d848c9523/kiss_sbb-ir-2021_de.pdf)), and as not published for the others.
+
 ## Offline copy
 
 `web/sw.js` stores one whole publication on the device: the page, its scripts, the map and the timetable. It is replaced only when a new one is complete.
