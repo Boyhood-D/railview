@@ -37,7 +37,7 @@ const map=createMap({
 const sheet=createSheet({onChange:free=>map.setFree(free)});
 const live=createLive({sessions:()=>sessions,wanted:liveJobs,onChange:()=>update()});
 const settings=window.railviewSettings;
-const pages=createPages({rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,sessions:()=>sessions,place:name=>byName.get(name),editions:()=>editions,
+const pages=createPages({problem:()=>problem,rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,sessions:()=>sessions,place:name=>byName.get(name),editions:()=>editions,
   loadSessions:(targets,used)=>loadSessions(targets,used),loadNumber,routeChanged(){history.replaceState(history.state,'',hashOf(view));update(false);live.now();}});
 
 // A short message --------------------------------------------------------------------------------
@@ -329,7 +329,7 @@ function drawStatus(){
   text($('status-share'),problem?'':offline&&sessions.length?'horaire prévu':count?count+' trains sur '+trains.length:'');
 }
 function update(recalculate=true){
-  if(!network)return;
+  if(!network){drawStatus();if(view.name==='plan')pages.drawPlan(timeNow());return;}
   const now=timeNow();
   for(const session of sessions)session.offset=offsetOf(now.day,session.day);
   if(recalculate){
@@ -345,7 +345,7 @@ function update(recalculate=true){
   else if(view.name==='search')drawResults();
   else if(view.name==='station')drawStation(now);
   else if(view.name==='train')drawTrain(now);
-  else if(!editions.length)return;
+  else if(!editions.length&&!(problem&&view.name==='plan'))return;
   else if(view.name==='plan')pages.drawPlan(now);
   else if(view.name==='favourites')pages.drawFavourites(now);
   else if(view.name==='journey')pages.drawJourney(now,view.key);
@@ -366,7 +366,7 @@ function liveJobs(){
   // The round continues, a little slower, behind a train or a station: a known delay is kept for eight minutes only.
   // The most useful boards come first and faster, so delays show soon after opening.
   if(Date.now()-watchedAt>5*60e3&&trains.length){watched=watchList(trains,timeNow().seconds);watchedAt=Date.now();}
-  if(Date.now()-rotationTime>(rotation<30?2.5e3:close?12e3:10e3)){rotationTime=Date.now();rotation++;for(const number of watched)jobs.push({id:'s'+number,station:number,every:280});}
+  if(Date.now()-rotationTime>(rotation<30?2.5e3:10e3+(close?2.5e3:0)+(['train','station'].includes(view.name)?2.5e3:0))){rotationTime=Date.now();rotation++;for(const number of watched)jobs.push({id:'s'+number,station:number,every:280});}
   return jobs;
 }
 
@@ -458,7 +458,7 @@ async function start(){
       for(const {year,buckets} of targetsFor(timeNow(),editions))for(const name of ['index-'+year,'paths-'+year,...buckets.map(b=>'trips-'+year+'-'+b)])loadFile(name).catch(()=>{});
     }).catch(()=>{});
     network=decodeNetwork(await loadFile('network'));
-  }catch{problem='Carte indisponible, nouvel essai…';drawStatus();openPage();setTimeout(start,5000);return;}
+  }catch{problem='Carte indisponible, nouvel essai…';update();openPage();setTimeout(start,5000);return;}
   problem='';border=createBorder(network.border);map.setNetwork(network);drawStatus();
   const first=tick();openPage(first);
   await first;setInterval(tick,3000);
@@ -542,9 +542,11 @@ for(const b of document.querySelectorAll('[data-switch]'))b.addEventListener('cl
 $('awake').hidden=!('wakeLock' in navigator);
 // Erasing asks for a second tap. Only what belongs to this site goes: the address is shared with other pages.
 let erasing=0;
+// Another open tab still holds the old lists: it starts again too, so they do not come back.
+addEventListener('storage',({key,newValue})=>{if(key==='railview-erased'&&newValue)location.reload();});
 $('erase').addEventListener('click',()=>{
   if(!erasing){text($('erase'),'Confirmer l’effacement');erasing=setTimeout(()=>{erasing=0;text($('erase'),'Effacer mes données');},5000);return;}
-  try{for(const key of Object.keys(localStorage))if(key.startsWith('railview-'))localStorage.removeItem(key);}catch{}
+  try{for(const key of Object.keys(localStorage))if(key.startsWith('railview-'))localStorage.removeItem(key);localStorage.setItem('railview-erased','1');localStorage.removeItem('railview-erased');}catch{}
   history.replaceState(null,'',location.pathname);location.reload();
 });
 addEventListener('themechange',()=>{applyColors();drawOptions();});

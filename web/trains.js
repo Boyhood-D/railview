@@ -26,8 +26,8 @@ export function clock(value){
 export function countdown(seconds){
   const minutes=Math.floor(seconds/60);
   if(minutes<1)return 'maintenant';
-  if(minutes<60)return minutes+' min';
-  return Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0');
+  if(minutes<60)return minutes+'\u00a0min';
+  return Math.floor(minutes/60)+'\u00a0h\u00a0'+String(minutes%60).padStart(2,'0');
 }
 export function runs(services,id,day){
   const [first,last,mask,exceptions]=services[id];

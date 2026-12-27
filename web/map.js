@@ -606,7 +606,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       wake();
     },
     selectStation(place){
-      selected=null;follow=false;station=place;drawn=null;
+      const left=follow;selected=null;follow=false;station=place;drawn=null;if(left)onMove?.({moved,follow});
       if(place)reveal(place.x,place.y,levels.local*1.3);
       wake();
     },
