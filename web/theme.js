@@ -26,5 +26,16 @@
   // The opening animation hides the page only while scripts run, and never for more than a few seconds.
   const root=document.documentElement;
   if(settings.opening==='on')root.classList.add('opening');
-  setTimeout(()=>root.classList.remove('opening'),12000);
+  // A page prepared in advance or opened in a background tab waits to be seen before it starts.
+  window.railviewSeen=new Promise(done=>{
+    const seen=()=>{
+      if(document.visibilityState!=='visible')return;
+      document.removeEventListener('visibilitychange',seen);
+      const waited=root.classList.contains('unseen');
+      root.classList.remove('unseen');setTimeout(()=>root.classList.remove('opening'),12000);
+      done(waited?performance.now():null);
+    };
+    if(document.visibilityState!=='visible')root.classList.add('unseen');
+    document.addEventListener('visibilitychange',seen);seen();
+  });
 })();
