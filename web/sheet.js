@@ -29,8 +29,8 @@ export function createSheet({onChange}){
     moving=requestAnimationFrame(step);
   }
   function tell(){
-    const box=panel.getBoundingClientRect();
-    if(!isSheet()){onChange({left:box.right+8,top:54,right:64,bottom:16});return;}
+    // Its place without the entrance animation.
+    if(!isSheet()){onChange({left:panel.offsetLeft+panel.offsetWidth+8,top:54,right:64,bottom:16});return;}
     const covered=height()-Math.max(offsets()[stop],offsets().half);
     onChange({left:8,top:56,right:8,bottom:covered+16});
   }
