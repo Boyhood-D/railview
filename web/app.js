@@ -383,9 +383,10 @@ let opened=false;
 async function openPage(ready){
   if(opened)return;
   opened=true;
-  // The full drawing plays once per visit; a reload is shorter. A slow timetable never holds the map back.
-  let seen=false;try{seen=Boolean(sessionStorage.getItem('railview-seen'));sessionStorage.setItem('railview-seen','1');}catch{}
-  await Promise.all([Promise.race([ready,wait(4000)]),wait(calm.matches?0:Math.max(0,(seen?1200:2800)-performance.now()))]);
+  // The train always finishes its way under the name, counted from the moment the page appeared, however late that was.
+  // A slow timetable never holds the map back.
+  const appeared=performance.getEntriesByName('first-contentful-paint')[0]?.startTime??performance.now();
+  await Promise.all([Promise.race([ready,wait(4500)]),wait(calm.matches?0:Math.max(0,appeared+4100-performance.now()))]);
   const intro=$('intro'),drawing=$('intro-map'),late=!opening();
   document.documentElement.classList.remove('opening');
   // What waited behind the opening: the number that counts up, and the focus of a shared link.
