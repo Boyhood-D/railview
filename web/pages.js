@@ -1,0 +1,289 @@
+// The Trajet and Favoris tabs: journeys between two stations, and everything the visitor keeps.
+import {$,button,fill,icon,make,pill,store,stored,text} from './dom.js';
+import {changeTime,createPlanner,expect,nextRun} from './journeys.js';
+import {clock,countdown,departures,momentOf,offsetOf,targetsFor,timeNow} from './trains.js';
+
+const AHEAD=12*3600,LIMIT=50;
+const icons={up:'M6 15l6-6 6 6',down:'M6 9l6 6 6-6',remove:'M6 7h12M10 7V5h4v2M8 7l1 12h6l1-12',swap:'M8 4v15M4.5 15.5 8 19l3.5-3.5M16 20V5M12.5 8.5 16 5l3.5 3.5'};
+const isText=value=>typeof value==='string'&&value.length>0&&value.length<=120;
+const label=value=>typeof value==='string'?value.slice(0,30):'';
+// What an older version or another page left in the storage is checked before use.
+const list=(key,check,read)=>{const value=stored(key,[]);return Array.isArray(value)?value.filter(v=>v&&check(v)).map(read).slice(0,LIMIT):[];};
+const unique=(values,keyOf)=>[...new Map(values.map(v=>[keyOf(v),v])).values()];
+const isRoute=r=>isText(r.from)&&isText(r.to)&&r.from!==r.to,routeKey=r=>r.from+'|'+r.to,trainKey=t=>[t.line,t.number,t.at].join('|');
+const plural=(n,word)=>n+' '+word+(n>1?'s':'');
+const lasting=seconds=>seconds<3600?Math.round(seconds/60)+' min':Math.floor(seconds/3600)+' h '+String(Math.round(seconds/60)%60).padStart(2,'0');
+const dayName=(day,today)=>{
+  const days=(Date.parse(day)-Date.parse(today))/86400000;
+  return days===0?'aujourd’hui':days===1?'demain':new Intl.DateTimeFormat('fr-CH',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(Date.parse(day));
+};
+
+export function createPages(app){
+  let stations=unique(list('favourites',isText,v=>v),v=>v),routes=unique(list('routes',isRoute,({from,to,label:l})=>({from,to,label:label(l)})),routeKey);
+  let saved=unique(list('trains',t=>isText(t.line)&&Number.isInteger(t.number)&&isText(t.at)&&isText(t.to)&&Number.isInteger(t.time)&&t.time>=0&&t.time<172800,({line,number,at,to,time,label:l})=>({line,number,at,to,time,label:label(l)})),trainKey);
+  let recent=unique(list('recent',isRoute,({from,to})=>({from,to})),routeKey).slice(0,4);
+  const names=new Map(Object.entries(stored('labels',{})??{}).filter(([k,v])=>isText(k)&&isText(v)).slice(0,LIMIT).map(([k,v])=>[k,label(v)]));
+  const route={from:'',to:'',moment:null},journeys=new Map(),trains=new Map(),answers=new Map(),runs=new Map();
+  let wanted=5,editing=false;
+
+  // Timetable of the next twelve hours, kept for the present and for one other moment --------------------------
+  const planners=new Map();
+  function plannerFor(moment){
+    const targets=targetsFor(moment,app.editions(),AHEAD),key=moment.day+' '+targets.map(t=>t.day+':'+t.buckets).join('/');
+    let entry=planners.get(key);
+    if(entry?.failed&&Date.now()-entry.failed>5000){planners.delete(key);entry=null;}
+    if(!entry){
+      entry={files:new Set()};planners.set(key,entry);
+      while(planners.size>2)planners.delete(planners.keys().next().value);
+      app.loadSessions(targets,entry.files).then(sessions=>{entry.planner=createPlanner(sessions,moment.day);},()=>{entry.failed=Date.now();}).finally(app.refresh);
+    }else{planners.delete(key);planners.set(key,entry);}
+    return entry;
+  }
+  const cancelled=()=>new Set([...app.live()].filter(([,v])=>v.cancelled).map(([key])=>key));
+  // One answer a minute for each question: the page refreshes every three seconds.
+  function ask(from,to,moment,count){
+    const entry=plannerFor(moment);
+    if(!entry.planner)return {waiting:!entry.failed,failed:Boolean(entry.failed),list:[]};
+    const gone=cancelled(),key=[from,to].join('|'),stamp=[moment.day,Math.floor(moment.seconds/60),count,gone.size].join();
+    let answer=answers.get(key);
+    if(answer?.stamp!==stamp||answer.planner!==entry.planner){
+      answer={stamp,planner:entry.planner,list:entry.planner.search(from,to,Math.floor(moment.seconds/60)*60,{count,cancelled:gone})};
+      answers.delete(key);answers.set(key,answer);
+      if(answers.size>60)answers.delete(answers.keys().next().value);
+      for(const journey of answer.list)remember(journey);
+    }
+    return answer;
+  }
+  function remember(journey){
+    journeys.delete(journey.id);journeys.set(journey.id,journey);
+    for(const leg of journey.trains)trains.set(leg.key,leg.train);
+    if(journeys.size>200)journeys.delete(journeys.keys().next().value);
+  }
+
+  // Rows ---------------------------------------------------------------------------------------------------------
+  function journeyRow(journey,now){
+    const e=expect(journey,app.live()),from=now.seconds+offsetOf(now.day,journey.day),wait=e.departure-from,platform=e.trains[0].board.platform;
+    const note=e.problem==='cancelled'?'Train supprimé':e.problem==='missed'?'Changement manqué':e.tight?'Changement court':'';
+    const soon=wait<3600?countdown(wait):'',late=e.lateStart>0,arrives=e.late>0;
+    const signature=[e.departure,e.arrival,platform,note,soon,e.known].join();
+    return {signature,build:()=>button('journey'+(e.problem?' broken':''),[
+      make('span','times',[make('span','',[...(late?[make('time','old',clock(journey.departure))]:[]),make('time',late?'late':'',clock(e.departure)),make('i','arrow','→'),...(arrives?[make('time','old',clock(journey.arrival))]:[]),make('time',arrives?'late':'',clock(e.arrival))]),make('b','',lasting(e.arrival-e.departure))]),
+      make('span','lines',journey.trains.map(leg=>pill(leg.train.line))),
+      make('small',note?'late':'',[note||(journey.changes?plural(journey.changes,'changement'):'Direct'),platform?'voie '+platform:'',soon?(wait<60?'part maintenant':'dans '+soon):''].filter(Boolean).join(', '))
+    ],()=>app.open({name:'journey',key:journey.id}))};
+  }
+
+  // Trajet -------------------------------------------------------------------------------------------------------
+  const moment=()=>route.moment??timeNow();
+  function setRoute(from,to){
+    route.from=from;route.to=to;wanted=5;
+    if(from&&to){recent=unique([{from,to},...recent],routeKey).slice(0,4);store('recent',recent);}
+  }
+  function choose(end,name){
+    const other=end==='from'?'to':'from';
+    // Choosing the station of the other end turns the journey round.
+    const swapped=route[other]===name?route[end]:route[other];
+    if(end==='from')setRoute(name,swapped);else setRoute(swapped,name);
+  }
+  function drawPlan(now){
+    for(const end of ['from','to']){text($('plan-'+end),route[end]||(end==='from'?'Choisir le départ':'Choisir l’arrivée'));$('plan-'+end).classList.toggle('blank',!route[end]);}
+    const complete=Boolean(route.from&&route.to),kept=routes.some(r=>routeKey(r)===routeKey(route));
+    $('plan-keep').hidden=!complete;mark($('plan-keep'),kept,'ce trajet');
+    for(const b of document.querySelectorAll('[data-when]'))b.setAttribute('aria-pressed',(b.dataset.when==='later')===Boolean(route.moment));
+    $('plan-moment').hidden=!route.moment;
+    const answer=complete?ask(route.from,route.to,moment(),wanted):{list:[]};
+    fill($('journeys'),answer.list,j=>j.id,j=>journeyRow(j,now));
+    $('later').hidden=answer.list.length<wanted||wanted>=30;
+    text($('plan-day'),answer.list.length&&route.moment?'Départs '+dayName(route.moment.day,now.day):'');$('plan-day').hidden=!$('plan-day').textContent;
+    $('plan-empty').hidden=!complete||answer.list.length>0;
+    text($('plan-empty'),answer.waiting?'Recherche des trajets…':answer.failed?(navigator.onLine?'Horaires indisponibles, nouvel essai…':'Cet horaire n’est pas encore sur votre appareil. Il se chargera avec une connexion.'):'Aucun trajet en train trouvé dans les 12 heures. Essayez une autre heure.');
+    const earlier=complete?[]:unique([...routes,...recent],routeKey).slice(0,6);
+    $('recent-block').hidden=!earlier.length;
+    fill($('recent'),earlier,routeKey,r=>({signature:'',build:()=>button('',[make('i','sign'),make('span','text',[make('strong','',r.to),make('small','','depuis '+r.from)])],()=>{setRoute(r.from,r.to);app.routeChanged();})}));
+  }
+  function mark(element,on,what){element.setAttribute('aria-pressed',on);element.setAttribute('aria-label',on?'Retirer '+what+' des favoris':'Ajouter '+what+' aux favoris');}
+
+  function drawJourney(now,id){
+    const journey=journeys.get(id);
+    if(!journey)return;
+    const e=expect(journey,app.live()),from=now.seconds+offsetOf(now.day,journey.day),wait=e.departure-from;
+    text($('journey-title'),journey.from+' → '+journey.to);
+    mark($('journey-keep'),routes.some(r=>routeKey(r)===routeKey(journey)),'ce trajet');
+    text($('journey-times'),clock(e.departure)+' → '+clock(e.arrival));
+    const day=momentOf(journey.day,0).day;
+    text($('journey-about'),[lasting(e.arrival-e.departure),journey.changes?plural(journey.changes,'changement'):'direct',from>=e.arrival?'terminé':from>=e.departure?'en route':wait<12*3600&&day===now.day?(wait<60?'part maintenant':'dans '+countdown(wait)):dayName(day,now.day)].join(', '));
+    const status=e.problem==='cancelled'?'Un train de ce trajet est supprimé.':e.problem==='missed'?'Avec les retards actuels, un changement n’est plus possible.':e.tight?'Un changement est plus court que d’habitude.':e.known?(e.late>0?'En direct : arrivée '+e.late+' min plus tard.':'En direct : à l’heure.'):'Horaire prévu, pas de donnée en direct pour l’instant.';
+    text($('journey-status'),status);$('journey-status').className='freshness '+(e.problem||e.tight||e.late>0?'late':e.known?'good':'');
+    const parts=[];
+    journey.legs.forEach((leg,n)=>{
+      if(leg.walk){parts.push({key:'w'+n,walk:leg});return;}
+      const train=e.trains.find(t=>t.leg===leg);
+      if(train.gap!==null)parts.push({key:'c'+n,change:train});
+      parts.push({key:'t'+n,train});
+    });
+    fill($('legs'),parts,p=>id+p.key,({walk,change,train})=>{
+      if(walk)return {signature:'',build:()=>make('p','between','À pied jusqu’à '+walk.to+', '+walk.seconds/60+' min')};
+      if(change){
+        const minutes=Math.floor(change.gap/60),state=change.missed?'missed':change.tight?'tight':'';
+        return {signature:minutes+state,build:()=>make('p','between '+(state?'late':''),change.missed?'Changement manqué à '+change.leg.from:minutes+' min pour changer'+(change.walk?', marche comprise':' à '+change.leg.from))};
+      }
+      const {leg,departure,arrival,board,leave}=train,stops=(leg.end-leg.start)/3-1;
+      const stop=(name,time,planned,track)=>make('span','stop',[make('span','at',[...(time>planned?[make('time','old',clock(planned))]:[]),make('time',time>planned?'late':'',clock(time))]),make('strong','',name),make('small',track.changed?'late':'',track.platform?'Voie '+track.platform+(track.changed?', changée':''):'')]);
+      return {signature:[departure,arrival,board.platform,leave.platform,train.cancelled].join(),build:()=>{
+        const row=button('leg-card '+leg.train.group+'-way'+(train.cancelled?' cancelled':''),[stop(leg.from,departure,leg.departure,board),
+          make('span','ride',[pill(leg.train.line),make('small',train.cancelled?'late':'',train.cancelled?'Train supprimé':'direction '+leg.train.destination+', '+(stops?plural(stops,'arrêt'):'sans arrêt'))]),stop(leg.to,arrival,leg.arrival,leave)],()=>app.open({name:'train',key:leg.key,at:leg.from}));
+        return row;
+      }};
+    });
+    // When the plan breaks: how to go on from there.
+    let others=[];
+    if(e.stuck){
+      const at=e.stuck.leg.from,before=e.trains[e.trains.indexOf(e.stuck)-1],start=Math.max(from,before?before.arrival+changeTime(at):from);
+      others=ask(at,journey.to,momentOf(journey.day,start),3).list.filter(j=>j.id!==id);
+      text($('rescue-title'),'Prochains trajets depuis '+at);
+    }
+    $('rescue-block').hidden=!others.length;fill($('rescue'),others,j=>j.id,j=>journeyRow(j,now));
+  }
+
+  // Favoris --------------------------------------------------------------------------------------------------------
+  const keepAll=()=>{store('favourites',stations);store('routes',routes);store('trains',saved);store('labels',Object.fromEntries([...names].filter(([name,value])=>value&&stations.includes(name))));};
+  function editRow(title,value,index,length,{rename,move,remove}){
+    const field=make('input');field.type='text';field.maxLength=30;field.value=value;field.placeholder=title;field.setAttribute('aria-label','Nom pour '+title);
+    field.addEventListener('input',()=>{rename(field.value.trim());keepAll();});
+    field.addEventListener('keydown',event=>{if(event.key==='Enter')field.blur();});
+    const tool=(name,path,action,off)=>{const b=button('icon',icon(path),action);b.setAttribute('aria-label',name+' '+title);b.disabled=off;return b;};
+    return make('div','edit',[field,tool('Monter',icons.up,()=>{move(-1);keepAll();app.refresh();},index===0),tool('Descendre',icons.down,()=>{move(1);keepAll();app.refresh();},index===length-1),tool('Retirer',icons.remove,()=>{remove();keepAll();app.refresh();app.toast(title+' : retiré des favoris.');})]);
+  }
+  const shift=(values,index,by)=>{const [item]=values.splice(index,1);values.splice(index+by,0,item);};
+  function stationCard(name,index,now){
+    if(editing)return {signature:'edit'+index+'/'+stations.length,build:()=>editRow(name,names.get(name)??'',index,stations.length,{rename:v=>names.set(name,v),move:by=>shift(stations,index,by),remove:()=>stations.splice(index,1)})};
+    const live=app.live(),sessions=app.sessions(),take=ahead=>departures(sessions,now,name,live,{limit:12,ahead}).filter(d=>!d.live?.cancelled).sort((a,b)=>a.expected-b.expected).slice(0,3);
+    let next=take(5400);if(next.length<3)next=take(6*3600);
+    const rows=next.map(d=>[d,app.departureRow(d,now,name)]),given=names.get(name);
+    return {signature:given+rows.map(([d,row])=>d.key+row.signature).join('/'),build:()=>[button('card-head',[make('i','sign'),make('span','text',[make('strong','',given||name),...(given?[make('small','',name)]:[])]),icon('M9 6l6 6-6 6')],()=>app.open({name:'station',station:name})),
+      ...(rows.length?rows.map(([,row])=>row.build()):[make('p','quiet-note',sessions.length?'Aucun départ prévu dans les prochaines heures.':'Chargement des horaires…')])]};
+  }
+  function routeCard(r,index,now){
+    const title=r.from+' → '+r.to;
+    if(editing)return {signature:'edit'+index+'/'+routes.length,build:()=>editRow(title,r.label,index,routes.length,{rename:v=>{r.label=v;},move:by=>shift(routes,index,by),remove:()=>routes.splice(index,1)})};
+    const answer=ask(r.from,r.to,now,3),rows=answer.list.slice(0,2).map(j=>[j,journeyRow(j,now)]);
+    return {signature:title+r.label+rows.map(([j,row])=>j.id+row.signature).join('/')+answer.waiting,build:()=>{
+      const turn=button('icon',icon(icons.swap),()=>{
+        const twin=routes.find(o=>o!==r&&o.from===r.to&&o.to===r.from);
+        if(twin){app.toast('Le trajet inverse est déjà dans vos favoris.');return;}
+        [r.from,r.to]=[r.to,r.from];keepAll();app.refresh();
+      });
+      turn.setAttribute('aria-label','Inverser le trajet '+title);
+      return [make('div','card-top',[button('card-head',make('span','text',[make('strong','',r.label||title),...(r.label?[make('small','',title)]:[])]),()=>{route.moment=null;setRoute(r.from,r.to);app.open({name:'plan'});}),turn]),
+        ...(rows.length?rows.map(([,row])=>row.build()):[make('p','quiet-note',answer.waiting?'Recherche des trajets…':answer.failed?'Horaires indisponibles.':'Aucun trajet dans les 12 heures.')])];
+    }};
+  }
+  // The trips with the number of a saved train: only the file of its time of the day is read.
+  function runOf(t,now){
+    const key=trainKey(t),minute=now.day+Math.floor(now.seconds/60);
+    let entry=runs.get(key);
+    if(!entry||(entry.failed&&Date.now()-entry.failed>5000)){
+      entry={files:new Set()};runs.set(key,entry);
+      const edition=app.editions().find(e=>now.day<=e.last&&now.day>=e.first);
+      if(!edition){entry.failed=Date.now();return entry;}
+      entry.edition=edition;
+      app.loadNumber(edition.year,Math.floor(t.time/21600),t.number,t.line,entry.files).then(found=>{Object.assign(entry,found);},()=>{entry.failed=Date.now();}).finally(app.refresh);
+    }
+    if(entry.rows&&entry.minute!==minute){
+      entry.minute=minute;entry.next=nextRun(entry.rows,entry.index,t.at,now,entry.edition);
+      if(entry.next)trains.set(entry.next.train.key,entry.next.train);
+    }
+    return entry;
+  }
+  function trainCard(t,index,now){
+    const title=t.line+' vers '+t.to;
+    if(editing)return {signature:'edit'+index+'/'+saved.length,build:()=>editRow(title,t.label,index,saved.length,{rename:v=>{t.label=v;},move:by=>shift(saved,index,by),remove:()=>saved.splice(index,1)})};
+    const entry=runOf(t,now),next=entry.next;
+    let when='',due=[],track='',delay='';
+    if(next){
+      const {train,start}=next,known=app.live().get(train.key),times=known?.calls??train.calls,time=times[start+2]-train.offset,late=Math.round((times[start+2]-train.calls[start+2])/60);
+      const station=train.index.stations[train.calls[start]],platform=known?.platforms?.[station[0]]||station[3];
+      const off=time<=now.seconds;
+      when=off?'en route':dayName(train.day,now.day);track=platform&&!off?', voie '+platform:'';delay=known?.cancelled?'supprimé':late>0?'+'+late+' min':known?'à l’heure':when;
+      due=[make('time',late>0?'late':'',clock(times[start+2])),make('small',known?.cancelled||late>0?'late':known?'good':'',delay)];
+      if(known&&when!=='aujourd’hui')track+=', '+when;
+    }
+    return {signature:[t.label,next?.train.key,due.map(d=>d.textContent),track,delay,Boolean(entry.rows)].join(),build:()=>button('',[pill(t.line),make('span','text',[make('strong','',t.label||t.to),make('small','','de '+t.at+(t.label?' vers '+t.to:'')+(next?track:entry.rows?', aucun départ ces 14 prochains jours':''))]),make('span','due',due)],
+      ()=>next?app.open({name:'train',key:next.train.key,at:t.at}):app.toast('Ce train ne circule pas ces prochains jours.'))};
+  }
+  function drawFavourites(now){
+    const total=stations.length+routes.length+saved.length;
+    if(!total)editing=false;
+    $('favourites-empty').hidden=total>0;$('edit').hidden=!total;text($('edit'),editing?'Terminé':'Modifier');$('edit').setAttribute('aria-pressed',editing);
+    $('my-routes-block').hidden=!routes.length;$('my-stations-block').hidden=!stations.length;$('my-trains-block').hidden=!saved.length;
+    fill($('my-routes'),routes.map((r,i)=>[r,i]),([r])=>editing?r:r,([r,i])=>routeCard(r,i,now));
+    fill($('my-stations'),stations.map((s,i)=>[s,i]),([s])=>s,([s,i])=>stationCard(s,i,now));
+    fill($('my-trains'),saved.map((t,i)=>[t,i]),([t])=>trainKey(t),([t,i])=>trainCard(t,i,now));
+  }
+  function toggle(values,item,keyOf,name){
+    const at=values.findIndex(v=>keyOf(v)===keyOf(item));
+    if(at<0&&values.length>=LIMIT){app.toast('Vos favoris sont pleins. Retirez-en un d’abord.');return false;}
+    if(at<0)values.push(item);else values.splice(at,1);
+    keepAll();app.toast(name+(at<0?' : ajouté aux favoris.':' : retiré des favoris.'));return at<0;
+  }
+  const toggleRoute=({from,to})=>toggle(routes,{from,to,label:''},routeKey,from+' → '+to);
+
+  // Controls -------------------------------------------------------------------------------------------------------
+  $('plan-from-button').addEventListener('click',()=>app.open({name:'search',pick:'from'}));
+  $('plan-to-button').addEventListener('click',()=>app.open({name:'search',pick:'to'}));
+  $('plan-swap').addEventListener('click',()=>{setRoute(route.to,route.from);app.routeChanged();$('plan-swap').firstElementChild.animate(app.calm()?[]:[{transform:'rotate(0)'},{transform:'rotate(180deg)'}],{duration:320,easing:'cubic-bezier(.32,.72,0,1)'});});
+  const pop=element=>{if(!app.calm())element.animate([{transform:'scale(1)'},{transform:'scale(1.3)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});};
+  $('plan-keep').addEventListener('click',()=>{if(toggleRoute(route))pop($('plan-keep'));app.refresh();});
+  $('later').addEventListener('click',()=>{wanted+=5;app.refresh();});
+  $('edit').addEventListener('click',()=>{editing=!editing;app.refresh();});
+  $('empty-station').addEventListener('click',()=>app.open({name:'search'}));
+  $('empty-route').addEventListener('click',()=>app.open({name:'plan'}));
+  const field=$('plan-moment'),write=({day,seconds})=>day+'T'+clock(seconds);
+  for(const b of document.querySelectorAll('[data-when]'))b.addEventListener('click',()=>{
+    if(b.dataset.when==='now')route.moment=null;
+    else if(!route.moment){
+      const now=timeNow(),editions=app.editions();route.moment=momentOf(now.day,Math.floor(now.seconds/60)*60);field.value=write(route.moment);
+      if(editions.length){field.min=now.day+'T00:00';field.max=editions.at(-1).last+'T23:59';}
+    }
+    wanted=5;app.refresh();app.placeThumbs();
+  });
+  field.addEventListener('change',()=>{
+    const [,day,h,m]=field.value.match(/^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/)??[];
+    if(!day)return;
+    if(!app.editions().some(e=>day>=e.first&&day<=e.last)){app.toast('Aucun horaire pour cette date.');field.value=write(route.moment);return;}
+    route.moment=momentOf(day,h*3600+m*60);wanted=5;app.refresh();
+  });
+
+  return {
+    choose,setRoute,toggleRoute,pop,
+    route:()=>route,stations:()=>stations,isStation:name=>stations.includes(name),
+    toggleStation(name){return toggle(stations,name,v=>v,name);},
+    savedAt:(train,at)=>saved.some(t=>trainKey(t)===trainKey({...train,at})),
+    toggleTrain(train,at){
+      let i=0;while(i<train.calls.length-3&&train.index.stations[train.calls[i]][0]!==at)i+=3;
+      return toggle(saved,{line:train.line,number:train.number,at,to:train.destination,time:train.calls[i+2],label:''},trainKey,train.line+' de '+clock(train.calls[i+2]));
+    },
+    journey:id=>journeys.get(id),train:key=>trains.get(key),
+    drawPlan,drawJourney,drawFavourites,mark,
+    leave(){editing=false;},
+    // Files the open pages still need, so that they stay in memory.
+    files:()=>[...planners.values(),...runs.values()].flatMap(entry=>[...entry.files]),
+    // The site was published again: numbers of the old files mean nothing in the new ones.
+    forget(){planners.clear();answers.clear();runs.clear();journeys.clear();trains.clear();},
+    // Live questions of the open tab: the trains that leave soon, then the boards of the stations.
+    jobs(view,now){
+      const jobs=[],soon=(train,time,every)=>{const wait=time-now.seconds-offsetOf(now.day,train.day);if(train.number&&wait<2*3600&&train.calls.at(-1)-offsetOf(now.day,train.day)>now.seconds)jobs.push({id:'t'+train.key,train,every});};
+      const board=(name,every)=>{const place=app.place(name);if(place?.number)jobs.push({id:'s'+place.number,station:place.number,every,past:12});};
+      if(view.name==='journey')for(const leg of journeys.get(view.key)?.trains??[])soon(leg.train,leg.train.calls[leg.start+2],50);
+      if(view.name==='plan'&&route.from&&route.to){
+        if(!route.moment)board(route.from,90);
+        for(const journey of (answers.get(route.from+'|'+route.to)?.list??[]).slice(0,3))for(const leg of journey.trains)soon(leg.train,leg.train.calls[leg.start+2],150);
+      }
+      if(view.name==='favourites'){
+        for(const t of saved){const next=runs.get(trainKey(t))?.next;if(next)soon(next.train,next.train.calls[next.start+2],90);}
+        for(const name of new Set([...routes.map(r=>r.from),...stations].slice(0,12)))board(name,120);
+      }
+      return jobs;
+    }
+  };
+}

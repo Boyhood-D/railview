@@ -7,7 +7,7 @@ export function createSheet({onChange}){
   let stop='peek',offset=innerHeight,drag=null,moving=0,speed=0,top=0;
   const height=()=>panel.offsetHeight-40;
   function offsets(){
-    const full=height(),screen=innerHeight,safe=parseFloat(getComputedStyle(panel).scrollPaddingBottom)||0,peek=Math.min(182+safe,screen*.36);
+    const full=height(),screen=innerHeight,safe=parseFloat(getComputedStyle(panel).scrollPaddingBottom)||0,peek=Math.min(182+safe,screen*.42);
     return {full:0,half:Math.max(0,full-Math.max(peek+60,Math.round(screen*.54))),peek:full-peek};
   }
   function place(value){
