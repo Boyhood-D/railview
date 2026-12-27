@@ -1,11 +1,12 @@
 // The Trajet and Favoris tabs: journeys between two stations, and everything the visitor keeps.
 import {$,button,fill,fromPlace,icon,make,pill,store,stored,text} from './dom.js';
 import {changeTime,createPlanner,expect,nextRun} from './journeys.js';
-import {popIn} from './motion.js';
+import {curves,popIn} from './motion.js';
+import {carry} from './pointer.js';
 import {clock,countdown,departures,momentOf,offsetOf,targetsFor,timeNow} from './trains.js';
 
 const AHEAD=12*3600,LIMIT=50;
-const icons={up:'M6 15l6-6 6 6',down:'M6 9l6 6 6-6',remove:'M6 7h12M10 7V5h4v2M8 7l1 12h6l1-12',swap:'M8 4v15M4.5 15.5 8 19l3.5-3.5M16 20V5M12.5 8.5 16 5l3.5 3.5'};
+const icons={up:'M6 15l6-6 6 6',down:'M6 9l6 6 6-6',remove:'M6 7h12M10 7V5h4v2M8 7l1 12h6l1-12',carry:'M5 8.5h14M5 15.5h14',swap:'M8 4v15M4.5 15.5 8 19l3.5-3.5M16 20V5M12.5 8.5 16 5l3.5 3.5'};
 const isText=value=>typeof value==='string'&&value.length>0&&value.length<=120;
 const label=value=>typeof value==='string'?value.slice(0,30):'';
 // What an older version or another page left in the storage is checked before use.
@@ -33,7 +34,7 @@ export function createPages(app){
   let recent=unique(list('recent',isRoute,({from,to})=>({from,to})),routeKey).slice(0,4);
   const names=new Map(Object.entries(stored('labels',{})??{}).filter(([k,v])=>isText(k)&&isText(v)).slice(0,LIMIT).map(([k,v])=>[k,label(v)]));
   const route={from:'',to:'',moment:null},journeys=new Map(),trains=new Map(),answers=new Map(),runs=new Map();
-  let wanted=5,editing=false;
+  let wanted=5,editing=false,landing=null;
 
   // Timetable of the next twelve hours, kept for the present and for one other moment --------------------------
   const planners=new Map();
@@ -171,20 +172,33 @@ export function createPages(app){
 
   // Favoris --------------------------------------------------------------------------------------------------------
   const keepAll=()=>{store('favourites',stations);store('routes',routes);store('trains',saved);store('labels',Object.fromEntries([...names].filter(([name,value])=>value&&stations.includes(name))));};
-  function editRow(title,value,index,length,{rename,move,remove}){
+  function editRow(title,value,index,length,values,rename){
     const field=make('input');field.type='text';field.maxLength=30;field.value=value;field.placeholder=title;field.setAttribute('aria-label','Nom pour '+title);
     field.addEventListener('input',()=>{rename(field.value.trim());keepAll();});
     field.addEventListener('keydown',event=>{if(event.key==='Enter')field.blur();});
     const tool=(name,path,action,off)=>{const b=button('icon',icon(path),action);b.setAttribute('aria-label',name+' '+title);b.disabled=off;return b;};
-    return make('div','edit',[field,tool('Monter',icons.up,()=>{move(-1);keepAll();app.refresh();},index===0),tool('Descendre',icons.down,()=>{move(1);keepAll();app.refresh();},index===length-1),tool('Retirer',icons.remove,event=>{
+    const move=(to,clear)=>{landing=clear??null;if(to!==index&&to>=0&&to<length)values.splice(to,0,...values.splice(index,1));keepAll();app.refresh();landing?.();landing=null;};
+    const handle=tool('Déplacer',icons.carry,()=>{});handle.classList.add('handle');handle.title='Glisser pour déplacer';
+    handle.addEventListener('keydown',event=>{const by={ArrowUp:-1,ArrowDown:1}[event.key];if(by){event.preventDefault();move(index+by);}});
+    carry(handle,(from,to,clear)=>{
+      const list=handle.closest('ul'),key=handle.closest('li').rowKey;move(to,clear);
+      if(!app.calm())list.rows.get(key)?.animate([{zIndex:2,scale:'1.025',boxShadow:'0 10px 30px rgba(20,32,40,.2)'},{zIndex:2,scale:'1',boxShadow:'0 0 0 rgba(20,32,40,0)'}],{duration:380,easing:curves.move});
+    });
+    return make('div','edit',[handle,field,tool('Monter',icons.up,()=>move(index-1),index===0),tool('Descendre',icons.down,()=>move(index+1),index===length-1),tool('Retirer',icons.remove,event=>{
       const all=()=>[...document.querySelectorAll('.edit .icon:last-child')],at=all().indexOf(event.currentTarget);
-      remove();keepAll();app.refresh();
+      const [gone]=values.splice(index,1);keepAll();app.refresh();
       const left=all();(left[at]??left[at-1]??document.querySelector('#favourites h2')).focus({preventScroll:true});
-      app.toast(title+' : retiré des favoris.');})]);
+      app.toast(title+' : retiré des favoris.',putBack(values,gone,index));})]);
   }
-  const shift=(values,index,by)=>{const [item]=values.splice(index,1);values.splice(index+by,0,item);};
+  // What was removed returns to its place, with its name.
+  const keyFor=values=>values===stations?v=>v:values===routes?routeKey:trainKey;
+  const putBack=(values,item,index)=>()=>{
+    const keyOf=keyFor(values);
+    if(values.length>=LIMIT||values.some(v=>keyOf(v)===keyOf(item)))return;
+    values.splice(Math.min(index,values.length),0,item);keepAll();app.refresh();
+  };
   function stationCard(name,index,now){
-    if(editing)return {signature:'edit'+index+'/'+stations.length,build:()=>editRow(name,names.get(name)??'',index,stations.length,{rename:v=>names.set(name,v),move:by=>shift(stations,index,by),remove:()=>stations.splice(index,1)})};
+    if(editing)return {signature:'edit'+index+'/'+stations.length,build:()=>editRow(name,names.get(name)??'',index,stations.length,stations,v=>names.set(name,v))};
     const live=app.live(),sessions=app.sessions(),take=ahead=>departures(sessions,now,name,live,{limit:12,ahead}).filter(d=>!d.live?.cancelled).sort((a,b)=>a.expected-b.expected).slice(0,3);
     let next=take(5400);if(next.length<3)next=take(6*3600);
     const rows=next.map(d=>[d,app.departureRow(d,now,name)]),given=names.get(name);
@@ -193,7 +207,7 @@ export function createPages(app){
   }
   function routeCard(r,index,now){
     const title=r.from+' → '+r.to;
-    if(editing)return {signature:'edit'+index+'/'+routes.length,build:()=>editRow(title,r.label,index,routes.length,{rename:v=>{r.label=v;},move:by=>shift(routes,index,by),remove:()=>routes.splice(index,1)})};
+    if(editing)return {signature:'edit'+index+'/'+routes.length,build:()=>editRow(title,r.label,index,routes.length,routes,v=>{r.label=v;})};
     const answer=ask(r.from,r.to,now,3),rows=answer.list.slice(0,2).map(j=>[j,journeyRow(j,now)]);
     return {signature:title+r.label+rows.map(([j,row])=>j.id+row.signature).join('/')+answer.waiting,build:()=>{
       const turn=button('icon',icon(icons.swap),()=>{
@@ -225,7 +239,7 @@ export function createPages(app){
   }
   function trainCard(t,index,now){
     const title=t.line+' vers '+t.to;
-    if(editing)return {signature:'edit'+index+'/'+saved.length,build:()=>editRow(title,t.label,index,saved.length,{rename:v=>{t.label=v;},move:by=>shift(saved,index,by),remove:()=>saved.splice(index,1)})};
+    if(editing)return {signature:'edit'+index+'/'+saved.length,build:()=>editRow(title,t.label,index,saved.length,saved,v=>{t.label=v;})};
     const entry=runOf(t,now),next=entry.next;
     let when='',due=[],track='',delay='';
     if(next){
@@ -240,6 +254,8 @@ export function createPages(app){
       ()=>next?app.open({name:'train',key:next.train.key,at:t.at}):app.toast('Ce train ne circule pas ces prochains jours.')),{page:next?.train.key})};
   }
   function drawFavourites(now){
+    // A row that was carried lies down here, so it slides from the finger to its place.
+    landing?.();landing=null;
     const total=stations.length+routes.length+saved.length;
     if(!total)editing=false;
     $('favourites-empty').hidden=total>0;$('edit').hidden=!total;text($('edit'),editing?'Terminé':'Modifier');$('edit').setAttribute('aria-pressed',editing);
@@ -251,8 +267,8 @@ export function createPages(app){
   function toggle(values,item,keyOf,name){
     const at=values.findIndex(v=>keyOf(v)===keyOf(item));
     if(at<0&&values.length>=LIMIT){app.toast('Vos favoris sont pleins. Retirez-en un d’abord.');return false;}
-    if(at<0)values.push(item);else values.splice(at,1);
-    keepAll();app.toast(name+(at<0?' : ajouté aux favoris.':' : retiré des favoris.'));return at<0;
+    const [gone]=at<0?[values.push(item)]:values.splice(at,1);
+    keepAll();app.toast(name+(at<0?' : ajouté aux favoris.':' : retiré des favoris.'),at<0?null:putBack(values,gone,at));return at<0;
   }
   const toggleRoute=({from,to})=>toggle(routes,{from,to,label:''},routeKey,from+' → '+to);
 
@@ -266,7 +282,10 @@ export function createPages(app){
     $('plan-swap').firstElementChild.animate(app.calm()?[]:[{transform:'rotate(0)'},{transform:'rotate(180deg)'}],{duration:320,easing:'cubic-bezier(.32,.72,0,1)'});});
   const pop=element=>{if(!app.calm())element.animate([{transform:'scale(1)'},{transform:'scale(1.3)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});};
   $('plan-keep').addEventListener('click',()=>{if(toggleRoute(route))pop($('plan-keep'));app.refresh();});
-  $('forget').addEventListener('click',()=>{recent=[];store('recent',recent);app.refresh();app.toast('Trajets récents effacés.');});
+  $('forget').addEventListener('click',()=>{
+    const gone=recent;recent=[];store('recent',recent);app.refresh();
+    app.toast('Trajets récents effacés.',()=>{recent=unique([...recent,...gone],routeKey).slice(0,4);store('recent',recent);app.refresh();});
+  });
   $('plan-rules').addEventListener('click',app.openRules);
   $('later').addEventListener('click',()=>{wanted+=5;app.refresh();});
   $('edit').addEventListener('click',()=>{editing=!editing;app.refresh();});

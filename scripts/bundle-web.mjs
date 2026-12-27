@@ -17,7 +17,7 @@ const order=[],seen=new Set();
   for(const [,name] of load(file).matchAll(/^import .* from '\.\/([^']+)';$/gm))visit(name);
   order.push(file);
 })('app.js');
-const scoped=['map.js','ground.js','motion.js','sheet.js','app.js','live.js','art.js','liveries.js','journeys.js','pages.js','formation.js','coaches.js'];
+const scoped=['map.js','ground.js','motion.js','pointer.js','sheet.js','app.js','live.js','art.js','liveries.js','journeys.js','pages.js','formation.js','coaches.js'];
 const joined=order.map(file=>{
   const body=load(file).replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
   // These files keep private helpers with the same short names.

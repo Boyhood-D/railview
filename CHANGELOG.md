@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- The start page welcomes you: “Belle matinée, où va-t-on ?”, right above the search. The words follow the time of day.
+- The start page welcomes you: “Belle matinée, où allons-nous ?”, right above the search. The words follow the time of day.
+- The map can no longer be lost: it resists past the edge of the country and comes back by itself.
+- Favourites are put in order by carrying them with a finger or the mouse. The arrows and the keyboard still work.
+- A removed favourite, or the recent journeys, come back with “Annuler”.
+- Figures turn digit by digit when they change. The settings button becomes a cross while its page is open, a copied link shows a tick, and the button that shows the whole country says its name.
+- With a mouse, the buttons of the map lean towards it and a soft light follows it in the panels.
+- The picture of the satellite view is the one of the plan, in colour.
 
 ## 0.11.0
 

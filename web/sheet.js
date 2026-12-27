@@ -83,7 +83,8 @@ export function createSheet({onChange}){
     return true;
   }
   panel.addEventListener('touchstart',event=>{
-    if(!isSheet()||event.touches.length>1){if(drag)end(event.timeStamp);return;}
+    // A row carried by its handle does not move the panel.
+    if(!isSheet()||event.touches.length>1||event.target.closest?.('.handle')){if(drag)end(event.timeStamp);return;}
     const {clientX,clientY}=event.touches[0];begin(clientX,clientY,event.timeStamp,!scroller.contains(event.target));
   },{passive:true});
   panel.addEventListener('touchmove',event=>{

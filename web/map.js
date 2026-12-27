@@ -14,7 +14,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   const ground=createGround();
   let network=null,places=[],trains=[],shown=[],labels=[],colors={},satellite=false;
   let selected=null,station=null,route=null,routeStart=0,follow=false,filter='all',hovered=null,badges=[],flight=null,born=0,open=false,marked=false,rings=0,settle=0,frame=0,timer=0;
-  let free={left:0,top:0,right:0,bottom:0},moved=false,clockBase=[0,0],homeY=CENTRE[1];
+  let free={left:0,top:0,right:0,bottom:0},moved=false,clockBase=[0,0],homeY=CENTRE[1],land=null;
   const alphas={long:1,regional:0,suburban:0},labelAlpha=new Map(),widths=new Map();
   let focus=0,dim=0,ghost=null,lastFrame=0,trip=null,tripStart=0;
 
@@ -60,7 +60,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     zoom.speed=(speed-pull*push*past)*fade;zoom.last=time;zoom.beat=beat;
     const done=Math.abs(next)<.001&&Math.abs(zoom.speed)<.0001;
     Object.assign(camera,cameraOf(zoom,done?zoom.k:Math.max(minimum(),Math.min(maximum(),zoom.k*Math.exp(next)))));if(done)zoom=null;
-    cameraChanged();
+    cameraChanged();if(done&&!drag&&!pinch)comeBack();
   }
   function flyTo(target,duration=520){
     zoom=null;
@@ -71,6 +71,23 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   function aim(x,y,k){
     const [mx,my]=middle();
     return {x:x-(mx-width/2)*1e6/k,y:y+(my-height/2)*1e6/k,k};
+  }
+  // The country never leaves the screen: the middle of what stays visible remains over it.
+  function bounded(at){
+    if(!land)return at;
+    const [mx,my]=middle(),ox=(mx-width/2)*1e6/at.k,oy=(my-height/2)*1e6/at.k;
+    const keep=(value,low,high,span)=>{const inside=Math.min((high-low)/2,span*.15e6/at.k);return Math.max(low+inside,Math.min(high-inside,value));};
+    return {...at,x:keep(at.x+ox,land[0],land[2],width-free.left-free.right)-ox,y:keep(at.y-oy,land[1],land[3],height-free.top-free.bottom)+oy};
+  }
+  // Past the edge the map follows the finger less and less, then comes back.
+  function drawBy(dx,dy){
+    const {x,y}=camera;pan(dx,dy);
+    const near=bounded(camera);
+    for(const [axis,old] of [['x',x],['y',y]]){const out=camera[axis]-near[axis],by=camera[axis]-old;if(out*by>0)camera[axis]-=Math.sign(out)*Math.min(Math.abs(out),Math.abs(by))*.72;}
+  }
+  function comeBack(){
+    const near=bounded(camera);
+    if(!follow&&Math.hypot(near.x-camera.x,near.y-camera.y)*camera.k/1e6>.5)coast(near,420);
   }
   function fit(){
     fitted=Math.min((width-free.left-free.right)/4.85,(height-free.top-free.bottom)/3.15);
@@ -410,7 +427,8 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       if(Math.abs(pace)>.0007&&!calm.matches)zoomTo(camera.k*Math.exp(Math.max(-.7,Math.min(.7,pace*120))),x,y,110,pace);
       pinch=null;drag={...rest,travel:Infinity,slop:0,trail:[]};return;}
     const last=drag;drag=null;area.classList.remove('drag');
-    if(!last||event.type!=='pointerup')return;
+    if(!last)return;
+    if(event.type!=='pointerup'){comeBack();return;}
     if(last.travel<=last.slop){
       const now=event.timeStamp,double=tapped&&now-tapped.time<300&&Math.hypot(tapped.x-event.clientX,tapped.y-event.clientY)<30;
       tapped=double?null:{time:now,x:event.clientX,y:event.clientY};
@@ -422,19 +440,19 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(recent.length>1&&!calm.matches){
       const a=recent[0],b=recent.at(-1),time=Math.max(16,b.t-a.t),vx=(b.x-a.x)/time,vy=(b.y-a.y)/time;
       if(Math.hypot(vx,vy)>.35){
-        const from={...camera},reach=170;
-        flight={from,to:{...camera,x:camera.x-vx*reach*1e6/camera.k,y:camera.y+vy*reach*1e6/camera.k},start:performance.now()-190,duration:640};
-        coast();
+        const reach=170;
+        coast(bounded({...camera,x:camera.x-vx*reach*1e6/camera.k,y:camera.y+vy*reach*1e6/camera.k}),520);return;
       }
     }
+    if(!zoom)comeBack();
   }
   // A throw starts fast and only slows down, unlike a flight between two places.
-  function coast(){
-    const {from,to}=flight,start=performance.now();flight=null;
-    const token=coast.token={};
+  function coast(to,duration){
+    if(calm.matches){camera.x=to.x;camera.y=to.y;cameraChanged();return;}
+    const from={...camera},start=performance.now(),token=coast.token={};
     const move=time=>{
-      if(coast.token!==token||drag||pinch||flight)return;
-      const t=Math.min(1,Math.max(0,(time-start)/520)),e=1-(1-t)**3;
+      if(coast.token!==token||drag||pinch||flight||zoom||follow)return;
+      const t=Math.min(1,Math.max(0,(time-start)/duration)),e=1-(1-t)**3;
       camera.x=from.x+(to.x-from.x)*e;camera.y=from.y+(to.y-from.y)*e;cameraChanged();
       if(t<1)requestAnimationFrame(move);
     };
@@ -469,7 +487,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(drag.travel>drag.slop){
       // The finger that stays after a pinch moves the point the zoom ends on.
       if(zoom){zoom.px+=dx;zoom.py+=dy;return;}
-      leaveFollow();touched();pan(dx,dy);area.classList.add('drag');cameraChanged();
+      leaveFollow();touched();drawBy(dx,dy);area.classList.add('drag');cameraChanged();
     }
   });
   area.addEventListener('pointerup',release);area.addEventListener('pointercancel',release);
@@ -483,7 +501,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   },{passive:false});
   area.addEventListener('keydown',event=>{
     const step={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[event.key];
-    if(step){leaveFollow();touched();pan(...step);cameraChanged();}
+    if(step){leaveFollow();touched();pan(...step);Object.assign(camera,bounded(camera));cameraChanged();}
     else if(event.key==='+'||event.key==='=')zoomBy(1.5);
     else if(event.key==='-')zoomBy(1/1.5);
     else if(event.key==='Home')home();
@@ -515,9 +533,8 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     },
     setNetwork(value){
       network=value;ground.set({network:value});relabel=true;
-      let south=Infinity,north=-Infinity;
-      for(const ring of value.border){const b=boundsOf(ring);south=Math.min(south,b[1]);north=Math.max(north,b[3]);}
-      homeY=(south+north)/2;world.classList.add('ready');if(!moved)home(false);wake();
+      const boxes=value.border.map(boundsOf),[west,south,east,north]=[Math.min,Math.min,Math.max,Math.max].map((pick,i)=>pick(...boxes.map(b=>b[i])));
+      land=[west,south,east,north];homeY=(south+north)/2;world.classList.add('ready');if(!moved)home(false);wake();
     },
     setPlaces(value){places=value;ground.set({places:value});if(station)station=value.find(p=>p.name===station.name)??station;relabel=true;wake();},
     setTrains(value,now){

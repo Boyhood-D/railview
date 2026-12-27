@@ -10,7 +10,8 @@ import {describe} from './journeys.js';
 import {createPages,dateOf,shortDay} from './pages.js';
 import {createMap} from './map.js';
 import {levels} from './ground.js';
-import {answerTouch,calm,curves,dropPage,glide,keepPage,leavePage,popIn,reflow,slideThumb,vanish} from './motion.js';
+import {answerTouch,calm,count,curves,dropPage,glide,keepPage,leavePage,measureName,popIn,reflow,sayName,slideThumb,vanish} from './motion.js';
+import {answerMouse} from './pointer.js';
 import {createSheet} from './sheet.js';
 import {companyOf,liveryOf,trainArt} from './art.js';
 import {liveries} from './liveries.js';
@@ -38,7 +39,10 @@ const map=createMap({
   onSelectTrain:key=>open({name:'train',key}),
   onSelectStation:name=>open({name:'station',station:name}),
   onMove:({moved,follow})=>{
+    // The button that shows the whole country says so when it comes.
+    const comes=moved&&$('recentre').hidden;
     $('recentre').hidden=!moved;followed=follow;drawFollow();
+    if(comes&&$('centre').hidden&&!opening())sayName($('recentre'));
     clearTimeout(map?.pause);if(map)map.pause=setTimeout(()=>{if(shown('home'))drawHome();},250);
   }
 });
@@ -57,11 +61,16 @@ const pages=createPages({problem:()=>problem,rules:()=>({margin:settings.get('ma
   },routeChanged(){history.replaceState(history.state,'',hashOf(view));update(false);live.now();}});
 
 // A short message --------------------------------------------------------------------------------
-let toastTimer=0;
-function toast(message){
-  text($('toast'),message);$('toast').classList.add('on');
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('on'),2600);
+// One that follows a removal offers to undo it. It waits longer, and as long as the mouse or the focus is on it.
+let toastTimer=0,undoing=null;
+function hideToast(){clearTimeout(toastTimer);$('toast').classList.remove('on');undoing=null;}
+function toast(message,undo=null){
+  const box=$('toast');
+  undoing=undo;text($('toast-text'),message);
+  $('undo').hidden=!undo;box.classList.toggle('offers',Boolean(undo));box.classList.add('on');
+  clearTimeout(toastTimer);toastTimer=setTimeout(function rest(){if(undoing&&box.matches(':hover,:focus-within'))toastTimer=setTimeout(rest,1200);else hideToast();},undo?6000:2600);
 }
+$('undo').addEventListener('click',()=>{const back=undoing;if(!back)return;hideToast();back();});
 
 // Navigation: one thing at a time in the panel, and the browser's Back button works ----------
 function hashOf(target){
@@ -141,7 +150,7 @@ function show(target,direction=1){
   $('leave-search').hidden=!typing;
   if(field&&!$('finder').hidden)glide($('finder'),{opacity:0,transform:'translateY(-10px)'});
   if((main().name==='home'&&first.name!=='home')||(target.name==='search'&&first.name!=='home'&&direction>0))$('search').value='';
-  if(tabs.includes(target.name)&&before.name!==target.name)$('toast').classList.remove('on');
+  if(tabs.includes(target.name)&&before.name!==target.name)hideToast();
   if(!kept)$('scroller').scrollTop=0;
   $('detail-scroller').scrollTop=0;
   // The panel takes its place first: the map then aims at what stays visible.
@@ -271,12 +280,12 @@ function welcome(on,beside){
 // The start page says three things: a welcome that leads to the search, how many trains run, how many are late. The late trains open on demand, here and on the map.
 let lateOpen=false,allLate=false;
 function drawHome(){
-  text($('greeting-text'),greeting(timeNow().seconds/3600)+', où va-t-on ?');
+  text($('greeting-text'),greeting(timeNow().seconds/3600)+', où allons-nous ?');
   const visible=map.counts().visible,known=trains.filter(t=>t.live&&(filter==='all'||t.group===filter)).length;
   roll($('total'),sessions.length?visible:null);
   text($('summary-text'),!sessions.length?'':(visible>1?'trains':'train')+' en circulation');
   const delayed=trains.filter(t=>t.late>=3&&(filter==='all'||t.group===filter)).sort((a,b)=>b.late-a.late);
-  popIn($('summary-late'),delayed.length>0);text($('summary-late'),delayed.length+' en retard');
+  popIn($('summary-late'),delayed.length>0);count($('summary-late'),delayed.length+' en retard');
   if(!delayed.length)lateOpen=false;
   $('summary-late').setAttribute('aria-expanded',lateOpen);$('delayed-block').hidden=!lateOpen;map.showLate(lateOpen);
   fill($('delayed'),allLate?delayed:delayed.slice(0,5),t=>t.key,trainRow);
@@ -289,7 +298,7 @@ function drawHome(){
 let rolling=0,rolled=false,rollTo=0;
 function roll(element,value){
   if(value&&opening()){text(element,String(value));return;}
-  if(value===null||rolled||calm.matches||!value){cancelAnimationFrame(rolling);rolling=0;text(element,value===null?'':String(value));return;}
+  if(value===null||rolled||calm.matches||!value){cancelAnimationFrame(rolling);rolling=0;count(element,value===null?'':String(value));return;}
   rollTo=value;
   if(rolling)return;
   const start=performance.now(),step=time=>{
@@ -394,7 +403,7 @@ function drawTrain(now){
   turn($('next-wait'),gone?'':over?clock(times.at(-2)):countdown(time-seconds),train.key);
   const planned=early||(atPlatform&&pos+3<times.length)?calls[here+2]:calls[pos+1],told=gone||over?'':(late>0?clock(planned)+'|':'')+(atPlatform?'Départ ':'')+clock(time);
   if($('next-time').told!==told){$('next-time').told=told;$('next-time').replaceChildren(...(gone||over?[]:[...(late>0?[make('s','',clock(planned))]:[]),(atPlatform?'Départ ':'')+clock(time)]));}
-  $('next-late').hidden=!(late>0);text($('next-late'),'+'+late+' min');
+  count($('next-late'),'+'+late+' min',$('next-late').hidden||$('next-late').key!==train.key);$('next-late').key=train.key;$('next-late').hidden=!(late>0);
   drawOthers(now,train,stop[0],gone||(late>=10&&!over));
   // The crowding is the one of the section under way, or of the one that starts where the visitor gets on.
   drawFormation(train,index.stations[calls[board]][0]===view.at&&board>=pos?board:atPlatform||early?pos:Math.max(0,pos-3));
@@ -418,11 +427,8 @@ function drawTrain(now){
     }};
   });
 }
-// A figure that changes under the eyes moves up a little; the first one of a page does not.
-function turn(element,value,key){
-  const turned=element.key===key&&element.textContent!==value;element.key=key;text(element,value);
-  if(turned&&!calm.matches)element.animate([{opacity:0,transform:'translateY(45%)'},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.23,1,.32,1)'});
-}
+// A figure that changes under the eyes turns; the first one of a page does not.
+function turn(element,value,key){const still=element.key!==key;element.key=key;count(element,value,still);}
 // After a cancellation or a long delay: how to get there anyway.
 // Where the visitor takes this train: the station it was opened from, else its first stop.
 const boardOf=({calls,index})=>{for(let i=0;i<calls.length-3;i+=3)if(index.stations[calls[i]][0]===view.at)return i;return 0;};
@@ -672,7 +678,10 @@ for(const element of document.querySelectorAll('[data-share]'))element.addEventL
   const title=page.name==='station'?'Départs à '+page.station:page.name==='journey'?$('journey-title').textContent:$('train-line').textContent+' vers '+$('train-destination').textContent;
   try{
     if(navigator.share)await navigator.share({title,url});
-    else{await navigator.clipboard.writeText(url);toast('Lien copié.');}
+    else{
+      await navigator.clipboard.writeText(url);toast('Lien copié.');
+      element.classList.add('sent');clearTimeout(element.sent);element.sent=setTimeout(()=>element.classList.remove('sent'),1800);
+    }
   }catch(error){if(error.name!=='AbortError')toast('Le lien n’a pas pu être partagé.');}
 });
 $('favourite').addEventListener('click',()=>{
@@ -700,7 +709,8 @@ $('reduce').addEventListener('click',()=>move(calm.matches?'full':'reduced'));
 // A device can ask for less without its owner knowing: the question comes once, until it is answered.
 $('motion-offer').hidden=!(settings.get('motion')==='unasked'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 $('motion-less').addEventListener('click',()=>move('reduced'));$('motion-keep').addEventListener('click',()=>move('full'));
-answerTouch();
+answerTouch();answerMouse({panels:[$('panel'),$('detail')],clusters:[...document.querySelectorAll('.tools .cluster')]});
+$('recentre').addEventListener('pointerenter',()=>measureName($('recentre')));$('recentre').addEventListener('focus',()=>measureName($('recentre')));
 $('awake').hidden=!('wakeLock' in navigator);
 // Erasing asks for a second tap. Only what belongs to this site goes: the address is shared with other pages.
 let erasing=0;
