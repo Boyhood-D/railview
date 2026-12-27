@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/readme/banner.png" alt="RailView Switzerland: the Swiss passenger rail network, moving on a map"></p>
+<p align="center"><img src="docs/readme/banner.png" alt="RailView: the passenger trains of Switzerland on a live map"></p>
 
 <p align="center">
 <a href="https://github.com/Boyhood-D/railview/releases/latest"><img src="https://img.shields.io/github/v/release/Boyhood-D/railview?style=flat-square&labelColor=0d131e&color=6fe3cc&label=release" alt="Latest release"></a>
@@ -79,4 +79,4 @@ The code is under the [MIT license](LICENSE). Data keep their providers' terms.
 
 ---
 
-<p align="center"><sub>Made by <a href="https://github.com/Boyhood-D"><strong>Boyhood</strong></a> · Passionate about technology and new solutions<br><a href="https://github.com/Boyhood-D/Airview">Airview</a> · <a href="https://github.com/Boyhood-D/railview">RailView Switzerland</a> · <a href="https://github.com/Boyhood-D/Boyhood-Project-public">All projects</a></sub></p>
+<p align="center"><sub>Made by <a href="https://github.com/Boyhood-D"><strong>Boyhood</strong></a> · Passionate about technology and new solutions<br><a href="https://github.com/Boyhood-D/railview">RailView Switzerland</a> · <a href="https://github.com/Boyhood-D/Airview">Airview</a> · <a href="https://github.com/Boyhood-D/Boyhood-Project-public">All projects</a></sub></p>
