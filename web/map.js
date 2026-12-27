@@ -14,7 +14,7 @@ export const levels={region:200,local:560,detail:1590};
 export function createMap({onSelectTrain,onSelectStation,onMove}){
   let width=1,height=1,ratio=1,camera={x:CENTRE[0],y:CENTRE[1],k:80},fitted=80,drawn=null;
   let network=null,places=[],trains=[],shown=[],labels=[],colors={},satellite=false;
-  let selected=null,station=null,route=null,routeStart=0,follow=false,filter='all',hovered=null,badges=[],flight=null,born=0,settle=0,frame=0,timer=0;
+  let selected=null,station=null,route=null,routeStart=0,follow=false,filter='all',hovered=null,badges=[],flight=null,born=0,open=false,settle=0,frame=0,timer=0;
   let free={left:0,top:0,right:0,bottom:0},moved=false,clockBase=[0,0],homeY=CENTRE[1];
   const alphas={long:1,regional:0,suburban:0},labelAlpha=new Map(),bounds=new WeakMap(),images=new Map();
   let focus=0,lastFrame=0;
@@ -517,6 +517,14 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   addEventListener('online',()=>{if(satellite){drawn=null;wake();}});
 
   return {
+    // The opening is over: the trains already known appear in their wave, once the country is in place.
+    reveal(delay){open=true;if(!born&&trains.length)born=performance.now()+delay;wake();},
+    // Where the whole country is on the screen, or null when the map shows something else.
+    country(){
+      if(!network||moved)return null;
+      const boxes=network.border.map(boundsOf),[left,top]=toScreen(Math.min(...boxes.map(b=>b[0])),Math.max(...boxes.map(b=>b[3]))),[right]=toScreen(Math.max(...boxes.map(b=>b[2])),0);
+      return {left,top,width:right-left};
+    },
     setNetwork(value){
       network=value;
       let south=Infinity,north=-Infinity;
@@ -525,7 +533,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     },
     setPlaces(value){places=value;if(station)station=value.find(p=>p.name===station.name)??station;drawn=null;wake();},
     setTrains(value,now){
-      trains=value;clockBase=[now,Date.now()];if(!born&&value.length)born=performance.now();
+      trains=value;clockBase=[now,Date.now()];if(open&&!born&&value.length)born=performance.now();
       if(selected){selected=value.find(t=>t.key===selected.key)??null;if(!selected)drawn=null;}
       if(!selected&&follow){follow=false;onMove?.({moved,follow});}
       wake();

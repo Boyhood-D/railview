@@ -12,4 +12,8 @@
   window.railviewTheme={read,choose(choice){try{localStorage.setItem('railview-theme',choice);}catch{}window.railviewTheme.read=()=>choice;
     if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(apply);else apply();}};
   apply();
+  // The opening animation hides the page only while scripts run, and never for more than a few seconds.
+  const root=document.documentElement;
+  root.classList.add('opening');
+  setTimeout(()=>root.classList.remove('opening'),9000);
 })();

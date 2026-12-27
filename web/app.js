@@ -370,17 +370,39 @@ async function tick(){
   catch{retryAt=Date.now()+Math.min(120e3,3e3*2**retries++);if(!sessions.length)problem='Horaires indisponibles, nouvel essai…';}
   update();
 }
+// Opening: the drawn country glides to its exact place on the live map, then the trains appear.
+const wait=time=>new Promise(done=>setTimeout(done,time));
+let opened=false;
+async function openPage(ready){
+  if(opened)return;
+  opened=true;
+  // The full drawing plays once per visit; a reload is shorter. A slow timetable never holds the map back.
+  let seen=false;try{seen=Boolean(sessionStorage.getItem('railview-seen'));sessionStorage.setItem('railview-seen','1');}catch{}
+  await Promise.all([Promise.race([ready,wait(4000)]),wait(calm.matches?0:Math.max(0,(seen?900:2100)-performance.now()))]);
+  const intro=$('intro'),drawing=$('intro-map'),late=!document.documentElement.classList.contains('opening');
+  document.documentElement.classList.remove('opening');
+  const target=late||calm.matches?null:map.country();
+  map.reveal(late?0:target?520:200);
+  if(late){intro.remove();return;}
+  intro.classList.add('leaving');
+  if(target){
+    const from=drawing.getBoundingClientRect(),scale=target.width/from.width;
+    drawing.animate([{transform:'none'},{transform:`translate(${target.left-from.left}px,${target.top-from.top}px) scale(${scale})`}],{duration:760,easing:'cubic-bezier(.77,0,.175,1)',fill:'forwards'});
+  }
+  setTimeout(()=>intro.remove(),1100);
+}
 async function start(){
-  if(typeof DecompressionStream==='undefined'){problem='Mettez à jour votre navigateur';drawStatus();return;}
+  if(typeof DecompressionStream==='undefined'){problem='Mettez à jour votre navigateur';drawStatus();openPage();return;}
   try{
     drawStatus();loadManifest().then(({editions})=>{
       // The timetable downloads while the map is being decoded.
       for(const {year,buckets} of targetsFor(timeNow(),editions))for(const name of ['index-'+year,'paths-'+year,...buckets.map(b=>'trips-'+year+'-'+b)])loadFile(name).catch(()=>{});
     }).catch(()=>{});
     network=decodeNetwork(await loadFile('network'));
-  }catch{problem='Carte indisponible, nouvel essai…';drawStatus();setTimeout(start,5000);return;}
+  }catch{problem='Carte indisponible, nouvel essai…';drawStatus();openPage();setTimeout(start,5000);return;}
   problem='';border=createBorder(network.border);map.setNetwork(network);drawStatus();
-  await tick();setInterval(tick,3000);
+  const first=tick();openPage(first);
+  await first;setInterval(tick,3000);
 }
 for(const [target,type] of [[document,'visibilitychange'],[window,'pageshow'],[window,'online']])target.addEventListener(type,()=>{retryAt=0;if(network)tick();});
 
