@@ -44,13 +44,13 @@ export function decodeNetwork({b,l,r}){
   };
   return {border:b.map(decode),lakes:l.map(decode),rails:r.map(decode)};
 }
-// Rebuilds [id, line, number, service, calls, company] for the accepted services; calls repeats station, arrival, departure.
+// Rebuilds [id, line, number, service, calls, company] for the accepted services and numbers; calls repeats station, arrival, departure.
 export function decodeTrips({lines,routes,rhythms,columns},accept=()=>true){
   const [ids,lineIds,numbers,services,routeIds,starts,rhythmIds]=columns,rows=[];
   let id=0;
   for(let n=0;n<ids.length;n++){
     id+=ids[n];
-    if(!accept(services[n]))continue;
+    if(!accept(services[n],numbers[n]))continue;
     const stops=routes[routeIds[n]],times=rhythms[rhythmIds[n]],calls=new Array(stops.length*3);
     let time=starts[n];
     for(let i=0;i<stops.length;i++){

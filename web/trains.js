@@ -5,10 +5,11 @@ import {sample} from './paths.js';
 const formatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Zurich',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 export function timeNow(date=new Date()){
   const t=Object.fromEntries(formatter.formatToParts(date).map(v=>[v.type,v.value]));
-  const day=[t.year,t.month,t.day].join('-');
-  const yesterday=new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
-  const tomorrow=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-  return {day,yesterday,tomorrow,seconds:+t.hour*3600 + +t.minute*60 + +t.second};
+  return momentOf([t.year,t.month,t.day].join('-'),+t.hour*3600 + +t.minute*60 + +t.second);
+}
+export function momentOf(day,seconds){
+  const near=days=>new Date(Date.parse(day+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);
+  return {day,yesterday:near(-1),tomorrow:near(1),seconds};
 }
 // Seconds between midnight of a trip's day and midnight today: trips count from their own day.
 export const offsetOf=(today,day)=>(Date.parse(today)-Date.parse(day))/1000;
@@ -61,14 +62,15 @@ export function createStations(index){
   for(const station of stations)station[2]=mercator(station[2]);
   return index.places=stations;
 }
-// The files for the last half hour (late trains) and the next hour and a half (departures).
-export function targetsFor(now,editions){
+// The files for the last half hour (late trains) and the next hour and a half (departures), or for a longer time.
+export function targetsFor(now,editions,ahead=5400){
   const targets=[];
   for(const [day,offset] of [[now.day,0],[now.yesterday,86400],[now.tomorrow,-86400]]){
     const edition=editions.find(e=>day>=e.first&&day<=e.last);
     if(!edition)continue;
     const seconds=now.seconds+offset;
-    const buckets=[...new Set([seconds-1800,seconds,seconds+5400].map(time=>Math.floor(time/21600)))].filter(b=>b>=0&&edition.buckets[b]);
+    const buckets=[];
+    for(let b=Math.max(0,Math.floor((seconds-1800)/21600));b<=Math.floor((seconds+ahead)/21600);b++)if(edition.buckets[b])buckets.push(b);
     if(buckets.length)targets.push({day,offset,year:edition.year,buckets});
   }
   return targets;

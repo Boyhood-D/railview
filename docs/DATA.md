@@ -27,12 +27,21 @@ When a delay is known, the expected times replace the planned ones. A stop witho
 The live service is shared by many applications, so each page sends one request at a time, at least two seconds apart:
 
 - the open train every 45 seconds, and the open station every 50 seconds;
+- the trains of an open journey every 50 seconds, and in **Trajet** and **Favoris** the stations and next trains shown, every 90 to 150 seconds;
 - up to three stations in view when zoomed in, at most every 150 seconds each;
 - in the national view, one station every 10 seconds, or 2.5 seconds just after opening. The page picks the thirty stations whose boards together name the most running trains.
 
 That stays below the limit of about 10,000 requests a day that the service sets for each visitor.
 
 Nothing is sent while the page is hidden. After an error, the page waits from 30 seconds up to 15 minutes. A delay is forgotten after eight minutes. A train is matched by its number, station and planned departure time.
+
+## Journeys
+
+`web/journeys.js` reads every ride of the next twelve hours in order of time, once forwards for the earliest arrival and once backwards for the latest departure. Changing trains takes three minutes, or four to seven in the large stations. Stations less than 450 metres apart are linked by a walk. These times are estimates, not official ones. A journey found in the timetable is then checked against the known delays.
+
+## Offline copy
+
+`web/sw.js` stores one whole publication on the device: the page, its scripts, the map and the timetable. It is replaced only when a new one is complete.
 
 ## Refresh the timetable
 
