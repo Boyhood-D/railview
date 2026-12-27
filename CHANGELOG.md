@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New opening in relief: light runs through the network, Switzerland rises under it, a train passes under the name, then the camera comes down to the exact place of the live map.
+
 ## 0.5.1
 
 - Open with an animation: Switzerland draws itself, trains run on the main lines, then the drawing lands on the live map.
