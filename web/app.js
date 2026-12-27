@@ -1,4 +1,4 @@
-import {$,button,fill,make,pill,store,stored,text} from './dom.js';
+import {$,button,fill,fromPlace,make,pill,store,stored,text} from './dom.js';
 import {createBorder,inside,mercator} from './geo.js';
 import {decodeNetwork,decodeTrips,keepOnly,loadFile,loadManifest} from './data.js';
 import {pathIndex} from './paths.js';
@@ -89,6 +89,7 @@ function show(target,direction=1){
   $('search').placeholder={from:'Gare de départ',to:'Gare d’arrivée'}[target.pick]??'Gare ou train';
   $('leave-search').hidden=target.name!=='search';
   if(target.name==='home'||(target.name==='search'&&before.name!=='home'&&direction>0))$('search').value='';
+  if(tabs.includes(target.name)&&before.name!==target.name)$('toast').classList.remove('on');
   $('scroller').scrollTop=0;
   // The panel takes its place first: the map then aims at what stays visible.
   sheet.set({home:'peek',plan:'full',favourites:'full',journey:'half',search:'full',station:'half',train:'half',options:'half'}[target.name]);
@@ -106,7 +107,9 @@ function show(target,direction=1){
     section.animate(calm.matches?[{opacity:0},{opacity:1}]:[{opacity:0,transform:tabs.includes(target.name)&&tabs.includes(before.name)?'translateY(10px)':`translateX(${36*direction}px)`},{opacity:1,transform:'none'}],{duration:calm.matches?120:380,easing:'cubic-bezier(.32,.72,0,1)'});
     if(direction>0&&!calm.matches&&['station','train','journey'].includes(target.name))
       [...section.querySelectorAll('.rows>li,.stops>li,.legs>li')].slice(0,12).forEach((row,i)=>row.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:420,delay:60+i*28,easing:'cubic-bezier(.23,1,.32,1)',fill:'backwards'}));
-    if(backToField){backToField=false;$('search').focus({preventScroll:true});}
+    // At once, not in the next frame: a phone only opens its keyboard during the tap.
+    if(backToField||(target.name==='search'&&target.pick)){backToField=false;$('search').focus({preventScroll:true});}
+    else if(target.name==='plan'&&before.pick)$('plan-'+before.pick+'-button').focus({preventScroll:true});
     else{
       const last=direction<0?visits[depth]:null,row=last?.list?.rows?.get(last.row)?.querySelector('button');
       if(last&&['side','full'].includes(sheet.stop()))$('scroller').scrollTop=last.scroll;
@@ -225,17 +228,19 @@ let formation=null;
 function drawFormation(train,at){
   const {key,day,calls,index}=train,name=i=>index.stations[calls[i]][0];
   if(formation?.key!==key){
-    const mine=formation={key},edition=editions.find(e=>day>=e.first&&day<=e.last),read=file=>loadFile(file).catch(()=>null);
+    const mine=formation={key},edition=editions.find(e=>day>=e.first&&day<=e.last),read=file=>published?.files[file]?loadFile(file).catch(()=>{setTimeout(()=>{if(formation===mine)formation=null;},8000);return null;}):null;
     $('formation').hidden=true;
     if(edition)Promise.all([read('formation-'+edition.year),read('occupancy-'+day)]).then(([plan,forecast])=>{
       const units=unitsOf(plan,train);
-      Object.assign(mine,{units:units?.map(({from,to,...unit})=>({...unit,since:from?name(from):'',until:to<calls.length-3?name(to):''}))??null,crowds:crowdOf(forecast,train),year:plan?.year,planned:plan?.year===edition.year,ready:true});
+      Object.assign(mine,{units:units?.map(({from,to,...unit})=>({...unit,start:from,end:to,since:from?name(from):'',until:to<calls.length-3?name(to):''}))??null,crowds:crowdOf(forecast,train),year:plan?.year,planned:plan?.year===edition.year,ready:true});
       update(false);
     });
   }
   if(!formation.ready)return;
   const stop=Math.min(at,calls.length-6);
-  drawCoaches({...formation,crowd:formation.crowds?.[stop/3]??null,from:name(stop),to:name(stop+3)},()=>update(false));
+  // Only the coaches of this section: others can join or leave on the way.
+  const {units}=formation;
+  drawCoaches({...formation,units:units?.filter(({start,end})=>start<=stop&&end>stop)??null,later:units?.find(({start})=>start>stop)?.since??'',crowd:formation.crowds?.[stop/3]??null,from:name(stop),to:name(stop+3)},()=>update(false));
 }
 function drawTrain(now){
   const running=trains.find(t=>t.key===view.key),train=running??findTrip(view.key);
@@ -249,7 +254,7 @@ function drawTrain(now){
   $('keep-train').hidden=!train.number;pages.mark($('keep-train'),pages.savedAt(train,boarding(train)),'ce train');
   const time=early?times[2]:atPlatform&&pos+3<times.length?times[pos+2]:times[pos+1];
   const gone=Boolean(known?.cancelled);document.querySelector('.next').classList.toggle('cancelled',gone);$('leg').hidden=gone;$('stops').classList.toggle('cancelled',gone);
-  text($('next-label'),gone?'Train supprimé':over?'Arrivé à':early?'Départ de':atPlatform?'À quai':pos+3>=calls.length?'Terminus':'Prochain arrêt');
+  text($('next-label'),gone?'Train supprimé':over?'Arrivé à':early?'Départ':atPlatform?'À quai':pos+3>=calls.length?'Terminus':'Prochain arrêt');
   text($('next-stop'),stop[0]);
   const platform=known?.platforms?.[stop[0]]||stop[3],moved=Boolean(platform&&stop[3]&&platform!==stop[3]);
   text($('next-platform'),gone||!platform?'':'Voie '+platform+(moved?', changée':''));$('next-platform').className=moved&&!gone?'late':'';
@@ -295,7 +300,7 @@ function boarding(train){
 function drawOthers(now,train,from,needed){
   const block=$('others-block'),to=train.destination,list=needed&&from!==to?alternatives(sessions,now,from,to,train.key,live.values):[];
   block.hidden=!list.length;
-  if(list.length)text($('others-title'),'Autres trains de '+from+' à '+to);
+  if(list.length)text($('others-title'),'Autres trains '+fromPlace(from)+' à '+to);
   fill($('others'),list,d=>d.key,d=>departureRow(d,now,from));
 }
 function drawFollow(){
@@ -489,7 +494,7 @@ function applyColors(){
 // Tab passes through the field; a click or typing opens the search.
 $('search').addEventListener('click',()=>{if(view.name!=='search')open({name:'search'});});
 $('search').addEventListener('input',()=>{results=50;if(view.name!=='search')open({name:'search'});drawResults();$('scroller').scrollTop=0;});
-$('search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();$('results').querySelector('.rows button')?.click();$('search').blur();}});
+$('search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(!$('search').value.trim())return;$('results').querySelector('.rows button')?.click();if(view.name!=='plan')$('search').blur();}});
 $('leave-search').addEventListener('click',()=>{$('search').blur();back();});
 $('more').addEventListener('click',()=>{results+=50;drawResults();});
 for(const element of document.querySelectorAll('[data-back]'))element.addEventListener('click',back);
@@ -529,7 +534,7 @@ function locate(found){
 $('locate').addEventListener('click',()=>locate(nearest=>open({name:'station',station:nearest.name})));
 $('here').addEventListener('click',()=>locate(nearest=>{if(view.pick){pages.choose(view.pick,nearest.name);back();}}));
 addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&view.name!=='home'){event.preventDefault();backToField=view.name==='search';back();}
+  if(event.key==='Escape'&&view.name!=='home'){event.preventDefault();backToField=view.name==='search'&&!view.pick;back();}
   else if(event.key==='/'&&!opening()&&!/input/i.test(document.activeElement.tagName)){event.preventDefault();$('search').focus();open({name:'search'});}
 });
 

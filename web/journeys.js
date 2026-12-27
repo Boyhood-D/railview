@@ -156,13 +156,15 @@ export function expect(journey,live){
 }
 
 // The next day a saved train runs, from the trips that carry its number: the one on its way counts until it arrives.
-export function nextRun(rows,index,at,now,{days=14,first='',last='9999'}={}){
+export function nextRun(rows,index,at,now,{days=14,first='',last='9999',live=new Map()}={}){
   for(let n=-1;n<days;n++){
     const day=new Date(Date.parse(now.day)+n*86400000).toISOString().slice(0,10),offset=-n*86400||0;
     if(day<first||day>last)continue;
     for(const row of rows){
       const calls=row[4];
-      if(calls.at(-1)-offset<=now.seconds||!runs(index.services,row[3],day))continue;
+      if(!runs(index.services,row[3],day))continue;
+      const known=live.get(keyOf(day,row));
+      if((known?.calls??calls).at(known?.cancelled?1:-1)-offset<=now.seconds)continue;
       for(let i=0;i<calls.length-3;i+=3)if(index.stations[calls[i]][0]===at)return {train:describe({day,offset,index},row),start:i,days:n};
     }
   }

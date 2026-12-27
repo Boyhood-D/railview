@@ -10,10 +10,12 @@ import {gunzipSync} from 'node:zlib';
 import {decodeTrips} from '../web/data.js';
 import {sectionOf} from '../web/formation.js';
 import {timeNow} from '../web/trains.js';
-import {coaches,formations,toilets} from './rolling-stock.mjs';
+import {coaches,formations as list,toilets} from './rolling-stock.mjs';
 import {writeSite} from './web-data.mjs';
 import {openZip} from './zip.mjs';
 
+// Block names come from the network: only the names of the list count.
+const formations=Object.assign(Object.create(null),list);
 const root=fileURLToPath(new URL('..',import.meta.url)),DAY=86400000;
 const FORMATIONS='https://data.sbb.ch/api/explore/v2.1/catalog/datasets/jahresformation/';
 const OCCUPANCY='https://data.opentransportdata.swiss/en/dataset/occupancy-forecast-json-dataset/permalink';
@@ -131,15 +133,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const directory=join(root,'web/data'),{files,editions}=JSON.parse(readFileSync(join(directory,'manifest.json'),'utf8')),data={};
   for(const [name,path] of Object.entries(files))if(!/^(formation|occupancy)-/.test(name))data[name]=JSON.parse(gunzipSync(readFileSync(join(directory,path))));
   // The timetable never waits for these extras: a source that fails is left out and reported.
-  const [formation,occupancy]=await Promise.allSettled([readFormations(),process.argv.includes('--no-occupancy')?{}:readOccupancy()]);
-  if(formation.status==='fulfilled'){
-    const plans=planFormations(formation.value.rows,formation.value.year);
-    for(const {year,buckets} of editions){
-      const trips=buckets.flatMap((_,i)=>data['trips-'+year+'-'+i]?decodeTrips(data['trips-'+year+'-'+i]):[]),file=encodeFormations(plans,trips,formation.value.year);
-      data['formation-'+year]=file;
-      console.log(year+': coaches of',Object.keys(file.trains).length,'trains, planned in',file.year);
-    }
-  }
+  const [formation,occupancy]=await Promise.allSettled([readFormations().then(({rows,year:planned})=>{
+    const plans=planFormations(rows,planned);
+    return Object.fromEntries(editions.map(({year,buckets})=>['formation-'+year,encodeFormations(plans,buckets.flatMap((_,i)=>data['trips-'+year+'-'+i]?decodeTrips(data['trips-'+year+'-'+i]):[]),planned)]));
+  }),process.argv.includes('--no-occupancy')?{}:readOccupancy()]);
+  for(const [name,file] of Object.entries(formation.value??{})){data[name]=file;console.log(name+': coaches of',Object.keys(file.trains).length,'trains, planned in',file.year);}
   if(occupancy.status==='fulfilled'){Object.assign(data,occupancy.value);console.log('Crowding of',Object.keys(occupancy.value).length,'days');}
   writeSite(directory,data,editions);
   for(const {status,reason} of [formation,occupancy])if(status==='rejected'){console.error('::warning::'+String(reason?.message??reason).replace(/\s+/g,' '));process.exitCode=1;}
