@@ -5,10 +5,20 @@ const $=id=>document.getElementById(id);
 export function createSheet({onChange}){
   const panel=$('panel'),grip=$('grip'),scroller=$('scroller'),credits=$('credits'),back=$('back'),shade=$('shade'),tools=document.querySelector('.tools');
   const isSheet=()=>getComputedStyle(grip).display!=='none';
-  let stop='peek',offset=innerHeight,drag=null,moving=0,speed=0,top=0,low=180,places={full:0,half:0,peek:0};
+  let stop='peek',offset=innerHeight,drag=null,moving=0,speed=0,top=0,low=278,rest=null,places={full:0,half:0,peek:0};
   const height=()=>panel.offsetHeight-40;
+  // The lowest position ends right under `rest` when there is one. Its drawing gives way when it would cover too much of the map.
+  function resting(letters,safe){
+    if(!rest?.offsetParent)return low*letters;
+    // Its place in the page, whatever moves at that instant.
+    let bottom=rest.offsetHeight;for(let part=rest;part&&part!==panel;part=part.offsetParent)bottom+=part.offsetTop;
+    const line=rest.querySelector('.line');bottom-=line.offsetHeight;
+    const whole=bottom+parseFloat(getComputedStyle(line).getPropertyValue('--tall'));
+    const tight=whole+safe>innerHeight*.56;panel.classList.toggle('tight',tight);
+    return tight?bottom:whole;
+  }
   function offsets(){
-    const full=height(),screen=innerHeight,safe=parseFloat(getComputedStyle(panel).scrollPaddingBottom)||0,letters=parseFloat(getComputedStyle(document.documentElement).fontSize)/16,peek=Math.min(low*letters+safe,screen*.5);
+    const full=height(),screen=innerHeight,safe=parseFloat(getComputedStyle(panel).scrollPaddingBottom)||0,letters=parseFloat(getComputedStyle(document.documentElement).fontSize)/16,wanted=resting(letters,safe)+safe,peek=Math.min(wanted,screen*(panel.classList.contains('tight')?.64:.56));
     return places={full:0,half:Math.max(0,full-Math.max(peek+60,Math.round(screen*(screen<620?.68:.54)))),peek:full-peek};
   }
   function place(value){
@@ -42,11 +52,11 @@ export function createSheet({onChange}){
     const covered=height()-Math.max(offsets()[stop],offsets().half);
     onChange({left:8,top:56,right:8,bottom:covered+16});
   }
-  // `height` is what the lowest position shows above the tabs.
-  function set(next,{velocity,instant=false,height=low}={}){
-    stop=next;low=height;
-    if(!isSheet()){halt();panel.style.transform=credits.style.transform=credits.style.opacity=back.style.cssText=shade.style.cssText=tools.style.cssText=scroller.style.clipPath='';panel.classList.remove('full','dragging');scroller.style.removeProperty('--below');tell();return;}
-    top=panel.offsetTop;panel.classList.remove('dragging');panel.classList.toggle('full',next==='full');
+  // `height` is what the lowest position shows above the tabs, unless it ends under an element.
+  function set(next,{velocity,instant=false,height=low,under=rest}={}){
+    stop=next;low=height;rest=under;
+    if(!isSheet()){halt();panel.style.transform=credits.style.transform=credits.style.opacity=back.style.cssText=shade.style.cssText=tools.style.cssText=scroller.style.clipPath='';panel.classList.remove('full','low','tight','dragging');scroller.style.removeProperty('--below');tell();return;}
+    top=panel.offsetTop;panel.classList.remove('dragging');panel.classList.toggle('full',next==='full');panel.classList.toggle('low',next==='peek');
     const target=offsets()[next];
     scroller.style.setProperty('--below',(next==='full'?0:target)+'px');
     if(next!=='full'&&scroller.scrollTop)scroller.scrollTo({top:0,behavior:instant||calm.matches?'auto':'smooth'});
@@ -109,5 +119,5 @@ export function createSheet({onChange}){
     scroller.style.marginBottom=isSheet()&&stop==='full'&&hidden>80?hidden+'px':'';});
   addEventListener('resize',()=>set(stop,{instant:true}));
   set('peek');
-  return {set,stop:()=>isSheet()?stop:'side'};
+  return {set,stop:()=>isSheet()?stop:'side',held:()=>Boolean(drag)};
 }

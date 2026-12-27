@@ -13,6 +13,7 @@ import {levels} from './ground.js';
 import {answerTouch,calm,count,curves,dropPage,glide,keepPage,leavePage,measureName,popIn,reflow,sayName,slideThumb,vanish} from './motion.js';
 import {answerMouse} from './pointer.js';
 import {createSheet} from './sheet.js';
+import {createQuay} from './quay.js';
 import {companyOf,liveryOf,trainArt} from './art.js';
 import {liveries} from './liveries.js';
 
@@ -103,7 +104,7 @@ function open(target,{replace=false}={}){
   }
   const {name,key,station,at,pick,under}=target,from=(tapped??document.activeElement)?.closest('button'),row=from?.closest('li');
   noteTyped();
-  visits[depth]={name:view.name,scroll:$('scroller').scrollTop,stop:sheet.stop(),list:row?.parentElement,row:row?.rowKey,button:row?[...row.querySelectorAll('button')].indexOf(from):0};
+  visits[depth]={name:view.name,scroll:$('scroller').scrollTop,stop:sheet.stop(),list:row?.parentElement,row:row?.rowKey,button:row?[...row.querySelectorAll('button')].indexOf(from):0,quay:from?.id==='quay'};
   // Closing the last one gives the focus back to its own row.
   if(next&&visits[depth-1]){const {list,row:key,button:place}=visits[depth];Object.assign(visits[depth-1],{list,row:key,button:place});}
   if(replace)history.replaceState({name,key,station,at,pick,under,tab,depth},'',hashOf(target));
@@ -111,7 +112,7 @@ function open(target,{replace=false}={}){
   show(target);
 }
 // The first panel closes with what is open beside it.
-const rowOf=visit=>{const buttons=visit?.list?.rows?.get(visit.row)?.querySelectorAll('button');return buttons?.[visit.button]??buttons?.[0];};
+const rowOf=visit=>{const buttons=visit?.list?.rows?.get(visit.row)?.querySelectorAll('button');return buttons?.[visit.button]??buttons?.[0]??(visit?.quay&&!$('quay').hidden?$('quay'):undefined);};
 function leave({currentTarget}={}){
   const steps=left&&(!currentTarget||$('panel').contains(currentTarget))?left.steps+1:1;
   if(steps>1&&depth>=steps)history.go(-steps);else if(steps>1)open({name:tab});else back();
@@ -164,7 +165,7 @@ function show(target,direction=1,words=''){
   $('detail-scroller').scrollTop=0;
   // The panel takes its place first: the map then aims at what stays visible.
   const height=direction<0&&visits[depth]?.name===target.name?visits[depth].stop:null;
-  sheet.set(height&&height!=='side'?height:{home:'peek',plan:'full',favourites:'full',journey:'half',search:'full',station:'half',train:'half',options:'half'}[target.name],{height:target.name==='train'?208:176});
+  sheet.set(height&&height!=='side'?height:{home:'peek',plan:'full',favourites:'full',journey:'half',search:'full',station:'half',train:'half',options:'half'}[target.name],target.name==='home'?atQuay():{height:target.name==='train'?208:176,under:null});
   if(target.name==='train'){earlier=false;lastTrain=target.train??=findTrip(target.key);$('stops').rows?.clear();$('stops').replaceChildren();}
   placeThumbs();
   if(target.name!=='options'||before.name==='home'){
@@ -308,7 +309,26 @@ function welcome(on,beside){
 }
 // The start page says three things: a welcome that leads to the search, how many trains run, how many are late. The late trains open on demand, here and on the map.
 let lateOpen=false,allLate=false;
+const quay=createQuay({open,portrait:train=>drawing.createHTML(liveryFor(findTrip(train.key)??train),'quay')});
+// The station of the quay: the first favourite, else the largest one in view, kept as long as it stays in view.
+let quayAt='',quayDrawn=false;
+const atQuay=()=>({height:quayDrawn&&$('quay').hidden?176:278,under:$('quay')});
+// A longer name, larger letters or no train at all: the resting panel follows.
+new ResizeObserver(()=>{if(view.name==='home'&&sheet.stop()==='peek'&&!sheet.held())sheet.set('peek',atQuay());}).observe($('quay'));
+function quayStation(){
+  const mine=pages.stations().find(name=>byName.has(name));
+  if(mine)return quayAt=mine;
+  const near=map.placesInView(4);
+  if(!near.some(p=>p.name===quayAt))quayAt=near[0]?.name??quayAt;
+  return quayAt;
+}
+function drawQuay(now){
+  const at=quayStation(),next=ahead=>departures(sessions,now,at,live.values,{ahead,limit:Infinity}).filter(d=>!d.live?.cancelled&&(filter==='all'||groupOf(d.line)===filter)).sort((a,b)=>a.expected-b.expected)[0];
+  quayDrawn=true;quay.draw(at&&sessions.length?next(5400)??next(6*3600):null,at,now);
+}
 function drawHome(){
+  // Its first train comes in once the opening has left the screen.
+  if(!opening()&&sessions.length&&places.length)drawQuay(timeNow());
   text($('greeting-text'),greeting(timeNow().seconds/3600)+', où allons-nous\u00a0?');
   const visible=map.counts().visible,known=trains.filter(t=>t.live&&(filter==='all'||t.group===filter)).length;
   roll($('total'),sessions.length?visible:null);
@@ -364,10 +384,13 @@ function departureRow(d,now,at){
       make('span','text',[make('strong','',d.destination),make('small',d.changed?'late':'',cancelled?'Supprimé':[...(platform?[make('span','track',platform+(d.changed?', changée':''))]:[]),busy])]),
       make('span','due',[make('b',late>0?'':d.live?'good':'',cancelled?'':wait),make('small','',late>0&&!cancelled?[make('time','old',clock(d.time)),make('time','late',clock(d.expected))]:make('time','',clock(d.time)))])],()=>open({name:'train',key:d.key,at})),{page:d.key})};
 }
+function liveryFor(train){
+  const stops=[];for(let i=0;i<train.calls.length;i+=3)stops.push(train.index.stations[train.calls[i]][0]);
+  return liveryOf(train.owner,train.line,stops.join('|'));
+}
 function drawPortrait(train){
   changed=true;
-  const stops=[];for(let i=0;i<train.calls.length;i+=3)stops.push(train.index.stations[train.calls[i]][0]);
-  const livery=liveryOf(train.owner,train.line,stops.join('|')),company=companyOf(train.owner);
+  const livery=liveryFor(train),company=companyOf(train.owner);
   $('train-art').innerHTML=drawing.createHTML(livery);
   text($('train-model'),(company?company+'. ':'')+'Train habituel\u00a0: '+liveries[livery].name);
   if(!calm.matches)$('train-art').animate([{transform:'translateX(-105%)'},{transform:'none'}],{duration:1500,delay:120,easing:'cubic-bezier(.12,.8,.2,1)',fill:'backwards'});
@@ -541,6 +564,7 @@ function liveJobs(){
   const jobs=[];
   if(!sessions.length)return jobs;
   if(view.name==='train'){const train=findTrip(view.key);if(train?.number)jobs.push({id:'t'+train.key,train,every:45});}
+  if(shown('home')&&pages.stations().includes(quayAt)){const place=byName.get(quayAt);if(place?.number)jobs.push({id:'s'+place.number,station:place.number,every:120});}
   if(shown('station')){const place=byName.get(shown('station').station);if(place?.number)jobs.push({id:'s'+place.number,station:place.number,every:50,past:12});}
   for(const open of [view,left])if(open)jobs.push(...pages.jobs(open,timeNow()));
   const close=map.camera().k>=levels.region*1.5;
@@ -743,7 +767,7 @@ for(const group of document.querySelectorAll('[data-setting]'))group.addEventLis
   if(!value)return;
   // The letters change size everywhere at once: the page melts into the new one, like for the theme.
   const apply=()=>{settings.set(group.dataset.setting,value);drawOptions();};
-  if(group.dataset.setting==='text'&&document.startViewTransition&&!calm.matches)document.startViewTransition(apply);else apply();
+  if(group.dataset.setting==='text'&&document.startViewTransition&&!calm.matches)document.startViewTransition(apply).ready.catch(()=>{});else apply();
 });
 for(const b of document.querySelectorAll('[data-switch]'))b.addEventListener('click',()=>{settings.set(b.dataset.switch,settings.get(b.dataset.switch)==='on'?'off':'on');drawOptions();keepAwake();});
 const move=value=>{settings.set('motion',value);reflow($('home'),()=>{$('motion-offer').hidden=true;});drawOptions();};

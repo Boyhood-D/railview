@@ -13,7 +13,7 @@
 
 **RailView Switzerland is a free live map of the passenger trains moving across the country.** Open a station to see its next departures, or pick a train and follow it along the tracks. It runs in any modern browser, on phones, tablets and computers. The interface is in French.
 
-![The national map with a selected train](docs/readme/map.png)
+![The start page: the next train at your station beside the national map](docs/readme/map.png)
 
 ## Highlights
 
@@ -21,8 +21,8 @@
 | --- | --- |
 | Map or satellite images, light or dark | Smooth movement along the real tracks |
 | Every train running, long-distance to rack railway | Late trains marked on the map, with their minutes |
-| Next departures for every station | Expected times, platform changes, cancellations and other trains to the same place |
-| Nearest station and shareable links | Follow mode that keeps a train centered |
+| The next train of your station on the start page, drawn as it looks | Expected times, platform changes, cancellations and other trains to the same place |
+| Next departures for every station, nearest station, shareable links | Follow mode that keeps a train centered |
 | Coaches of SBB trains: class, seats, restaurant, bikes, wheelchairs | Expected crowding by class, section by section |
 | Journeys from A to B, now or later, drawn on the map | Favorite stations, journeys and trains |
 | On a computer, the list stays open beside the train or the journey | On a phone, a panel that follows the finger |
@@ -33,7 +33,7 @@
 
 **Plan a journey.** Choose two stations in **Trajet**. RailView finds the next connections on your device and warns you when a delay breaks a change.
 
-![A journey with two changes, drawn on the map](docs/readme/journey.png)
+![A journey with one change, drawn on the map](docs/readme/journey.png)
 
 **Recognise your train.** Each train is drawn with the usual vehicle and colours of its line, for more than 40 railway companies.
 
