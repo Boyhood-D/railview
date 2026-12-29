@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.1
+
+- The opening is about a third shorter. Nothing is cut: every step keeps its place and simply goes faster.
+
 ## 0.15.0
 
 - Much lighter on modest computers. At rest the page now leaves the device almost idle: small decorations that moved without end made the browser blur its glass sixty times a second. The small train beside the greeting rolls, then brakes, and the live dot blinks twice.
