@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.0
+
+- **Four languages:** RailView speaks French, German, Italian and English. It starts in the language of the device, or in English when that is another one. FR, DE, IT and EN in the settings change it at once, and that choice is kept on the device.
+- The opening takes three seconds again: two were too fast to enjoy.
+- A setting changed in one tab is no longer undone by another one.
+- “Arrivée à” first proposes an arrival in three hours, late enough for most journeys.
+- With very large text on a small phone, titles and platforms no longer touch what is beside them. “San Gallo”, “Sciaffusa” and “Soletta” find their station.
+
 ## 0.16.0
 
 - **Smoother map:** drawing the trains while the map moves takes less than half as long when the whole country is in view. The little train and the end of the opening are left to the graphics card, so the start page settles at once.

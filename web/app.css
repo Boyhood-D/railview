@@ -139,6 +139,7 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 .departures .pill{min-width:54px}.pill{display:inline-grid;place-items:center;min-width:48px;min-height:27px;padding:0 9px;border-radius:9px;font-size:.84rem;font-weight:700;color:var(--casing);flex:none;white-space:nowrap}
 .delay{font-size:.84rem;font-weight:600;flex:none;font-variant-numeric:tabular-nums}.delay.late,.count{padding:3px 9px;border-radius:12px;background:color-mix(in srgb,var(--late) 13%,transparent);color:var(--late);font-weight:700}.count{display:inline-block;min-width:24px;margin-left:4px;font-size:.84rem;text-align:center;letter-spacing:0;vertical-align:1px}
 .late{color:var(--late)!important}.good{color:var(--good)!important}.cancelled strong{text-decoration:line-through}
+@media(max-width:359px){:root[data-text=larger] .view.page .head h2{font-size:1.55rem}:root[data-text=larger] .departures .track{padding:0 4px;margin-right:0;font-size:.7rem}}
 /* Coaches and crowding. A figure is a level, never a colour alone. */
 .crowd{margin-top:14px;padding:14px 16px;border-radius:22px;background:var(--group)}.crowd p{color:var(--muted);font-size:.84rem;margin-bottom:8px}
 .crowd ul{display:flex;flex-wrap:wrap;gap:8px 22px}.crowd li{display:flex;align-items:center;gap:8px}.crowd b{font-weight:600}
@@ -254,40 +255,40 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 /* Opening: light runs through the network, the country rises under it in relief, then the camera
    comes down to the exact place of the live map. The camera and the relief move without repainting. */
 /* The story: the network draws itself flat, like a plan; the plan tilts and becomes the country in relief; a train passes and pulls the name out behind it. */
-.intro{display:none;--tilt:cubic-bezier(.6,0,.12,1);--pull:.953s;position:fixed;inset:0;overflow:hidden;pointer-events:none;--size:min(88vw,max(940px,40vw),122vh);--thin:1.7;--light:4.2;--step:2.8px;--halo-light:.15;--side:color-mix(in srgb,var(--border) 72%,var(--land));--deep:color-mix(in srgb,var(--border) 82%,#20323d)}
+.intro{display:none;--tilt:cubic-bezier(.6,0,.12,1);--pull:1.435s;position:fixed;inset:0;overflow:hidden;pointer-events:none;--size:min(88vw,max(940px,40vw),122vh);--thin:1.7;--light:4.2;--step:2.8px;--halo-light:.15;--side:color-mix(in srgb,var(--border) 72%,var(--land));--deep:color-mix(in srgb,var(--border) 82%,#20323d)}
 [data-theme=dark] .intro{--halo-light:.24;--side:#43545f;--deep:#1c272e}
 .opening .intro{z-index:9;pointer-events:auto}.opening .intro,.intro.leaving{display:block}
 .unseen .intro *,.unseen .intro ::after{animation-play-state:paused!important}
 .intro::before{content:"";position:absolute;inset:0;background:radial-gradient(75vmax 48vmax at 50% 46%,color-mix(in srgb,var(--land) 62%,var(--outside)),var(--outside) 72%)}
 .camera{position:absolute;left:calc(50% - var(--size)/2);top:calc(46% - var(--size)*.32);width:var(--size);aspect-ratio:1000/641;perspective:1500px}
-.camera>div{--depth:0px;will-change:transform;transform:rotateX(50deg) rotateZ(-12deg) translateZ(var(--depth));animation:approach 1.349s .163s var(--tilt) backwards}
+.camera>div{--depth:0px;will-change:transform;transform:rotateX(50deg) rotateZ(-12deg) translateZ(var(--depth));animation:approach 2.03s .245s var(--tilt) backwards}
 .camera>div,.camera svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;stroke:none}
 /* The side of the relief: eight thin sheets, darker towards the ground. */
-.slab svg,.shade svg{fill:inherit}.slab{fill:var(--side)}.camera .s1{--depth:calc(var(--step)*-1);animation-delay:.163s,.516s;fill:color-mix(in srgb,var(--deep) 0%,var(--side))}.camera .s2{--depth:calc(var(--step)*-2);animation-delay:.163s,.54s;fill:color-mix(in srgb,var(--deep) 14%,var(--side))}.camera .s3{--depth:calc(var(--step)*-3);animation-delay:.163s,.563s;fill:color-mix(in srgb,var(--deep) 29%,var(--side))}.camera .s4{--depth:calc(var(--step)*-4);animation-delay:.163s,.591s;fill:color-mix(in srgb,var(--deep) 43%,var(--side))}.camera .s5{--depth:calc(var(--step)*-5);animation-delay:.163s,.614s;fill:color-mix(in srgb,var(--deep) 57%,var(--side))}.camera .s6{--depth:calc(var(--step)*-6);animation-delay:.163s,.642s;fill:color-mix(in srgb,var(--deep) 71%,var(--side))}.camera .s7{--depth:calc(var(--step)*-7);animation-delay:.163s,.665s;fill:color-mix(in srgb,var(--deep) 86%,var(--side))}.camera .s8{--depth:calc(var(--step)*-8);animation-delay:.163s,.693s;fill:color-mix(in srgb,var(--deep) 100%,var(--side))}
-.camera .slab,.camera .shade{animation:approach 1.349s .163s var(--tilt) backwards,appear .186s .512s backwards}.camera .shade{animation-duration:1.349s,.558s}
+.slab svg,.shade svg{fill:inherit}.slab{fill:var(--side)}.camera .s1{--depth:calc(var(--step)*-1);animation-delay:.245s,.777s;fill:color-mix(in srgb,var(--deep) 0%,var(--side))}.camera .s2{--depth:calc(var(--step)*-2);animation-delay:.245s,.812s;fill:color-mix(in srgb,var(--deep) 14%,var(--side))}.camera .s3{--depth:calc(var(--step)*-3);animation-delay:.245s,.847s;fill:color-mix(in srgb,var(--deep) 29%,var(--side))}.camera .s4{--depth:calc(var(--step)*-4);animation-delay:.245s,.889s;fill:color-mix(in srgb,var(--deep) 43%,var(--side))}.camera .s5{--depth:calc(var(--step)*-5);animation-delay:.245s,.924s;fill:color-mix(in srgb,var(--deep) 57%,var(--side))}.camera .s6{--depth:calc(var(--step)*-6);animation-delay:.245s,.966s;fill:color-mix(in srgb,var(--deep) 71%,var(--side))}.camera .s7{--depth:calc(var(--step)*-7);animation-delay:.245s,1.001s;fill:color-mix(in srgb,var(--deep) 86%,var(--side))}.camera .s8{--depth:calc(var(--step)*-8);animation-delay:.245s,1.043s;fill:color-mix(in srgb,var(--deep) 100%,var(--side))}
+.camera .slab,.camera .shade{animation:approach 2.03s .245s var(--tilt) backwards,appear .28s .77s backwards}.camera .shade{animation-duration:2.03s,.84s}
 .camera .shade{--depth:-70px;fill:#0b1a24;opacity:.26;filter:blur(20px)}[data-theme=dark] .shade{fill:#000;opacity:.75}
-.country{fill:var(--land);stroke:var(--border);stroke-width:var(--thin);stroke-dasharray:100 100;animation:draw .628s .047s cubic-bezier(.65,0,.35,1) backwards,ground .233s .279s ease backwards}
-.ways use{stroke:var(--rail);stroke-width:var(--thin);stroke-dasharray:100 100;animation:spread .605s .163s cubic-bezier(.5,0,.2,1) backwards}
-.runs g{stroke:var(--track);animation:run 1.07s linear infinite backwards}.runs .long{--track:var(--long)}.runs .regional{--track:var(--regional)}.runs .suburban{--track:var(--suburban)}
-.runs .medium{animation-duration:.791s}.runs .short{animation-duration:.605s}
+.country{fill:var(--land);stroke:var(--border);stroke-width:var(--thin);stroke-dasharray:100 100;animation:draw .945s .07s cubic-bezier(.65,0,.35,1) backwards,ground .35s .42s ease backwards}
+.ways use{stroke:var(--rail);stroke-width:var(--thin);stroke-dasharray:100 100;animation:spread .91s .245s cubic-bezier(.5,0,.2,1) backwards}
+.runs g{stroke:var(--track);animation:run 1.61s linear infinite backwards}.runs .long{--track:var(--long)}.runs .regional{--track:var(--regional)}.runs .suburban{--track:var(--suburban)}
+.runs .medium{animation-duration:1.19s}.runs .short{animation-duration:.91s}
 .runs use{fill:none;stroke-linecap:butt}.runs .glow,.runs .head{stroke-linecap:round}.glow{stroke-width:calc(var(--light)*4.2);opacity:calc(var(--halo-light)*.45)}.glow.near{stroke-width:calc(var(--light)*2.3);opacity:calc(var(--halo-light)*.8)}.tail{stroke-width:calc(var(--light)*.7);opacity:.5}.head{stroke-width:var(--light)}
-.ways :nth-child(3n+2){animation-delay:.209s}.ways :nth-child(3n){animation-delay:.256s}.ways :nth-child(n+7){animation-delay:.349s}
+.ways :nth-child(3n+2){animation-delay:.315s}.ways :nth-child(3n){animation-delay:.385s}.ways :nth-child(n+7){animation-delay:.525s}
 /* The lights leave once the lines are there. */
-.runs>g{animation-delay:.581s}.runs>g:nth-child(3n+2){animation-delay:.698s}.runs>g:nth-child(3n){animation-delay:.814s}.runs>g:nth-child(n+7){animation-delay:.93s}
-.hubs circle{fill:var(--land);stroke:var(--dot);stroke-width:calc(var(--thin)*1.4);transform-box:fill-box;transform-origin:center;animation:settle .279s .186s var(--spring) backwards}
-.hubs .ring{fill:none;stroke:var(--long);stroke-width:calc(var(--thin)*.7);opacity:0;animation:ring .698s .186s var(--out) backwards}
-.hubs :nth-child(n+2) circle{animation-delay:.349s}.hubs :nth-child(n+4) circle{animation-delay:.442s}.hubs :nth-child(n+7) circle{animation-delay:.535s}
+.runs>g{animation-delay:.875s}.runs>g:nth-child(3n+2){animation-delay:1.05s}.runs>g:nth-child(3n){animation-delay:1.225s}.runs>g:nth-child(n+7){animation-delay:1.4s}
+.hubs circle{fill:var(--land);stroke:var(--dot);stroke-width:calc(var(--thin)*1.4);transform-box:fill-box;transform-origin:center;animation:settle .42s .28s var(--spring) backwards}
+.hubs .ring{fill:none;stroke:var(--long);stroke-width:calc(var(--thin)*.7);opacity:0;animation:ring 1.05s .28s var(--out) backwards}
+.hubs :nth-child(n+2) circle{animation-delay:.525s}.hubs :nth-child(n+4) circle{animation-delay:.665s}.hubs :nth-child(n+7) circle{animation-delay:.805s}
 .nameplate{position:absolute;left:0;right:0;top:calc(46% + var(--size)*.29 + 20px)}
 .intro p{display:flex;justify-content:center;font-size:clamp(2.1rem,5vw,3.6rem);line-height:1.2;font-weight:750;letter-spacing:-.045em}
-.intro p span{overflow:hidden;padding:0 .03em;margin:0 -.03em}.intro p i{display:block;font-style:normal;will-change:transform;animation:letter .349s calc(var(--pull) + var(--n,0)*29ms) var(--out) backwards}
+.intro p span{overflow:hidden;padding:0 .03em;margin:0 -.03em}.intro p i{display:block;font-style:normal;will-change:transform;animation:letter .525s calc(var(--pull) + var(--n,0)*43ms) var(--out) backwards}
 /* The letters keep their own layer to the end: Safari on a phone would paint each one again when it stops, and the name would flicker. */
 /* Each letter rises from the roof of the train as its nose passes under it. */
 .intro p :nth-child(2){--n:1}.intro p :nth-child(3){--n:2}.intro p :nth-child(4){--n:3}.intro p :nth-child(5){--n:4}.intro p :nth-child(6){--n:5}.intro p :nth-child(7){--n:6}.intro p :nth-child(8){--n:7}.intro p :nth-child(9){--n:8}
 .intro .flag{align-self:center;margin-left:.26em;padding:0}.flag svg{display:block;width:.74em;height:.74em;stroke:none}
 /* A train passes under the name, and fades at both ends of its track. */
 .express{position:relative;width:var(--track-width);margin:14px auto 0;overflow:hidden;--track-width:min(92vw,900px);-webkit-mask:linear-gradient(90deg,#0000,#000 16%,#000 84%,#0000);mask:linear-gradient(90deg,#0000,#000 16%,#000 84%,#0000)}
-.express::after{content:"";display:block;height:2px;border-radius:1px;background:var(--art-line);animation:lay .465s .419s var(--out) backwards}
-.express svg{stroke:none}.express>svg{display:block;height:38px;width:auto;margin-bottom:-3px;will-change:transform;transform:translateX(-101%);animation:pass 2.047s .698s infinite backwards}
+.express::after{content:"";display:block;height:2px;border-radius:1px;background:var(--art-line);animation:lay .7s .63s var(--out) backwards}
+.express svg{stroke:none}.express>svg{display:block;height:38px;width:auto;margin-bottom:-3px;will-change:transform;transform:translateX(-101%);animation:pass 3.08s 1.05s infinite backwards}
 @keyframes lay{from{transform:scaleX(0)}}
 @keyframes pass{from{transform:translateX(-101%);animation-timing-function:cubic-bezier(.3,.42,.7,.58)}59%,to{transform:translateX(var(--track-width))}}
 @keyframes approach{from{transform:translateY(3%) scale(.9) rotateX(0) rotateZ(0) translateZ(0)}}
@@ -304,14 +305,14 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 /* These have finished, but would keep what leaves off the graphics card. */
 .leaving :is(.slab,.shade,p i){animation:none}
 /* The controls wait for the map, for the keyboard too. */
-.opening .map,.opening .tools,.opening .panel{visibility:hidden}
+.opening .map,.opening .tools,.opening .panel,.translating :is(.panel,.tabs,.status){visibility:hidden}
 .credits{animation:appear .5s .7s backwards}
 .opening .status,.opening .tools,.opening .panel,.opening .tabs,.opening .credits,.opening .little *{animation-play-state:paused}
 /* In a low window the name moves up, so the train under it stays whole. */
 @media(min-width:720px) and (min-height:501px){.nameplate{top:min(calc(46% + var(--size)*.29 + 20px),calc(100% - 140px))}}
 @media(min-width:720px) and (min-height:501px) and (max-height:700px){.intro{--size:min(88vw,96vh)}}
 @media(max-height:500px){.intro{--size:94vh;--step:1.8px}.nameplate{margin-top:-14px}.intro p{font-size:1.9rem}.express{margin-top:4px}.express>svg{height:28px}}
-@media(max-width:719px){.intro{--pull:.86s;--size:96vw;--thin:3.2;--light:8;--step:1.7px}.express>svg{height:30px}}
+@media(max-width:719px){.intro{--pull:1.295s;--size:96vw;--thin:3.2;--light:8;--step:1.7px}.express>svg{height:30px}}
 
 /* Phone and upright tablet: a sheet that slides over the map. It is 40px longer than the screen, so a bounce never shows its end. */
 @media(max-width:719px) and (min-height:501px),(min-width:720px) and (max-width:899px) and (orientation:portrait){

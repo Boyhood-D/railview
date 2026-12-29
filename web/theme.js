@@ -13,17 +13,23 @@
     if(document.startViewTransition&&document.documentElement.dataset.motion!=='reduced')document.startViewTransition(apply).ready.catch(()=>{});else apply();}};
   apply();
   // The other settings: only these values count, whatever the storage holds.
-  const choices={text:['normal','large','larger'],start:['home','plan','favourites'],margin:['0','3','6'],changes:['any','1','0'],awake:['off','on'],opening:['on','off'],motion:['unasked','full','reduced']};
+  const choices={text:['normal','large','larger'],start:['home','plan','favourites'],margin:['0','3','6'],changes:['any','1','0'],awake:['off','on'],opening:['on','off'],motion:['unasked','full','reduced'],lang:['auto','fr','de','it','en']};
   const settings=Object.fromEntries(Object.entries(choices).map(([name,values])=>[name,values[0]]));
-  try{const kept=JSON.parse(localStorage.getItem('railview-settings'));for(const name in choices)if(choices[name].includes(kept?.[name]))settings[name]=kept[name];}catch{}
+// What another tab has chosen since counts too, so this one never puts an old choice back.
+  const recall=()=>{try{const kept=JSON.parse(localStorage.getItem('railview-settings'));for(const name in choices)if(choices[name].includes(kept?.[name]))settings[name]=kept[name];}catch{}};
+  recall();
   // The movements are the same on every device, until someone reduces them. A device that asks for fewer gets the question.
   const size=()=>{const {dataset}=document.documentElement;dataset.text=settings.text;dataset.motion=settings.motion==='reduced'?'reduced':'full';};
-  window.railviewSettings={get:name=>settings[name],set(name,value){
+  // Until someone chooses, the language is the first one of the device that the page speaks.
+  const language=()=>settings.lang!=='auto'?settings.lang:(navigator.languages??[navigator.language]).map(name=>String(name).toLowerCase().replace(/^gsw/,'de').slice(0,2)).find(name=>choices.lang.includes(name))??'en';
+  window.railviewSettings={language,get:name=>settings[name],set(name,value){
     if(!choices[name]?.includes(value))return;
-    settings[name]=value;size();
+    recall();settings[name]=value;size();
     try{localStorage.setItem('railview-settings',JSON.stringify(settings));}catch{}
   }};
   size();
+  // The page is written in French: in another language, its panel waits for its words.
+  if(language()!=='fr'){document.documentElement.classList.add('translating');addEventListener('load',()=>document.documentElement.classList.remove('translating'));}
   // The opening animation hides the page only while scripts run, and never for more than a few seconds.
   const root=document.documentElement;
   if(settings.opening==='on')root.classList.add('opening');
