@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.2
+
+- The opening now takes two seconds, still with every step.
+
 ## 0.15.1
 
 - The opening is about a third shorter. Nothing is cut: every step keeps its place and simply goes faster.

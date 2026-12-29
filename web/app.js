@@ -685,7 +685,7 @@ async function openPage(ready){
   // A slow timetable never holds the map back.
   if(opening()){
     const seen=await window.railviewSeen,appeared=seen??performance.getEntriesByName('first-contentful-paint')[0]?.startTime??performance.now();
-    await Promise.all([Promise.race([ready,wait(4500)]),wait(Math.max(0,appeared+3010-performance.now()))]);
+    await Promise.all([Promise.race([ready,wait(4500)]),wait(Math.max(0,appeared+2000-performance.now()))]);
   }else await Promise.race([ready,wait(4500)]);
   const intro=$('intro'),drawing=$('intro-map'),late=!opening();
   // The panel has made its entrance: turning the device does not play it again.
