@@ -31,12 +31,13 @@ export function countdown(seconds){
   if(minutes<60)return minutes+'\u00a0min';
   return Math.floor(minutes/60)+'\u00a0h\u00a0'+String(minutes%60).padStart(2,'0');
 }
+// Thousands of services are asked about the same day: what depends on the day alone is worked out once.
+let ruled={};
 export function runs(services,id,day){
-  const [first,last,mask,exceptions]=services[id];
-  const override=exceptions[day.replaceAll('-','')];
+  if(ruled.day!==day)ruled={day,compact:day.replaceAll('-',''),bit:1<<(new Date(day+'T00:00:00Z').getUTCDay()+6)%7};
+  const [first,last,mask,exceptions]=services[id],override=exceptions[ruled.compact];
   if(override!==undefined)return override===1;
-  const weekday=(new Date(day+'T00:00:00Z').getUTCDay()+6)%7;
-  return day>=first&&day<=last&&Boolean(mask&(1<<weekday));
+  return day>=first&&day<=last&&Boolean(mask&ruled.bit);
 }
 const longDistance=new Set(['IC','IR','EC','ICE','RJX','RJ','TGV','NJ','EN','GEX','BEX','GPX','PE']);
 export function groupOf(line){
@@ -164,6 +165,8 @@ export function departures(sessions,now,name,live=new Map(),{limit=40,ahead=5400
       const trip=list[n],i=list[n+1],calls=trip[4];
       const [,line,number]=trip,key=keyOf(day,trip),known=live.get(key),time=calls[i+2]-offset,expected=(known?.calls??calls)[i+2]-offset;
       if(expected<now.seconds||time>now.seconds+ahead)continue;
+      // A train that comes back to the same station: its next departure counts.
+      if(found.has(key))continue;
       const platform=index.stations[calls[i]][3];
       found.set(key,{key,line:line||String(number||'Train'),number,time,expected,live:known,platform:known?.platforms?.[name]||platform,
         changed:Boolean(known?.platforms?.[name]&&platform&&known.platforms[name]!==platform),

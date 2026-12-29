@@ -15,11 +15,11 @@ import {companyOf,liveryOf,trainArt} from '../web/art.js';
 import {companies,liveries} from '../web/liveries.js';
 import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
 import {createBorder,inside,mercator} from '../web/geo.js';
-import {changeTime,createPlanner,expect,nextRun} from '../web/journeys.js';
+import {changeTime,createPlanner,expect,nextRun,preparePlanner} from '../web/journeys.js';
 import {crowdOf,sectionOf,unitsOf} from '../web/formation.js';
 import {coaches,formations,toilets} from '../scripts/rolling-stock.mjs';
 import {encodeFormations,encodeOccupancy,periodStart,planFormations} from '../scripts/train-data.mjs';
-import {matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
+import {createLive,matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
 import {pathIndex,sample} from '../web/paths.js';
 import {alternatives,calculate,clock,countdown,createStations,departures,greeting,groupOf,rankStations,runs,momentOf,offsetOf,searchable,searchStations,searchTrains,targetsFor,timeNow,watchList} from '../web/trains.js';
 
@@ -416,4 +416,44 @@ test('shows the movements on every device until someone reduces them',()=>{
 });
 test('the welcome follows the moment of the day',()=>{
   assert.deepEqual([0,4.99,5,10.99,11,13.99,14,17.99,18,22.99,23].map(greeting),['Belle nuit','Belle nuit','Belle matinée','Belle matinée','Bonjour','Bonjour','Bel après-midi','Bel après-midi','Bonsoir','Bonsoir','Belle nuit']);
+});
+
+test('a decoration never keeps the browser drawing without end',()=>{
+  // One endless animation makes the browser blur the glass sixty times a second: only the opening and the open train may have one.
+  const css=read('web/app.css').replace(/\/\*[\s\S]*?\*\//g,''),endless=[...css.matchAll(/([^{}]+)\{[^{}]*animation:[^;}]*infinite/g)].map(([,selector])=>selector.trim());
+  assert.deepEqual(endless.filter(selector=>!/^(\.runs g|\.express>svg)$/.test(selector)),[]);
+  assert.equal([...read('web/app.js').matchAll(/iterations:Infinity/g)].length,1);assert.match(read('web/app.js'),/if\(!shown\('train'\)\)park\(\);/);
+});
+
+test('a journey plan made in pieces is the same as one made at once',async()=>{
+  const edition=editions.at(-1),day=new Date(Date.parse(edition.first)+29*86400000).toISOString().slice(0,10),now=momentOf(day,8*3600),index=data('index-'+edition.year);createStations(index);
+  const sessions=targetsFor(now,editions).map(({day,offset,buckets})=>({day,offset,index,trips:buckets.flatMap(b=>decodeTrips(data('trips-'+edition.year+'-'+b),service=>runs(index.services,service,day)))}));
+  const ids=planner=>planner.search('Bern','Luzern',now.seconds,{count:3}).map(j=>j.id),expected=ids(createPlanner(sessions,day)),work=preparePlanner(sessions,day);
+  // The page may correct the offset meanwhile.
+  for(const session of sessions)session.offset+=86400;
+  const planner=await work;for(const session of sessions)session.offset-=86400;
+  assert.ok(expected.length);assert.deepEqual(ids(planner),expected);
+});
+
+test('a train that comes back to a station shows its next departure',()=>{
+  const index={stations:[['A',0,0,'',1],['B',0,0,'',2],['C',0,0,'',3]]},trip=[1,'R1',5,0,[0,0,100,1,200,210,0,300,310,2,400,400],'11'],sessions=[{day:'2027-01-13',offset:0,index,trips:[trip]}];
+  const at=seconds=>departures(sessions,momentOf('2027-01-13',seconds),'A').map(d=>d.time);
+  assert.deepEqual([at(50),at(150),at(350)],[[100],[310],[]]);
+});
+
+test('a cancelled train stays cancelled when a station board mentions it',async t=>{
+  const day='2027-01-13',index={stations:[['A',0,0,'',1],['B',0,0,'',2]]},trip=[1,'R1',5,0,[0,36000,36000,1,36600,36600],'11'],session={day,offset:0,index,trips:[trip]};
+  let clock=Date.parse(day+'T08:00:00Z'),job;t.mock.method(Date,'now',()=>clock);t.mock.method(AbortSignal,'timeout',()=>undefined);
+  t.mock.method(globalThis,'setTimeout',()=>0);
+  Object.defineProperty(globalThis,'document',{value:{hidden:false,addEventListener(){}},configurable:true});
+  Object.defineProperty(globalThis,'navigator',{value:{onLine:true},configurable:true});
+  const stop=(id,time)=>({station:{id},departure:day+time,delay:0});
+  t.mock.method(globalThis,'fetch',async url=>({ok:true,json:async()=>String(url).includes('trip?')?{trips:[{cancelled:true,passList:[stop(1,'T10:00:00'),stop(2,'T10:10:00')]}]}:{stationboard:[{name:'5',stop:{departure:day+'T10:00:00',delay:0}}]}}));
+  const live=createLive({sessions:()=>[session],wanted:()=>job?[job]:[],onChange(){}}),key=[day,5,36000,'R1'].join('_');
+  try{
+    job={id:'t',train:{key,number:5,day,calls:trip[4],index},every:1};await live.now();
+    assert.equal(live.values.get(key).cancelled,true);
+    clock+=140e3;job={id:'s1',station:1,every:1};await live.now();
+    assert.equal(live.values.get(key).cancelled,true);
+  }finally{delete globalThis.document;delete globalThis.navigator;}
 });

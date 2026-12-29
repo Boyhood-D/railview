@@ -27,13 +27,14 @@ const minutes=value=>Number.isFinite(value)&&value>=-30&&value<=600?value:null;
 const load=value=>value===1||value===2||value===3?value:0;
 const track=value=>typeof value==='string'||typeof value==='number'?String(value).slice(0,8):'';
 export function matchBoard(entries,sessions,station){
-  const scheduled=new Map(),result=[];
+  // Only the trains whose number is in the answer can match.
+  const rows=Array.isArray(entries)?entries:[],numbers=new Set(rows.flatMap(entry=>[Number(entry?.name),Number(entry?.number)])),scheduled=new Map(),result=[];
   for(const {day,index,trips} of sessions){
     const ids=new Set(index.stations.flatMap((s,id)=>s[4]===station?[id]:[]));
-    if(ids.size)for(const trip of trips)for(let i=0;i<trip[4].length;i+=3)
+    if(ids.size)for(const trip of trips)if(numbers.has(trip[2]))for(let i=0;i<trip[4].length;i+=3)
       if(ids.has(trip[4][i]))scheduled.set(day+'|'+trip[2]+'|'+trip[4][i+2],[keyOf(day,trip),trip,i/3,index]);
   }
-  for(const entry of Array.isArray(entries)?entries:[]){
+  for(const entry of rows){
     const {name,number,stop}=entry??{};
     if(typeof stop?.departure!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(stop.departure))continue;
     for(const {day} of sessions){
@@ -52,7 +53,7 @@ export function matchTrip(trips,train){
   for(let i=0;i<calls.length;i+=3)stops.push([index.stations[calls[i]][4],calls[i+1],calls[i+2]]);
   for(const found of Array.isArray(trips)?trips:[]){
     const {passList,cancelled}=found??{};
-    const passes=(Array.isArray(passList)?passList:[]).filter(p=>p?.station&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(p.departure??p.arrival)).map(p=>({number:Number(p.station.id),time:secondsOf(p.departure??p.arrival,day),delay:minutes(p.delay),platform:track(p.prognosis?.platform||p.platform)}));
+    const passes=(Array.isArray(passList)?passList:[]).filter(p=>p?.station&&typeof (p.departure??p.arrival)==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(p.departure??p.arrival)).map(p=>({number:Number(p.station.id),time:secondsOf(p.departure??p.arrival,day),delay:minutes(p.delay),platform:track(p.prognosis?.platform||p.platform)}));
     const matched=stops.map(([number,arrival,departure])=>passes.find(p=>p.number===number&&(p.time===departure||p.time===arrival)));
     if(matched.filter(Boolean).length*2<=stops.length)continue;
     const delays=matched.map(p=>p?.delay??null),platforms={};
@@ -64,10 +65,10 @@ export function matchTrip(trips,train){
 
 export function createLive({sessions,wanted,onChange}){
   const values=new Map(),asked=new Map();
-  let busy=false,wait=0,failures=0,next=0;
+  let busy=false,wait=0,failures=0,next=0,silent=false;
   async function ask(path){
     const response=await fetch(API+path,{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer'});
-    if(!response.ok)throw Object.assign(Error('Live request failed'),{wait:Math.min(3600,Number(response.headers.get('Retry-After'))||0)});
+    if(!response.ok)throw Object.assign(Error('Live request failed'),{answered:true,wait:Math.min(3600,Number(response.headers.get('Retry-After'))||0)});
     return response.json();
   }
   const fields=(...names)=>names.map(name=>'&fields[]='+name).join('');
@@ -81,7 +82,8 @@ export function createLive({sessions,wanted,onChange}){
       const delays=Array(entry.planned.length/3).fill(null);for(const [at,{delay}] of entry.stops)delays[at]=delay;
       entry.calls=shift(entry.planned,delays);
     }
-    values.set(entry.key,{...entry,load:entry.load||old?.load||0,platforms:{...old?.platforms,...entry.platforms},time:Date.now()});
+    // Only the answer about the train itself knows whether it was cancelled.
+    values.set(entry.key,{...entry,cancelled:entry.complete?entry.cancelled:Boolean(old?.cancelled),load:entry.load||old?.load||0,platforms:{...old?.platforms,...entry.platforms},time:Date.now()});
   }
   async function run(job){
     asked.set(job.id,Date.now());
@@ -106,11 +108,13 @@ export function createLive({sessions,wanted,onChange}){
     busy=true;
     try{await run(job);failures=0;next=Date.now()+PAUSE;onChange();}
     catch(error){
-      failures++;
-      next=Date.now()+Math.max((error.wait??0)*1000,Math.min(15*60e3,30e3*2**(failures-1))*(.8+Math.random()*.4));
+      // Without any answer the network is the likely cause: the pause stays short, and ends when the network returns.
+      failures++;silent=!error.answered;
+      next=Date.now()+Math.max((error.wait??0)*1000,Math.min(silent?2*60e3:15*60e3,30e3*2**(failures-1))*(.8+Math.random()*.4));
     }finally{busy=false;schedule();}
   }
   function schedule(){clearTimeout(wait);if(!document.hidden)wait=setTimeout(step,Math.max(PAUSE,Math.min(60e3,next-Date.now())));}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)step();});
+  globalThis.addEventListener?.('online',()=>{if(silent){silent=false;failures=0;next=0;}step();});
   return {values,now:step,forget(){values.clear();asked.clear();}};
 }

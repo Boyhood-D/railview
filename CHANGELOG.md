@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.0
+
+- Much lighter on modest computers. At rest the page now leaves the device almost idle: small decorations that moved without end made the browser blur its glass sixty times a second. The small train beside the greeting rolls, then brakes, and the live dot blinks twice.
+- Zooming and moving the map ask far less of the graphics card: neighbouring rails are drawn together, invisible detail is left out, and a short move no longer draws the ground again.
+- A device that is late is noticed by itself: the glass loses its blur, and the trains slide with the map between two drawings. The answer is kept for a day.
+- The timetable, the map and the journeys are prepared in several pieces, so the page answers meanwhile. A journey search takes about a third less, and is no longer repeated each minute for the same answer.
+- At night, a station shows all the first trains of the morning: some were missing, and some stations looked empty.
+- A cancelled train stays cancelled, a train that calls twice at a station shows its next departure, and live delays return quickly after a tunnel.
+- Two open tabs no longer erase each other's favourites.
+- Two quick taps on Back no longer leave the site, and Back still works after a reload.
+- The shortcuts of the browser work while the map has the focus, a tap no longer leaves the map outside the country, and “Aller à ma position” opens nothing once you are elsewhere.
+- A page left open for days takes the new timetable, and a scheduled refresh that fails no longer brings an older one back.
+
 ## 0.14.3
 
 - On a phone, touching the search keeps the field in view above the keyboard: the page is no longer pushed off the top of the screen.

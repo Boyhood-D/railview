@@ -35,6 +35,8 @@ jobs:
         run: |
           cp -r web/data "$RUNNER_TEMP/data"
           if ! (timeout 12m npm run data && node --test); then
+            # On a schedule nothing else has changed: the site online is at least as recent as that copy, so it stays.
+            if [ "$GITHUB_EVENT_NAME" = schedule ]; then echo "::error::The current timetable could not be loaded. The published site is kept."; exit 1; fi
             echo "::warning::The current timetable could not be used. Publishing the copy of the repository."
             rm -r web/data && cp -r "$RUNNER_TEMP/data" web/data
           fi
