@@ -402,18 +402,26 @@ test('the local server only exposes the site',async()=>{
     assert.equal((await request(path)).statusCode,404,path);
 });
 
-test('shows the movements on every device until someone reduces them',()=>{
+// The first script of the page, run with what a device and its storage say.
+function theme(kept,languages=['fr-CH']){
   const code=readFileSync(new URL('../web/theme.js',import.meta.url),'utf8');
-  const motion=kept=>{
-    const dataset={},classList={add(){},remove(){},contains:()=>false},storage={getItem:name=>name==='railview-settings'?kept:null,setItem(){}};
-    const document={documentElement:{dataset,classList},visibilityState:'visible',querySelector:()=>({}),addEventListener(){},removeEventListener(){}};
-    // A device that asks for fewer movements.
-    new Function('window','document','localStorage','matchMedia','dispatchEvent','setTimeout',code)({},document,storage,()=>({matches:true,addEventListener(){}}),()=>{},()=>{});
-    return dataset.motion;
-  };
-  assert.equal(motion(null),'full');
-  assert.equal(motion('{"motion":"auto"}'),'full');
-  assert.equal(motion('{"motion":"reduced"}'),'reduced');
+  const dataset={},waiting=new Set(),classList={add:name=>waiting.add(name),remove:name=>waiting.delete(name),contains:name=>waiting.has(name)},storage={getItem:name=>name==='railview-settings'?kept:null,setItem(_,value){kept=value;}},window={};
+  const document={documentElement:{dataset,classList},visibilityState:'visible',querySelector:()=>({}),addEventListener(){},removeEventListener(){}};
+  // A device that asks for fewer movements.
+  new Function('window','document','localStorage','matchMedia','dispatchEvent','setTimeout','addEventListener','navigator',code)(window,document,storage,()=>({matches:true,addEventListener(){}}),()=>{},()=>{},()=>{},{languages});
+  return {motion:dataset.motion,language:window.railviewSettings.language(),waits:waiting.has('translating'),set:window.railviewSettings.set,kept:()=>JSON.parse(kept)};
+}
+test('shows the movements on every device until someone reduces them',()=>{
+  assert.equal(theme(null).motion,'full');
+  assert.equal(theme('{"motion":"auto"}').motion,'full');
+  assert.equal(theme('{"motion":"reduced"}').motion,'reduced');
+});
+test('speaks the language of the device until someone chooses another one',()=>{
+  const first=(...languages)=>theme(null,languages).language;
+  assert.deepEqual([first('fr-CH'),first('de-AT','fr'),first('it'),first('en-US'),first('es-ES'),first('rm-CH','de-CH'),first('gsw-CH'),first()],['fr','de','it','en','en','de','de','en']);
+  assert.deepEqual([theme(null,['fr']).waits,theme(null,['de']).waits],[false,true]);
+  assert.equal(theme('{"lang":"it"}',['de-CH']).language,'it');assert.equal(theme('{"lang":"xx"}',['de-CH']).language,'de');
+  const page=theme(null,['de-CH']);page.set('lang','fr');page.set('lang','nl');assert.equal(page.language,'de');assert.equal(page.kept().lang,'fr');assert.equal(theme(JSON.stringify(page.kept()),['de-CH']).language,'fr');
 });
 test('the welcome follows the moment of the day',()=>{
   assert.deepEqual([0,4.99,5,10.99,11,13.99,14,17.99,18,22.99,23].map(greeting),['Belle nuit','Belle nuit','Belle matinée','Belle matinée','Bonjour','Bonjour','Bel après-midi','Bel après-midi','Bonsoir','Bonsoir','Belle nuit']);
