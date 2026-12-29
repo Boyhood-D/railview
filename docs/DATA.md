@@ -33,7 +33,7 @@ The live service is shared by many applications, so each page sends one request 
 
 In normal use, that stays well below the limit of about 10,000 requests a day that the service sets for each visitor.
 
-Nothing is sent while the page is hidden. After an error, the page waits from 30 seconds up to 15 minutes. A delay is forgotten after eight minutes. A train is matched by its number, station and planned departure time.
+Nothing is sent while the page is hidden. After an error, the page waits from 30 seconds up to 15 minutes; when no answer came at all, two minutes at most, and it asks again as soon as the network returns. A delay is forgotten after eight minutes. A train is matched by its number, station and planned departure time.
 
 ## Journeys
 
@@ -60,7 +60,7 @@ npm run data
 
 The script downloads the current official timetable, about 140 to 350 MB, and rewrites `web/data/`. From November to mid-December it also loads the next year. To use downloaded files, pass them: `node scripts/update-data.mjs timetable.zip`.
 
-The website does this by itself on Tuesdays and Fridays before publishing. The copy in the repository is used when the download fails.
+The website does this by itself on Tuesdays and Fridays before publishing. When the download fails on one of these days, the published site stays as it is. After a change of the site itself, the copy in the repository is used instead.
 
 The files in `web/data/` are gzip-compressed JSON. `manifest.json` lists the timetable years and the name of each file, which contains a hash of its content.
 

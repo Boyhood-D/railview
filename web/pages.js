@@ -1,6 +1,6 @@
 // The Trajet and Favoris tabs: journeys between two stations, and everything the visitor keeps.
 import {$,button,fill,fromPlace,icon,make,pill,store,stored,text} from './dom.js';
-import {changeTime,createPlanner,expect,nextRun} from './journeys.js';
+import {changeTime,expect,nextRun,preparePlanner} from './journeys.js';
 import {curves,popIn} from './motion.js';
 import {carry} from './pointer.js';
 import {clock,countdown,departures,momentOf,offsetOf,targetsFor,timeNow} from './trains.js';
@@ -29,10 +29,17 @@ export const shortDay=(day,today)=>{
 export const dateOf=(day,seconds)=>new Date(Date.parse(day)+Math.floor(seconds/86400)*86400000).toISOString().slice(0,10);
 
 export function createPages(app){
-  let stations=unique(list('favourites',isText,v=>v),v=>v),routes=unique(list('routes',isRoute,({from,to,label:l})=>({from,to,label:label(l)})),routeKey);
-  let saved=unique(list('trains',t=>isText(t.line)&&Number.isInteger(t.number)&&isText(t.at)&&isText(t.to)&&Number.isInteger(t.time)&&t.time>=0&&t.time<172800,({line,number,at,to,time,label:l})=>({line,number,at,to,time,label:label(l)})),trainKey);
-  let recent=unique(list('recent',isRoute,({from,to})=>({from,to})),routeKey).slice(0,4);
-  const names=new Map(Object.entries(stored('labels',{})??{}).filter(([k,v])=>isText(k)&&isText(v)).slice(0,LIMIT).map(([k,v])=>[k,label(v)]));
+  // These lists are filled in place: an offer to undo a removal still holds them.
+  const stations=[],routes=[],saved=[],names=new Map();let recent=[];
+  function load(){
+    const refill=(values,items)=>values.splice(0,Infinity,...items);
+    refill(stations,unique(list('favourites',isText,v=>v),v=>v));
+    refill(routes,unique(list('routes',isRoute,({from,to,label:l})=>({from,to,label:label(l)})),routeKey));
+    refill(saved,unique(list('trains',t=>isText(t.line)&&Number.isInteger(t.number)&&isText(t.at)&&isText(t.to)&&Number.isInteger(t.time)&&t.time>=0&&t.time<172800,({line,number,at,to,time,label:l})=>({line,number,at,to,time,label:label(l)})),trainKey));
+    recent=unique(list('recent',isRoute,({from,to})=>({from,to})),routeKey).slice(0,4);
+    names.clear();for(const [k,v] of Object.entries(stored('labels',{})??{}).filter(([k,v])=>isText(k)&&isText(v)).slice(0,LIMIT))names.set(k,label(v));
+  }
+  load();
   const route={from:'',to:'',moment:null},journeys=new Map(),trains=new Map(),answers=new Map(),runs=new Map();
   let wanted=5,editing=false,landing=null;
 
@@ -46,28 +53,31 @@ export function createPages(app){
       entry={files:new Set()};planners.set(key,entry);
       while(planners.size>2)planners.delete(planners.keys().next().value);
       app.loadSessions(targets,entry.files).then(async sessions=>{
-        // The page breathes before and after this work, so what moves on the screen goes on.
-        const planner=createPlanner(sessions,moment.day);await new Promise(done=>setTimeout(done));entry.planner=planner;
+        // The page breathes during and after this work, so what moves on the screen goes on.
+        const planner=await preparePlanner(sessions,moment.day);await new Promise(done=>setTimeout(done));entry.planner=planner;
       }).catch(()=>{entry.failed=Date.now();}).finally(app.refresh);
     }else{planners.delete(key);planners.set(key,entry);}
     return entry;
   }
-  const cancelled=()=>new Set([...app.live()].filter(([,v])=>v.cancelled).map(([key])=>key));
-  // One answer a minute for each question: the page refreshes every three seconds.
+  const cancelled=()=>new Set([...app.live()].filter(([,v])=>v.cancelled).map(([key])=>key).sort());
+  // An answer is kept until its first journey leaves: until then a new search would find the same ones.
   // In a list of questions each new search has its own turn, so the page never stops for all of them together.
   let turn=0,busy=false;
   const rest=()=>{turn||=setTimeout(()=>{turn=0;busy=false;app.refresh();});};
   function ask(from,to,moment,count,oneByOne=false){
     const entry=plannerFor(moment);
-    const gone=cancelled(),rules=app.rules(),key=[from,to].join('|'),same=[count,rules.margin,rules.changes].join(),time=Date.parse(moment.day)/1000+moment.seconds,stamp=[moment.day,Math.floor(moment.seconds/60),same,gone.size].join();
+    const gone=cancelled(),rules=app.rules(),key=[from,to,count].join('|'),same=[count,rules.margin,rules.changes].join(),time=Date.parse(moment.day)/1000+moment.seconds,stamp=[moment.day,Math.floor(moment.seconds/60),same,...gone].join();
     let answer=answers.get(key);
     // While the files of the next hours load, the answer of a moment ago stays.
     const before=answer?.same===same&&Math.abs(time-answer.time)<=180?answer:null;
     if(!entry.planner)return before??{waiting:!entry.failed,failed:Boolean(entry.failed),list:[]};
+    const start=Math.floor(moment.seconds/60)*60,barred=[...gone].join();
+    // The hours searched move on with the clock: a short list can grow, so it is only kept for ten minutes.
+    if(answer?.planner===entry.planner&&answer.same===same&&answer.day===moment.day&&answer.barred===barred&&start>=answer.start&&answer.list[0]?.departure>=start&&(answer.list.length>=count||start-answer.start<600)){answer.stamp=stamp;answer.time=time;}
     if(answer?.stamp!==stamp||answer.planner!==entry.planner){
       if(oneByOne&&busy){rest();return before??{waiting:true,list:[]};}
       if(oneByOne){busy=true;rest();}
-      answer={stamp,same,time,planner:entry.planner,list:entry.planner.search(from,to,Math.floor(moment.seconds/60)*60,{count,cancelled:gone,...rules})};
+      answer={stamp,same,time,start,barred,day:moment.day,planner:entry.planner,list:entry.planner.search(from,to,start,{count,cancelled:gone,...rules})};
       answers.delete(key);answers.set(key,answer);
       if(answers.size>60)answers.delete(answers.keys().next().value);
       for(const journey of answer.list)remember(journey);
@@ -209,11 +219,11 @@ export function createPages(app){
   };
   function stationCard(name,index,now){
     if(editing)return {signature:'edit'+index+'/'+stations.length,build:()=>editRow(name,names.get(name)??'',index,stations.length,stations,v=>names.set(name,v))};
-    const live=app.live(),sessions=app.sessions(),take=ahead=>departures(sessions,now,name,live,{limit:12,ahead}).filter(d=>!d.live?.cancelled).sort((a,b)=>a.expected-b.expected).slice(0,3);
-    let next=take(5400);if(next.length<3)next=take(6*3600);
+    const live=app.live(),sessions=app.sessions(),take=(ahead,from=sessions)=>departures(from,now,name,live,{limit:12,ahead}).filter(d=>!d.live?.cancelled).sort((a,b)=>a.expected-b.expected).slice(0,3);
+    let next=take(5400),loading=!sessions.length;if(next.length<3){const more=app.longSessions(now);next=take(6*3600,more.sessions);loading||=more.loading;}
     const rows=next.map(d=>[d,app.departureRow(d,now,name)]),given=names.get(name);
-    return {signature:given+rows.map(([d,row])=>d.key+row.signature).join('/'),build:()=>[button('card-head',[make('i','sign'),make('span','text',[make('strong','',given||name),...(given?[make('small','',name)]:[])]),icon('M9 6l6 6-6 6')],()=>app.open({name:'station',station:name})),
-      ...(rows.length?rows.map(([,row])=>row.build()):[make('p','quiet-note',sessions.length?'Aucun départ prévu dans les prochaines heures.':'Chargement des horaires…')])]};
+    return {signature:given+rows.map(([d,row])=>d.key+row.signature).join('/')+loading,build:()=>[button('card-head',[make('i','sign'),make('span','text',[make('strong','',given||name),...(given?[make('small','',name)]:[])]),icon('M9 6l6 6-6 6')],()=>app.open({name:'station',station:name})),
+      ...(rows.length?rows.map(([,row])=>row.build()):[make('p','quiet-note',loading?'Chargement des horaires…':'Aucun départ prévu dans les prochaines heures.')])]};
   }
   function routeCard(r,index,now){
     const title=r.from+' → '+r.to;
@@ -232,18 +242,26 @@ export function createPages(app){
   }
   // The trips with the number of a saved train: only the file of its time of the day is read.
   function runOf(t,now){
-    const key=trainKey(t),minute=now.day+Math.floor(now.seconds/60);
+    const key=trainKey(t),load=edition=>{
+      const entry={files:new Set(),edition};runs.set(key,entry);
+      app.loadNumber(edition.year,Math.floor(t.time/21600),t.number,t.line,entry.files).then(found=>{Object.assign(entry,found);},()=>{entry.failed=Date.now();}).finally(app.refresh);
+      return entry;
+    },minute=now.day+Math.floor(now.seconds/60);
     let entry=runs.get(key);
     if(!entry||(entry.failed&&Date.now()-entry.failed>5000)){
-      entry={files:new Set()};runs.set(key,entry);
-      const edition=app.editions().find(e=>now.day<=e.last&&now.day>=e.first);
-      if(!edition){entry.failed=Date.now();return entry;}
-      entry.edition=edition;
-      app.loadNumber(edition.year,Math.floor(t.time/21600),t.number,t.line,entry.files).then(found=>{Object.assign(entry,found);},()=>{entry.failed=Date.now();}).finally(app.refresh);
+      const edition=entry?.edition??app.editions().find(e=>now.day<=e.last&&now.day>=e.first);
+      if(!edition){runs.set(key,entry={files:new Set(),failed:Date.now()});return entry;}
+      entry=load(edition);
     }
     if(entry.rows&&entry.minute!==minute){
       entry.minute=minute;entry.next=nextRun(entry.rows,entry.index,t.at,now,{...entry.edition,live:app.live()});
       if(entry.next)trains.set(entry.next.train.key,entry.next.train);
+      else{
+        // At the end of a timetable year, the train goes on in the next one.
+        const soon=dateOf(now.day,14*86400),following=app.editions().find(e=>e.first>entry.edition.last);
+        if(following&&following.first<=soon)return load(following);
+        entry.ends=!following&&entry.edition.last<soon;
+      }
     }
     return entry;
   }
@@ -260,8 +278,8 @@ export function createPages(app){
       due=[make('time',late>0?'late':'',clock(times[start+2])),make('small',known?.cancelled||late>0?'late':known?'good':'',delay)];
       if(known&&when!=='aujourd’hui')track+=', '+when;
     }
-    return {signature:[t.label,next?.train.key,due.map(d=>d.textContent),track,delay,Boolean(entry.rows)].join(),build:()=>Object.assign(button('',[pill(t.line),make('span','text',[make('strong','',t.label||t.to),make('small','',fromPlace(t.at)+(t.label?' vers '+t.to:'')+(next?track:entry.rows?', aucun départ ces 14 prochains jours':''))]),make('span','due',due)],
-      ()=>next?app.open({name:'train',key:next.train.key,at:t.at}):app.toast('Ce train ne circule pas ces prochains jours.')),{page:next?.train.key})};
+    return {signature:[t.label,next?.train.key,due.map(d=>d.textContent),track,delay,Boolean(entry.rows),Boolean(entry.ends)].join(),build:()=>Object.assign(button('',[pill(t.line),make('span','text',[make('strong','',t.label||t.to),make('small','',fromPlace(t.at)+(t.label?' vers '+t.to:'')+(next?track:entry.rows?(entry.ends?', le prochain horaire n’est pas encore connu':', aucun départ ces 14 prochains jours'):''))]),make('span','due',due)],
+      ()=>next?app.open({name:'train',key:next.train.key,at:t.at}):app.toast(entry.ends?'Le prochain horaire n’est pas encore connu.':'Ce train ne circule pas ces prochains jours.')),{page:next?.train.key})};
   }
   function drawFavourites(now){
     // A row that was carried lies down here, so it slides from the finger to its place.
@@ -340,6 +358,8 @@ export function createPages(app){
     journey:id=>journeys.get(id),train:key=>trains.get(key),keepTrain:train=>{trains.set(train.key,train);},
     drawPlan,drawJourney,drawFavourites,mark,
     leave(){editing=false;},
+    // Another tab has changed the lists.
+    reload(){editing=false;load();},
     // Files the open pages still need, so that they stay in memory.
     files:()=>[...planners.values(),...runs.values()].flatMap(entry=>[...entry.files]),
     // The site was published again: numbers of the old files mean nothing in the new ones.
@@ -352,7 +372,7 @@ export function createPages(app){
       if(view.name==='journey')for(const leg of journeys.get(view.key)?.trains??[])soon(leg.train,leg.train.calls[leg.start+2],50);
       if(view.name==='plan'&&route.from&&route.to){
         if(!route.moment)board(route.from,90);
-        for(const journey of (answers.get(route.from+'|'+route.to)?.list??[]).slice(0,3))for(const leg of journey.trains)soon(leg.train,leg.train.calls[leg.start+2],150);
+        for(const journey of (answers.get([route.from,route.to,wanted].join('|'))?.list??[]).slice(0,3))for(const leg of journey.trains)soon(leg.train,leg.train.calls[leg.start+2],150);
       }
       if(view.name==='favourites'){
         for(const t of saved){const next=runs.get(trainKey(t))?.next;if(next)soon(next.train,next.train.calls[next.start+2],90);}

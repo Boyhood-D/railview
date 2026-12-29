@@ -39,10 +39,12 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 
 /* Over the pictures the glass is thicker, so the text stays easy to read. */
 .map.satellite~*{--glass:rgba(243,246,248,.93)}[data-theme=dark] .map.satellite~*{--glass:rgba(24,29,34,.9)}
+/* A device that is late gets glass without blur: it is the most costly effect of the page. */
+:root[data-glass=plain]{--blur:none;--glass:rgba(243,246,248,.955)}:root[data-glass=plain][data-theme=dark]{--glass:rgba(24,29,34,.95)}[data-glass=plain][data-theme=dark] .tabs{--glass:rgba(48,55,62,.96)}
 /* Glass: every surface that floats above the map. */
 .status,.cluster,.back,.tabs,.toast{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--rim),var(--shadow)}
 .status{position:absolute;z-index:1;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));display:flex;align-items:center;gap:9px;max-width:calc(100% - 84px);min-height:40px;padding:8px 16px 8px 14px;border-radius:20px;font-size:.88rem;font-weight:600}
-.status i{position:relative;width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none;transition:background .3s}.status i::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;opacity:0}.status.live i::after{animation:pulse 2.6s var(--out) infinite}.status small{font-size:.82rem;font-weight:500;color:var(--muted)}.status small:empty{display:none}.status.live i{background:var(--good)}.status.error i{background:var(--late)}
+.status i{position:relative;width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none;transition:background .3s}.status i::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;opacity:0}.status.live i::after{animation:pulse 2.6s var(--out) 2}.status small{font-size:.82rem;font-weight:500;color:var(--muted)}.status small:empty{display:none}.status.live i{background:var(--good)}.status.error i{background:var(--late)}
 .tools{position:absolute;z-index:1;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));display:grid;gap:10px;justify-items:end}
 .cluster{display:grid;border-radius:24px;overflow:hidden}
 .tool{display:grid;place-items:center;width:48px;height:48px;transition:background .15s}.tool svg{width:23px;height:23px;transition:transform .3s var(--out)}
@@ -79,14 +81,15 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 .panel{position:absolute;z-index:2;display:flex;flex-direction:column;scroll-padding-bottom:env(safe-area-inset-bottom)}
 .back{position:absolute;inset:0;border-radius:inherit;transition:background-color .25s}.panel.full .back{background:var(--sheet)}.detail{display:none}.shade-foot{display:none}.panel>:not(.back,.ghost){position:relative}
 .greeting{flex:none;margin:0;overflow:clip;font-size:min(2.1rem,9.4vw);font-weight:700;line-height:1.08;letter-spacing:-.04em}.greeting>span{display:block;padding:4px calc(var(--side) + 4px) 16px}.greeting span span{display:block}@media(min-width:560px){.greeting{font-size:2.1rem}}@media(max-height:500px){.greeting{display:none}}
-/* A small train rolls beside the words. It stays in place while the track runs under it; its coaches fade towards the words. */
+/* A small train rolls beside the words. It stays in place while the track runs under it; its coaches fade towards the words.
+   It brakes after a few seconds: a picture that never rests makes the browser blur the glass again sixty times a second. */
 .greeting .ask{display:flex;align-items:flex-end;white-space:nowrap}
 .greeting .little{position:relative;flex:1;min-width:0;max-width:5em;margin:-.3em calc(var(--side)*-1 + 2px) .1em .16em;overflow:hidden;-webkit-mask:linear-gradient(90deg,#0000,#000 24%,#000 86%,#0000);mask:linear-gradient(90deg,#0000,#000 24%,#000 86%,#0000)}
 .little svg{display:block;float:right;height:.72em;width:auto;margin:0 10% -.5px 0;stroke:none;fill:#000}
 .little .wire{fill:none;stroke:var(--art-line);stroke-width:1.3}.little .edge{fill:none;stroke:var(--art-edge);stroke-width:.8}
-.little i{display:block;clear:both;width:calc(100% + 12px);height:5px;background:linear-gradient(var(--art-line) 2px,#0000 2px),repeating-linear-gradient(90deg,var(--art-line) 0 5px,#0000 5px 12px);animation:sleepers .55s linear infinite}
+.little i{display:block;clear:both;width:calc(100% + 24px);height:5px;background:linear-gradient(var(--art-line) 2px,#0000 2px),repeating-linear-gradient(90deg,var(--art-line) 0 5px,#0000 5px 12px);animation:sleepers .55s steps(8) 10,brake 2.2s 5.5s cubic-bezier(.33,.66,.66,1)}
 :is(.ghost,:root[data-motion=reduced]) .little i{animation:none!important}
-@keyframes sleepers{to{transform:translateX(-12px)}}
+@keyframes sleepers{to{transform:translateX(-12px)}}@keyframes brake{to{transform:translateX(-24px)}}
 .finder{display:flex;align-items:center;gap:4px;padding:0 var(--side) 10px}
 .search{flex:1;min-width:0;display:flex;align-items:center;gap:9px;height:48px;padding:0 8px 0 15px;border-radius:24px;background:var(--fill);cursor:text;transition:background .2s,box-shadow .25s var(--out)}.search svg{width:20px;height:20px;color:var(--muted);flex:none;stroke-width:2.1}
 .search:focus-within{background:var(--group);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--text) 45%,transparent),0 0 0 5px var(--fill)}.search input{flex:1;min-width:0;height:100%;border:0;background:none;outline:0;font-size:max(1rem,16px)}.search input::placeholder{color:var(--muted);opacity:1;font-size:min(1em,5.4vw)}
@@ -220,7 +223,7 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 @media(max-width:359px){:root[data-text=normal] .next>div:first-child{flex-wrap:nowrap;padding:12px 16px}:root[data-text=normal] .next strong{font-size:1.2rem;overflow-wrap:anywhere}:root[data-text=normal] .next .when strong{font-size:1.7rem}:root[data-text=normal] .next .when{max-width:55%}:root:not([data-text=normal]) .next .when strong{font-size:min(2.5rem,13.5vw)}#departures li:first-child .due b{font-size:min(1.9rem,29px)}}
 /* On a very short phone, the drawing of the train waits until the panel is raised: the button to follow it comes first. */
 @media(max-width:719px) and (min-height:501px) and (max-height:619px){.panel:not(.full) .scene{display:none}.panel:not(.full) .next{background-size:100% 100%,auto}}
-.leg{position:relative;z-index:1;height:5px;margin:0 var(--side);border-radius:3px;background:color-mix(in srgb,var(--track) 24%,var(--panel));overflow:hidden}.leg i{display:block;height:100%;border-radius:3px;background:var(--track);transform:translateX(-100%)}.leg.gliding i{transition:transform 3.1s linear}
+.leg{position:relative;z-index:1;height:5px;margin:0 var(--side);border-radius:3px;background:color-mix(in srgb,var(--track) 24%,var(--panel));overflow:hidden}.leg i{display:block;height:100%;border-radius:3px;background:var(--track);transform:translateX(-100%)}.leg.gliding i{transition:transform 3.1s steps(6)}
 .main-action{width:100%;min-height:52px;border-radius:26px;background:var(--action);color:var(--on-action);font-weight:650;transition:transform .16s var(--out),background .25s,color .25s}.main-action[aria-pressed=true]{background:var(--fill);color:var(--text)}
 #train{--track:var(--muted)}.stops{margin-top:14px;border-radius:22px;background:var(--group);overflow:hidden;padding:4px 0}.stops button{position:relative;display:flex;align-items:center;width:100%;min-height:46px;padding:5px 14px 5px 42px;text-align:left;gap:10px}.stops button>span:first-child{flex:1;min-width:0}
 .stops button::before{content:"";position:absolute;left:19px;top:0;bottom:0;width:4px;background:var(--track)}.stops li:first-child button::before{top:50%}.stops li:last-child button::before{bottom:50%}

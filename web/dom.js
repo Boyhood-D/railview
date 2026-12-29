@@ -22,8 +22,8 @@ export function make(tag,className,content){
 // The row under the finger stays as it is until the tap is over, so a refresh never swallows it.
 let pressed=null;
 if(globalThis.document){
-  addEventListener('pointerdown',({target})=>{pressed=target;},true);
-  for(const type of ['click','pointercancel'])addEventListener(type,()=>{pressed=null;},true);
+  addEventListener('pointerdown',({target,button})=>{if(!button)pressed=target;},true);
+  for(const type of ['click','pointercancel','contextmenu'])addEventListener(type,()=>{pressed=null;},true);
   addEventListener('pointerup',()=>setTimeout(()=>{pressed=null;}),true);
 }
 // The first rows of a page arrive as a wave: each follows the one before a little sooner; the bar of a journey draws itself from its departure.

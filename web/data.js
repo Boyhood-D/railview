@@ -12,6 +12,14 @@ export async function loadManifest(fresh=false){
   if(!manifest||fresh)manifest=await (await request('manifest.json','no-cache')).json();
   return manifest;
 }
+// Whether the site was published again. The same list keeps the same object: whoever holds it knows that nothing changed.
+export async function renewManifest(){
+  try{
+    const latest=await (await request('manifest.json','no-cache')).json();
+    if(!latest.files||JSON.stringify(latest)===JSON.stringify(manifest))return false;
+    manifest=latest;return true;
+  }catch{return false;}
+}
 export async function loadFile(name){
   const {files}=await loadManifest(),path=files[name];
   if(!path)throw Error('Unknown data file '+name);

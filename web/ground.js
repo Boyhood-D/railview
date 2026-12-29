@@ -1,6 +1,7 @@
 // The ground of the map: satellite pictures, country, lakes, rails and station dots.
 // It is drawn piece by piece on a hidden sheet while the last sheet follows the gesture, so a zoom never waits for it.
 import {createBorder,inside,mercator} from './geo.js';
+import {strain} from './strain.js';
 
 const WMTS='https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/';
 const MARGIN=.22,PIXELS=16e6;
@@ -13,6 +14,12 @@ export function ramp(k,steps){
     return from+(to-from)*Math.log(k/a)/Math.log(b/a);
   }
   return steps.at(-1)[1];
+}
+// Neighbouring lines one after the other, strip by strip: a path through close lines covers a small part of the sheet.
+// One that goes round the whole country costs a graphics card the whole sheet, each time it is drawn.
+export function neighbours(lines){
+  const STRIP=250000,at=new Map(lines.map(line=>{const [west,south,east,north]=boundsOf(line);return [line,[Math.floor((south+north)/2/STRIP),west+east]];}));
+  return [...lines].sort((a,b)=>{const [row,x]=at.get(a),[other,y]=at.get(b);return row-other||(row%2?y-x:x-y);});
 }
 // The box around a line, measured once.
 const bounds=new WeakMap();
@@ -38,8 +45,8 @@ export function createGround(){
   world.insertBefore(under.canvas,front.canvas);world.append(back.canvas);
   // The same for the satellite: a few light pictures of the whole country stay below the others.
   const floor=document.createElement('div');floor.className='tiles';world.prepend(floor);
-  let width=1,height=1,network=null,places=[],colors={},satellite=false,home=null;
-  let border=null,swiss=new WeakMap(),stale=true,job=null,fading=0,shadow=null,tileView=null,last=null,pace={x:0,y:0,k:0};
+  let width=1,height=1,dense=1,redo=false,network=null,places=[],colors={},satellite=false,home=null;
+  let border=null,rails=[],swiss=new WeakMap(),stale=true,job=null,fading=0,shadow=null,tileView=null,last=null,pace={x:0,y:0,k:0};
 
   const same=(a,b)=>a.x===b.x&&a.y===b.y&&a.k===b.k;
   const offset=(view,camera)=>[(view.x-camera.x)*camera.k/1e6,(camera.y-view.y)*camera.k/1e6,camera.k/view.k];
@@ -49,7 +56,9 @@ export function createGround(){
     return Math.abs(dx)<=width*((.5+MARGIN)*f-.5)-spare&&Math.abs(dy)<=height*((.5+MARGIN)*f-.5)-spare;
   }
   function place(element,view,camera){
-    const [dx,dy,f]=offset(view,camera);
+    let [dx,dy,f]=offset(view,camera);
+    // At its own scale a sheet lies on whole pixels, so its lines stay sharp.
+    if(f===1){dx=Math.round(dx*dense)/dense;dy=Math.round(dy*dense)/dense;}
     element.style.transform=f===1&&!dx&&!dy?'':`translate(${dx}px,${dy}px) scale(${f})`;
   }
   // The soft shadow is blurred once; after that it is only a picture.
@@ -80,12 +89,12 @@ export function createGround(){
     ctx.clearRect(x,y,w,h);
     if(!satellite){ctx.fillStyle=colors.outside;ctx.fillRect(x,y,w,h);}
     if(!network)return;
-    const near=line=>{const b=boundsOf(line);return b[2]>=west&&b[0]<=east&&b[3]>=south&&b[1]<=north;};
+    const detail=Math.max(.4,.8/scale),near=line=>{const b=boundsOf(line);return b[2]>=west&&b[0]<=east&&b[3]>=south&&b[1]<=north;};
     // A shape keeps its detail on the sheet; far outside it only has to go round.
     const shape=(path,ring)=>{
       let lastX,lastY;
       for(let i=0;i<ring.length;i+=2){
-        const px=left+ring[i]*s,py=top-ring[i+1]*s,step=px<x-60||px>x+w+60||py<y-60||py>y+h+60?40:.4;
+        const px=left+ring[i]*s,py=top-ring[i+1]*s,step=px<x-60||px>x+w+60||py<y-60||py>y+h+60?40:detail;
         if(i&&Math.abs(px-lastX)<step&&Math.abs(py-lastY)<step)continue;
         if(i)path.lineTo(px,py);else path.moveTo(px,py);
         lastX=px;lastY=py;
@@ -94,15 +103,16 @@ export function createGround(){
     };
     // Only the part of a line that can be seen.
     const trace=(path,line)=>{
-      let on=false,lastX,lastY;
+      let on=false,lastX,lastY,drawn=0;
       for(let i=2;i<line.length;i+=2){
         const ax=line[i-2],ay=line[i-1],bx=line[i],by=line[i+1];
         if(Math.max(ax,bx)<west||Math.min(ax,bx)>east||Math.max(ay,by)<south||Math.min(ay,by)>north){on=false;continue;}
         if(!on){lastX=left+ax*s;lastY=top-ay*s;path.moveTo(lastX,lastY);on=true;}
         const px=left+bx*s,py=top-by*s;
-        if(i<line.length-2&&Math.abs(px-lastX)<.4&&Math.abs(py-lastY)<.4)continue;
-        path.lineTo(px,py);lastX=px;lastY=py;
+        if(i<line.length-2&&Math.abs(px-lastX)<detail&&Math.abs(py-lastY)<detail)continue;
+        path.lineTo(px,py);lastX=px;lastY=py;drawn+=2;
       }
+      return drawn;
     };
     const country=new Path2D();
     for(const ring of network.border)shape(country,ring);
@@ -131,11 +141,13 @@ export function createGround(){
       yield;
     }
     const batches=[];let points=Infinity;
-    for(const rail of network.rails)if(near(rail)){
+    for(const rail of rails)if(near(rail)){
       if(points>5000){if(batches.length)yield;batches.push(new Path2D());points=0;}
-      trace(batches.at(-1),rail);points+=rail.length;
+      points+=trace(batches.at(-1),rail);
     }
     const thick=ramp(view.k,[[150,1],[400,1.4],[1100,2],[3000,2.8]]);
+    // On a thin line nobody sees the shape of a corner, but a round one costs much more.
+    if(thick<=2&&!satellite)ctx.lineJoin='bevel';
     if(satellite)for(const batch of batches){ctx.strokeStyle='#0b1216a0';ctx.lineWidth=thick+2.4;ctx.stroke(batch);yield;}
     for(const batch of batches){ctx.strokeStyle=satellite?'#f4f7f8':colors.rail;ctx.lineWidth=thick;ctx.stroke(batch);yield;}
     // Close up, the lines show their sleepers.
@@ -213,7 +225,7 @@ export function createGround(){
   }
   // The new sheet comes over the old one: the lines change width without a jump, even on the way.
   function swap(time){
-    [front,back]=[back,front];front.view=job.view;job=null;
+    [front,back]=[back,front];front.view=job.view;job=null;redo=false;
     front.canvas.style.zIndex=2;back.canvas.style.zIndex=1;front.canvas.style.opacity=1;
     if(satellite)placePictures(front.view);
     front.canvas.animate([{opacity:0},{opacity:1}],{duration:time,easing:'linear'});fading=performance.now()+time+10;
@@ -227,17 +239,17 @@ export function createGround(){
   }
   return {
     resize(w,h,ratio){
-      width=w;height=h;home={x:8225000,y:mercator(46815000),k:Math.min(w/4.85,h/3.15)};
+      width=w;height=h;dense=ratio;home={x:8225000,y:mercator(46815000),k:Math.min(w/4.85,h/3.15)};
       // Phones and very large screens limit how many pixels a canvas may hold.
       for(const layer of [front,back,under]){
         const x=w*(1+2*layer.margin),y=h*(1+2*layer.margin),{canvas}=layer;
-        layer.scale=Math.min(ratio,Math.sqrt(PIXELS/(x*y)));canvas.width=Math.round(x*layer.scale);canvas.height=Math.round(y*layer.scale);
+        layer.scale=Math.min(ratio,Math.sqrt(PIXELS/(x*y)))*(layer===under?.5:1);canvas.width=Math.round(x*layer.scale);canvas.height=Math.round(y*layer.scale);
         canvas.style.left=-100*layer.margin+'%';canvas.style.top=-100*layer.margin+'%';canvas.style.width=100+200*layer.margin+'%';canvas.style.height=100+200*layer.margin+'%';
       }
       shadow=null;placeFloor();this.renew();
     },
     set(value){
-      if('network' in value){network=value.network;border=null;}
+      if('network' in value){network=value.network;border=null;rails=neighbours(network?.rails??[]);}
       if(value.places)places=value.places;
       if(value.colors)colors=value.colors;
       if('satellite' in value){
@@ -245,15 +257,16 @@ export function createGround(){
         if(!satellite){for(const image of images.values())image.remove();images.clear();images.wanted=null;tileView=null;}
         placeFloor();
       }
+      // Only the dots change: the present sheet stays until the next one is ready.
+      if(value.places&&Object.keys(value).length===1&&front.view){redo=true;job=null;under.view=null;return;}
       shadow=null;this.renew();
     },
     renew(){stale=true;job=null;under.view=null;},
     // One frame: the sheets follow the camera, and the next one goes on. Says whether there is more to do.
-    follow(camera,rest,goal,steady=false){
-      // Behind a followed train the sheet slides with the map: it is drawn again after 24 pixels, not at each step.
-      const good=view=>same(view,camera)||steady&&view.k===camera.k&&Math.hypot(...offset(view,camera).slice(0,2))<24;
+    follow(camera,rest,goal){
+      // A sheet of the right scale slides with the map: it is drawn again when its edge comes near, not at each step.
+      const fits=view=>view.k===camera.k&&covers(view,camera,Math.min(width,height)*.1),good=view=>!redo&&fits(view);
       if(!home)return {fresh:false,busy:false};
-      // A slow device draws fewer frames: each one takes a larger part of the work.
       const now=performance.now(),beat=Math.max(16,Math.min(100,last?now-last.time:16));let fresh=false;
       if(last&&now>last.time){
         const time=Math.max(8,now-last.time),blend=time>120?1:.5,next={x:(camera.x-last.x)/time,y:(camera.y-last.y)/time,k:Math.log(camera.k/last.k)/time};
@@ -261,20 +274,21 @@ export function createGround(){
       }
       last={...camera,time:now};
       if(stale||!front.view){
-        stale=false;fading=0;start(camera,front);work(Infinity,Infinity);front.view=job.view;job=null;fresh=true;
+        stale=redo=false;fading=0;start(camera,front);work(Infinity,Infinity);front.view=job.view;job=null;fresh=true;
         front.canvas.style.opacity=1;back.canvas.style.opacity=0;
         if(satellite)placePictures(front.view);
       }
       if(fading&&now>=fading){fading=0;back.canvas.style.opacity=0;}
-      if(rest&&job&&job.layer===back&&!good(job.view)&&covers(front.view,camera))job=null;
+      if(rest&&job&&job.layer===back&&!fits(job.view)&&covers(front.view,camera))job=null;
       if(!job&&!fading){
         const f=camera.k/front.view.k,near=goal&&Math.abs(Math.log(goal.k/camera.k))<.3;
-        if(rest?!good(front.view):!near&&(f>1.25||f<.85||!covers(front.view,camera,Math.min(width,height)*.1)))start(rest?camera:ahead(camera,goal));
+        if(rest?!good(front.view):!near&&(f>(strain.high?1.8:1.25)||f<(strain.high?.6:.85)||!covers(front.view,camera,Math.min(width,height)*.1)))start(rest?camera:ahead(camera,goal));
         // The end of the movement is known: its sheet is ready when the map gets there.
         else if(near&&!same(front.view,goal))start(goal);
         else if(rest&&!under.view&&network)start(home,under);
       }
-      if(job&&!job.done)work(beat*(rest?.5:.3),Math.round(beat/16*(rest?6:3)));
+      // The clock only sees the orders given to the graphics card, not its work: the number of pieces is what counts.
+      if(job&&!job.done)work(beat*(rest?.5:.3),rest?strain.high?4:6:2);
       if(job?.done){
         if(job.layer===under){under.view=job.view;job=null;}
         else if(rest||covers(job.view,camera)||(job.view.k<front.view.k&&!covers(front.view,camera))){swap(rest||goal&&same(job.view,goal)?130:80);fresh=true;}

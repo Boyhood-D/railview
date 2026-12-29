@@ -4,13 +4,14 @@ import {positionOf} from './trains.js';
 import {sample} from './paths.js';
 import {boundsOf,createGround,levels,ramp} from './ground.js';
 import {calm,glide} from './motion.js';
+import {strain} from './strain.js';
 
 const $=id=>document.getElementById(id);
 const area=$('map'),world=$('world'),moving=$('moving'),ctx=moving.getContext('2d');
 const CENTRE=[8225000,mercator(46815000)];
 
 export function createMap({onSelectTrain,onSelectStation,onMove}){
-  let width=1,height=1,ratio=1,camera={x:CENTRE[0],y:CENTRE[1],k:80},fitted=80,relabel=true,labelled=0,rested=true,zoom=null,before=null;
+  let width=1,height=1,ratio=1,camera={x:CENTRE[0],y:CENTRE[1],k:80},fitted=80,relabel=true,labelled=0,rested=true,zoom=null,before=null,spot=null,walls=null;
   const ground=createGround();
   let network=null,places=[],trains=[],shown=[],labels=[],colors={},satellite=false;
   let selected=null,station=null,route=null,routeStart=0,follow=false,filter='all',hovered=null,pointed=null,badges=[],flight=null,sent=null,born=0,open=false,marked=false,rings=0,settle=0,frame=0,timer=0;
@@ -108,7 +109,9 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   // Moving layer -----------------------------------------------------------------------------
   function layoutLabels(){
     labels=[];
-    const boxes=[...document.querySelectorAll('#status,.cluster,#credits')].map(e=>e.getBoundingClientRect()).filter(b=>b.width).map(b=>[b.left-4,b.top-2,b.right+4,b.bottom+2]);
+    // The controls do not move during a gesture: they are only measured at rest.
+    if(rested||!walls)walls=[...document.querySelectorAll('#status,.cluster,#credits')].map(e=>e.getBoundingClientRect()).filter(b=>b.width).map(b=>[b.left-4,b.top-2,b.right+4,b.bottom+2]);
+    const boxes=[...walls];
     // The label of the open train keeps its place free.
     if(selected?.px)boxes.push([selected.px-44,selected.py-41,selected.px+44,selected.py-18]);
     const s=camera.k/1e6,edge=free.left>20?free.left-4:4,stops=selected&&route?new Set(route.names):trip?trip.names:null;
@@ -237,13 +240,13 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     const name=train.key===hovered&&train!==selected?train.line+'  '+train.destination:camera.k>=levels.detail||train===selected?train.line:'',late=train.late>0?'+'+train.late:'';
     const a=name?ctx.measureText(name).width+10:0,b=late?ctx.measureText(late).width+10:0,left=train.px-(a+b)/2,top=train.py-(train===selected?39:27)+down,box=[left-2,top-2,left+a+b+2,top+19];
     if(taken.some(o=>box[0]<o[2]&&box[2]>o[0]&&box[1]<o[3]&&box[3]>o[1]))return null;
-    ctx.save();ctx.beginPath();ctx.roundRect(left,top,a+b,17,6);ctx.clip();
-    ctx.fillStyle=satellite?colors.bright[group]:colors[group];ctx.fillRect(left,top,a,17);
-    ctx.fillStyle=satellite?colors.bright.late:colors.late;ctx.fillRect(left+a,top,b,17);
+    const part=(x,w,corners,color)=>{if(!w)return;ctx.beginPath();ctx.roundRect(x,top,w,17,corners);ctx.fillStyle=color;ctx.fill();};
+    part(left,a,b?[6,0,0,6]:6,satellite?colors.bright[group]:colors[group]);
+    part(left+a,b,a?[0,6,6,0]:6,satellite?colors.bright.late:colors.late);
     ctx.fillStyle=satellite?'#10191f':colors.casing;
     if(name)ctx.fillText(name,left+5,top+12.5);
     if(late)ctx.fillText(late,left+a+5,top+12.5);
-    ctx.restore();return box;
+    return box;
   }
   // The route of a train just closed fades away instead of vanishing.
   function letGo(){if(selected&&route)ghost=selected;selected=null;}
@@ -254,15 +257,17 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     const color=satellite?colors.bright[shownTrain.group]:colors[shownTrain.group];
     const [x,y]=positionOf(shownTrain,seconds()),here=toScreen(x,y),points=route.points.map(p=>toScreen(p[0],p[1]));
     const cut=Math.min(points.length,Math.floor(shownTrain.pos/3)+(shownTrain.atPlatform?1:0));
+    // Points closer than a pixel to the last one are left out; both ends of a leg always count.
+    const add=(list,[px,py],end)=>{const last=list.at(-1);if(end||!last||Math.abs(px-last[0])>.8||Math.abs(py-last[1])>.8)list.push([px,py]);};
     // Follow the rails between stops; the current leg is split where the train is.
     const past=[points[0]],ahead=[here];
     for(let i=1;i<points.length;i++){
       const way=route.ways[i],leg=way?way.x.map((px,n)=>toScreen(px,way.y[n])):[points[i]];
-      if(i<cut)past.push(...leg);
-      else if(i>cut||!way||shownTrain.atPlatform)ahead.push(...leg);
+      if(i<cut)leg.forEach((p,n)=>add(past,p,!n||n===leg.length-1));
+      else if(i>cut||!way||shownTrain.atPlatform)leg.forEach((p,n)=>add(ahead,p,!n||n===leg.length-1));
       else{
         const done=Math.max(0,Math.min(1,(seconds()+shownTrain.offset-shownTrain.start)/(shownTrain.end-shownTrain.start)))*way.along.at(-1);
-        leg.forEach((p,n)=>(way.along[n]<done?past:ahead).push(p));
+        leg.forEach((p,n)=>add(way.along[n]<done?past:ahead,p,!n||n===leg.length-1));
       }
     }
     past.push(here);
@@ -293,7 +298,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     ctx.lineCap=ctx.lineJoin='round';
     for(const {group,points,along} of trip.legs){
       if(left<=0)break;
-      ctx.beginPath();points.forEach((p,i)=>{if(i&&along[i-1]>left)return;const [px,py]=toScreen(...p);if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);});
+      let ax=0,ay=0;ctx.beginPath();points.forEach((p,i)=>{if(i&&along[i-1]>left)return;const [px,py]=toScreen(p[0],p[1]);if(i&&i<points.length-1&&along[i]<=left&&Math.abs(px-ax)<.8&&Math.abs(py-ay)<.8)return;ax=px;ay=py;if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);});
       ctx.strokeStyle=satellite?'#0b1216':colors.casing;ctx.lineWidth=8;ctx.stroke();
       ctx.strokeStyle=satellite?colors.bright[group]:colors[group];ctx.lineWidth=4.5;ctx.stroke();left-=along.at(-1);
     }
@@ -352,10 +357,9 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     ctx.globalAlpha=1;ctx.textAlign='left';
     return busy;
   }
-  function paint(time){
-    frame=0;clearTimeout(timer);
-    if(document.hidden||!width)return;
-    const step=Math.min(60,time-lastFrame||16);lastFrame=time;
+  const goal=()=>flight?.to??(zoom?cameraOf(zoom,zoom.k):null);
+  // Where the camera is at this moment.
+  function steer(time,step){
     if(flight){
       const t=Math.max(0,Math.min(1,(time-flight.start)/flight.duration)),e=t<.5?4*t**3:1-(-2*t+2)**3/2,{from,to}=flight;
       // Zoom moves evenly on a logarithmic scale; the centre follows what is seen on screen.
@@ -369,13 +373,35 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       if(follow&&selected){
         // The train stays in the middle; when the free space changes, the map slides instead of jumping.
         const [x,y]=positionOf(selected,seconds()),next=aim(x,y,camera.k),away=Math.hypot(next.x-camera.x,next.y-camera.y)*camera.k/1e6;
-        if(away>.25){const part=away>2&&!calm.matches?1-Math.exp(-step/90):1;camera.x+=(next.x-camera.x)*part;camera.y+=(next.y-camera.y)*part;if(zoom)[zoom.x,zoom.y]=toWorld(zoom.px,zoom.py);cameraChanged();}
+        if(away>.25){const part=away>2&&!calm.matches?1-Math.exp(-step/90):1;camera.x+=(next.x-camera.x)*part;camera.y+=(next.y-camera.y)*part;if(zoom)[zoom.x,zoom.y]=toWorld(zoom.px,zoom.py);if(part<1)cameraChanged();}
       }
     }
-    const still=ground.follow(camera,rested&&!flight&&!zoom,flight?.to??(zoom?cameraOf(zoom,zoom.k):null),follow&&Boolean(selected));
-    // The names are chosen again as the scale changes, so that they never pile up.
-    if(still.fresh||relabel||Math.abs(Math.log(camera.k/labelled))>.12){relabel=false;labelled=camera.k;layoutLabels();}
-    ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
+  }
+  // While a gesture goes on, a device that is late draws the trains and the names one time in three: in between, the layer moves with the ground.
+  let laid=null,kept=0,driven=false,drawn=0;
+  function slide(){
+    const f=camera.k/laid.k,x=(laid.x-camera.x)*camera.k/1e6,y=(camera.y-laid.y)*camera.k/1e6;
+    moving.style.transform=`translate(${x}px,${y}px) scale(${f})`;
+  }
+  function paint(time){
+    frame=0;clearTimeout(timer);
+    if(document.hidden||!width)return;
+    // Only movements that go on by themselves tell how fast the device is: a hand can be slow.
+    const alone=Boolean(flight||zoom||coast.token);
+    if(alone&&driven)strain.feel(time-lastFrame);
+    driven=alone;
+    if((alone||pinch||drag?.travel>drag?.slop)&&laid&&strain.high&&kept<2){
+      steer(time,Math.min(60,time-lastFrame||16));lastFrame=time;kept++;
+      ground.follow(camera,false,goal());slide();wake();return;
+    }
+    // The time since the last drawing: what fades keeps its pace.
+    const step=Math.min(60*(kept+1),time-drawn||16);steer(time,Math.min(60,time-lastFrame||16));lastFrame=drawn=time;kept=0;
+    const still=ground.follow(camera,rested&&!flight&&!zoom,goal());
+    // The names are chosen again as the scale changes, so that they never pile up, and once the map has been moved.
+    const gone=spot&&(rested||follow)?Math.hypot(camera.x-spot.x,camera.y-spot.y)*camera.k/1e6:0;
+    if(still.fresh||relabel||gone>24||Math.abs(Math.log(camera.k/labelled))>.12){relabel=false;labelled=camera.k;spot={...camera};layoutLabels();}
+    if(moving.style.transform)moving.style.transform='';
+    laid={...camera};ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
     if(!network)return;
     const growing=drawRoute(time)||drawJourney(time),{busy,fastest}=drawTrains(seconds(),step);
     drawSelected();
@@ -407,9 +433,9 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       const [x,y]=toScreen(p.x,p.y),distance=Math.hypot(x-px,y-py);
       if(distance<near){near=distance;place=p;}
     }
-    for(const {place:p,side} of labels){
-      const [x,y]=toScreen(p.x,p.y),w=ctx.measureText(p.name).width+14;
-      if(near>8&&Math.abs(py-y)<13&&(px-x)*side>4&&(px-x)*side<w&&(!train||nearest>9)){place=p;near=0;}
+    for(const {place:p,side,w} of labels){
+      const [x,y]=toScreen(p.x,p.y),reach=w+10;
+      if(near>8&&Math.abs(py-y)<13&&(px-x)*side>4&&(px-x)*side<reach&&(!train||nearest>9)){place=p;near=0;}
     }
     return place&&(!train||near<nearest)?{place}:train&&train.key!==selected?.key?{train}:{};
   }
@@ -438,7 +464,8 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(last.travel<=last.slop){
       const now=event.timeStamp,double=tapped&&now-tapped.time<300&&Math.hypot(tapped.x-event.clientX,tapped.y-event.clientY)<30;
       tapped=double?null:{time:now,x:event.clientX,y:event.clientY};
-      if(double)zoomBy(2,event.clientX,event.clientY);else pick(event.clientX,event.clientY,event.pointerType==='touch');
+      if(double)zoomBy(2,event.clientX,event.clientY);
+      else{pick(event.clientX,event.clientY,event.pointerType==='touch');if(!flight)comeBack();}
       return;
     }
     // Let the map glide on after a quick throw.
@@ -457,10 +484,11 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(calm.matches){camera.x=to.x;camera.y=to.y;cameraChanged();return;}
     const from={...camera},start=performance.now(),token=coast.token={};
     const move=time=>{
-      if(coast.token!==token||drag||pinch||flight||zoom||follow)return;
+      if(coast.token!==token)return;
+      if(drag||pinch||flight||zoom||follow){coast.token=null;return;}
       const t=Math.min(1,Math.max(0,(time-start)/duration)),e=1-(1-t)**3;
       camera.x=from.x+(to.x-from.x)*e;camera.y=from.y+(to.y-from.y)*e;cameraChanged();
-      if(t<1)requestAnimationFrame(move);
+      if(t<1)requestAnimationFrame(move);else coast.token=null;
     };
     requestAnimationFrame(move);
   }
@@ -509,6 +537,8 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     coast.token=null;touched();zoomTo(from*factor,event.clientX,event.clientY,Math.abs(amount)<50?28:80,speed);
   },{passive:false});
   area.addEventListener('keydown',event=>{
+    // The shortcuts of the browser stay its own.
+    if(event.ctrlKey||event.altKey||event.metaKey)return;
     const step={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[event.key];
     if(step){leaveFollow();touched();pan(...step);Object.assign(camera,bounded(camera));cameraChanged();}
     else if(event.key==='+'||event.key==='=')zoomBy(1.5);
@@ -527,7 +557,12 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     else if(!follow&&(selected||station))reveal((selected??station).x,(selected??station).y);
     cancelAnimationFrame(frame);frame=0;paint(performance.now());
   }
-  new ResizeObserver(resize).observe(area);
+  // While an edge of the window is dragged, the picture stretches: it is drawn at the first change and after the last one.
+  let sizing=0;
+  new ResizeObserver(()=>{
+    if(!sizing)resize();
+    clearTimeout(sizing);sizing=setTimeout(()=>{sizing=0;if(area.clientWidth!==width||area.clientHeight!==height)resize();},120);
+  }).observe(area);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();});
   addEventListener('online',()=>{if(satellite)renew();});
 
@@ -632,6 +667,8 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     },
     trainsInView:()=>trains.filter(t=>{const [x,y]=toScreen(t.x,t.y);return x>free.left&&x<width-free.right&&y>free.top&&y<height-free.bottom;}),
     counts(){return {total:trains.length,visible:trains.filter(t=>wants(t.group)).length};},
+    // Whether the map is moving: heavy work waits a moment.
+    busy:()=>Boolean(flight||zoom||!rested),
     // The late trains stand out from any distance while their list is open.
     showLate(on){if(marked!==on){marked=on;wake();}},
     zoomBy,home,wake,camera:()=>({...camera})

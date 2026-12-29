@@ -28,10 +28,20 @@ export function describe({day,offset,index},trip){
 
 // sessions: the trips of each day, as loaded for the map. Seconds count from midnight of `day`.
 export function createPlanner(sessions,day){
+  const work=plan(sessions,day);let step;
+  do step=work.next();while(!step.done);
+  return step.value;
+}
+// The same in several pieces, so the page goes on between them.
+export async function preparePlanner(sessions,day){
+  const work=plan(sessions,day);
+  for(;;){const {done,value}=work.next();if(done)return value;await new Promise(next=>setTimeout(next));}
+}
+function* plan(sessions,day){
   const ids=new Map(),places=[],owners=[],lists=[[],[],[],[],[]];
   const [from,to,leaves,arrives,trip]=lists,at=[];
   for(const session of sessions){
-    const known=new Map(),{stations}=session.index;
+    const known=new Map(),{stations}=session.index,{offset}=session;
     const place=station=>{
       let id=known.get(station);
       if(id===undefined){
@@ -44,10 +54,11 @@ export function createPlanner(sessions,day){
     for(const row of session.trips){
       const calls=row[4],number=owners.push([session,row])-1;
       for(let i=3;i<calls.length;i+=3){
-        from.push(place(calls[i-3]));to.push(place(calls[i]));leaves.push(calls[i-1]-session.offset);arrives.push(calls[i+1]-session.offset);trip.push(number);at.push(i);
+        from.push(place(calls[i-3]));to.push(place(calls[i]));leaves.push(calls[i-1]-offset);arrives.push(calls[i+1]-offset);trip.push(number);at.push(i);
       }
     }
   }
+  yield;
   let extra=0; // Seconds the traveller wants on top of every change.
   const count=from.length,foot=walks(places),change=places.map(p=>changeTime(p.name));
   // Sorted by minute without comparisons. The rides of one trip keep their order, also when they take no time.
@@ -59,31 +70,36 @@ export function createPlanner(sessions,day){
     for(let n=0;n<count;n++){const c=backwards?count-1-n:n;order[starts[times[c]-low]++]=c;}
     return order;
   }
-  const negative=list=>Int32Array.from(list,t=>-t),array=list=>Int32Array.from(list);
+  const negative=list=>{const result=new Int32Array(count);for(let i=0;i<count;i++)result[i]=-list[i];return result;},array=list=>Int32Array.from(list);
   const F=array(from),T=array(to),D=array(leaves),A=array(arrives),trips=array(trip);
+  yield;
   const forward={F,T,D,A,order:count?sorted(D,false):[]},back={F:T,T:F,D:negative(arrives),A:negative(leaves)};
+  yield;
   back.order=count?sorted(back.D,true):[];
 
   function scan({F,T,D,A,order},source,target,start,rides,patience,skip){
     const width=rides+1,ready=new Int32Array(places.length*width).fill(NEVER),via=new Int32Array(ready.length).fill(-1);
     const boarded=new Int32Array(owners.length*width).fill(-1),done=new Int32Array(width).fill(NEVER),last=new Int32Array(width).fill(-1);
-    ready[source*width]=start;for(const [near,time] of foot[source])ready[near*width]=start+time;
+    // Stations already reached and trips with the traveller aboard: every other ride is passed over at once.
+    const reached=new Uint8Array(places.length),aboard=new Uint8Array(owners.length);reached[source]=1;
+    ready[source*width]=start;for(const [near,time] of foot[source]){ready[near*width]=start+time;reached[near]=1;}
     let best=NEVER,low=0,high=order.length;
     while(low<high){const middle=(low+high)>>1;if(D[order[middle]]<start)low=middle+1;else high=middle;}
     for(let n=low;n<order.length;n++){
       const c=order[n],leave=D[c];
       if(leave>best+patience||leave>start+AHEAD)break;
       const t=trips[c];
+      if(!aboard[t]&&!reached[F[c]])continue;
       if(skip?.has(t))continue;
       const a=F[c]*width,b=T[c]*width,seat=t*width,arrive=A[c];
       for(let k=1;k<width;k++){
-        if(boarded[seat+k]<0){if(ready[a+k-1]>leave)continue;boarded[seat+k]=c;}
+        if(boarded[seat+k]<0){if(ready[a+k-1]>leave)continue;boarded[seat+k]=c;aboard[t]=1;}
         const next=arrive+change[T[c]]+extra;
-        if(next<ready[b+k]){ready[b+k]=next;via[b+k]=c;}
+        if(next<ready[b+k]){ready[b+k]=next;via[b+k]=c;reached[T[c]]=1;}
         if(T[c]===target&&arrive<done[k]){done[k]=arrive;last[k]=c;if(arrive<best)best=arrive;}
         for(const [near,time] of foot[T[c]]){
           const there=arrive+time;
-          if(there+extra<ready[near*width+k]){ready[near*width+k]=there+extra;via[near*width+k]=c;}
+          if(there+extra<ready[near*width+k]){ready[near*width+k]=there+extra;via[near*width+k]=c;reached[near]=1;}
           if(near===target&&there<done[k]){done[k]=there;last[k]=c;if(there<best)best=there;}
         }
       }
