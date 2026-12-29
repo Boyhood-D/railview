@@ -1,6 +1,6 @@
 {
   "name": "railview",
-  "version": "0.17.3",
+  "version": "0.17.4",
   "private": true,
   "type": "module",
   "description": "Live map of passenger trains in Switzerland, in the browser.",
