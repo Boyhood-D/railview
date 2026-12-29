@@ -6,8 +6,8 @@ import {companies} from '../web/liveries.js';
 
 const FEED='https://api.opentransportdata.swiss/la/gtfs-sa?format=JSON',LANGUAGES=['fr','de','it','en'],AHEAD=12*3600;
 // Texts carry links and other tags: only the words are kept. Any sign of a tag left over goes too, and each entity is read once.
-const signs={nbsp:' ',amp:'&',quot:'"',apos:"'"};
-const plain=text=>String(text??'').split(/<br\s*\/?>/i).join('\n').split(/<[^<>]*>/).join('').replace(/[<>]/g,'').replace(/&(nbsp|amp|quot|apos);/g,(_,name)=>signs[name]).replace(/[ \t]+/g,' ').replace(/ ?\n ?/g,'\n').trim();
+const signs={nbsp:' ',amp:'&',quot:'"',apos:"'",lt:'‹',gt:'›'};
+const plain=text=>String(text??'').split(/<br\s*\/?>/i).join('\n').split(/<[^<>]*>/).join('').replace(/[<>]/g,'').replace(/&(nbsp|amp|quot|apos|lt|gt);/g,(_,name)=>signs[name]).replace(/[ \t]+/g,' ').replace(/ ?\n ?/g,'\n').trim();
 const inFour=(field,most)=>{
   const said=Object.fromEntries((field?.translation??[]).map(({language,text})=>[String(language).slice(0,2),plain(text).slice(0,most)]));
   return LANGUAGES.map(l=>said[l]||said.de||said.fr||said.en||said.it||'');

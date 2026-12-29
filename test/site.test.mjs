@@ -24,6 +24,7 @@ import {coaches,formations,toilets} from '../scripts/rolling-stock.mjs';
 import {encodeFormations,encodeOccupancy,periodStart,planFormations} from '../scripts/train-data.mjs';
 import {createLive,matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
 import {pathIndex,sample} from '../web/paths.js';
+import {createSlides} from '../web/slides.js';
 import {alternatives,calculate,clock,countdown,createStations,departures,greeting,groupOf,rankStations,runs,momentOf,offsetOf,searchRoute,searchable,searchStations,searchTrains,targetsFor,timeNow,towards,watchList} from '../web/trains.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -553,4 +554,21 @@ test('disruptions keep the trains and the stations they name, in four languages'
   assert.equal(read.trains.get('11:779:2027-01-13').length,1);assert.equal(read.stations.get(8503000).length,1);assert.equal(read.trains.size,3);assert.equal(readAlerts('no').trains.size,0);
   assert.deepEqual(tell(alerts[0],0),['Interruption A & B','Le lien.']);assert.deepEqual(tell(alerts[1],0),['Comscriptplet &lt;','']);
   const long={title:null,text:Array(4).fill('Une première phrase assez longue pour compter. '+'Encore des mots qui suivent. '.repeat(8))};assert.match(tell(long,0)[0],/[.…]$/);assert.ok(tell(long,0)[0].length<=141);
+});
+
+test('a train glides to its new place instead of jumping there',()=>{
+  const index={stations:[['A',0,0,'',1],['B',1000,0,'',2],['C',2000,0,'',3]]},calls=[0,0,0,1,100,110,2,210,210],train=(times,pos=3,atPlatform=false)=>({key:'t',index,calls,times,offset:0,pos,atPlatform,from:index.stations[pos/3-1],to:index.stations[pos/3],start:times[pos-1],end:times[pos+1]});
+  const slides=createSlides(1000),old=train(calls),late=train(calls.map((v,i)=>i>2&&i%3?v+100:v)),x=(t,time)=>slides.at(t,50,time)[0];
+  assert.equal(x(old,0),500);assert.equal(x(late,0),250);
+  slides.note([old],[late],50,1,0);
+  const way=[0,100,200,300,400,500,600,700,800,900,999].map(time=>x(late,time));
+  // From where it was, always the same way, without a leap, to where it is.
+  assert.equal(way[0],500);assert.ok(Math.abs(way.at(-1)-250)<1);way.slice(1).forEach((v,i)=>assert.ok(v<=way[i]&&way[i]-v<75));
+  assert.equal(slides.moving(999),true);assert.equal(slides.moving(1000),false);assert.equal(x(late,1000),250);
+  // Another change on the way starts from what is on the screen.
+  slides.note([old],[late],50,1,2000);const middle=x(late,2500);slides.note([late],[old],50,1,2500);assert.equal(x(old,2500),middle);
+  // Nothing moves for a distance that does not show, or when nothing has changed.
+  slides.clear();slides.note([old],[late],50,1000,3000);assert.equal(slides.moving(3000),false);slides.note([old],[{...old}],50,0,3000);assert.equal(slides.moving(3000),false);
+  // Leaving a station between two calculations.
+  const waits=train(calls,3,true),leaves=train(calls,6);slides.note([waits],[leaves],113,1,4000);assert.equal(slides.at(leaves,113,4000)[0],1000);
 });

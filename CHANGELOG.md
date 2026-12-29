@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.1
+
+- **Trains no longer jump:** when a delay is learnt, or when a train leaves a station, it glides to its place in a second and a half, and the map that follows it does too.
+- The same disruption is no longer written twice, and its links are written properly.
+
 ## 0.19.0
 
 - **Official disruptions:** works, closed lines, full trains and lifts out of order appear on the station, the train and the journey they concern, in the four languages. The texts are those of the Swiss railways, and the hour of the last reading is written below.

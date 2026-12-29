@@ -408,7 +408,7 @@ function longSessions(now){
 // Official disruptions of the open page, each one once. A long text opens with a tap.
 function drawAlerts(id,found,most=3){
   alerts.need();
-  const items=[...new Map(found.map(item=>[item.alert.id,item])).values()].slice(0,most);
+  const items=[...new Map(found.map(item=>[item.alert.title?.[1]??item.alert.id,item])).values()].slice(0,most);
   fill($(id),items.length?[...items,{time:alerts.time()}]:[],({alert,time})=>alert?.id??'time',({alert,line='',time})=>{
     if(!alert)return {signature:time,build:()=>make('p','alert-time',say('Informations officielles de {0}',clock(timeNow(new Date(time*1000)).seconds)))};
     return {signature:line,build:()=>{
