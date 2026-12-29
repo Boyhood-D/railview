@@ -613,7 +613,7 @@ test('the coaches of the day are read with their platform sectors',()=>{
   const all=collect('2027-01-13'),stop=(uic,track,words)=>({scheduledStop:{stopPoint:{uic},track},formationShort:{formationShortString:words}});
   assert.equal(all.add('11:706',{formationsAtScheduledStops:[stop(1,'4',words),stop(2,null,null),stop(3,'7',words)]}),true);assert.equal(all.add('11:711',{}),false);all.add('33:712',{formationsAtScheduledStops:[stop(1,'2','@A,[(2:1,2):2]')]});
   const files=split(all.file),train={owner:'11',number:706,day:'2027-01-13'};
-  assert.equal(files.length,10);assert.deepEqual(files[2].sets,[[2,1,64,2,2,0]]);assert.deepEqual(files[6].trains['11:706'],[1,'4',0,'DCCBB',3,'7',0,'DCCBB']);
+  assert.equal(files.length,100);assert.deepEqual(files[12].sets,[[2,1,64,2,2,0]]);assert.deepEqual(files[6].trains['11:706'],[1,'4',0,'DCCBB',3,'7',0,'DCCBB']);
   const at=stopOf(files[6],train,3);assert.equal(at.track,'7');
   assert.equal(stopOf(files[6],train,2),null);assert.equal(stopOf(files[6],{...train,day:'2027-01-14'},3),null);assert.equal(stopOf(null,train,3),null);assert.equal(stopOf(files[6],{...train,owner:'46'},3),null);
   for(const row of [[3,'7',9,'DCCBB'],[3,'7',0,'D'],[3,'7',0,'<b>BB'],[3,7,0,'DCCBB'],'x'])assert.equal(stopOf({...files[6],trains:{'11:706':row}},train,3),null,String(row));

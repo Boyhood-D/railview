@@ -1,5 +1,6 @@
-// Reads the coaches of today's long-distance trains and the platform sector where each one stops: node scripts/sectors.mjs FOLDER
-// One question for each train, so slowly and never more than MOST: the service allows 50 a minute and 20,000 a day.
+// Reads the coaches of today's trains and the platform sector where each one stops: node scripts/sectors.mjs FOLDER long|regional
+// One question for each train, so slowly: the service allows 50 a minute and 20,000 a day. `most` keeps a day below that, whatever
+// happens: six readings of long-distance trains and one of the others make 18,100 at the very most, about 13,000 in practice.
 // The key of opentransportdata.swiss comes from the environment (TRAININFO) and is never written anywhere.
 import {writeFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -7,9 +8,12 @@ import {pathToFileURL} from 'node:url';
 import {decodeTrips} from '../web/data.js';
 import {groupOf,runs} from '../web/trains.js';
 
-const API='https://api.opentransportdata.swiss/formation/v2/formations_stop_based',SITE='https://boyhood-d.github.io/railview/data/',EVERY=1500,MOST=2000;
-// The companies of the timetable that publish their trains, with the name the service gives them.
-const publishers={11:'SBBP',33:'BLSP',82:'SOB',86:'ZB',72:'RhB'};
+const API='https://api.opentransportdata.swiss/formation/v2/formations_stop_based',SITE='https://boyhood-d.github.io/railview/data/',EVERY=1500;
+// The companies of the timetable that publish their trains, with the name the service gives them. The others answer nothing.
+export const readings={
+  long:{most:1600,publishers:{11:'SBBP',33:'BLSP',82:'SOB',86:'ZB',72:'RhB'}},
+  regional:{most:8500,publishers:{11:'SBBP',33:'BLSP',65:'THURBO',72:'RhB'}}
+};
 export const signs={wheelchair:1,bikes:2,food:4,family:8,business:16,closed:32,first:64,unserved:128};
 const kinds={1:[1,0],2:[2,0],12:[3,0],W1:[1,signs.food],W2:[2,signs.food],WR:[0,signs.food],FA:[2,signs.family]},offers={BHP:signs.wheelchair,VH:signs.bikes,VR:signs.bikes,FZ:signs.family,BZ:signs.business};
 // "@A,F,[(1:1#VH;NF@B,2):2],F": after @ the sector that begins, between [ and ] the train, between ( and ) the coaches one can walk through.
@@ -57,11 +61,11 @@ export function collect(day){
     }
   };
 }
-// Trains are spread over ten files by the last digit of their number, so a page reads only a few kilobytes.
+// Trains are spread over a hundred files by the last two digits of their number, so a page reads only a few kilobytes.
 export function split({day,sets,trains}){
-  return Array.from({length:10},(_,digit)=>{
+  return Array.from({length:100},(_,part)=>{
     const used=new Map(),own={day,sets:[],trains:{}};
-    for(const [name,row] of Object.entries(trains))if(Number(name.at(-1))===digit)own.trains[name]=row.map((value,i)=>{
+    for(const [name,row] of Object.entries(trains))if(Number(name.split(':')[1])%100===part)own.trains[name]=row.map((value,i)=>{
       if(i%4!==2)return value;
       if(!used.has(value)){used.set(value,own.sets.length);own.sets.push(sets[value]);}
       return used.get(value);
@@ -71,8 +75,8 @@ export function split({day,sets,trains}){
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const [folder]=process.argv.slice(2);
-  if(!folder)throw Error('Usage: node scripts/sectors.mjs FOLDER');
+  const [folder,kind]=process.argv.slice(2),{most,publishers}=readings[kind]??{};
+  if(!folder||!most)throw Error('Usage: node scripts/sectors.mjs FOLDER long|regional');
   const get=async name=>{const response=await fetch(SITE+name,{signal:AbortSignal.timeout(60000)});if(!response.ok)throw Error(name+': '+response.status);return Buffer.from(await response.arrayBuffer());};
   const manifest=JSON.parse(await get('manifest.json')),load=async name=>JSON.parse(gunzipSync(await get(manifest.files[name])));
   const [day,time]=new Date().toLocaleString('sv-SE',{timeZone:'Europe/Zurich'}).split(' '),[h,m]=time.split(':').map(Number),now=h*3600+m*60;
@@ -80,9 +84,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(!edition)throw Error('No timetable for '+day);
   const index=await load('index-'+edition.year),wanted=new Map();
   for(const [bucket,exists] of edition.buckets.entries())if(exists)for(const [,line,number,,calls,owner] of decodeTrips(await load('trips-'+edition.year+'-'+bucket),service=>runs(index.services,service,day)))
-    if(number&&publishers[owner]&&groupOf(line||'')==='long'&&calls.at(-2)>now)wanted.set(owner+':'+number,calls[2]);
+    if(number&&publishers[owner]&&(groupOf(line||'')==='long')===(kind==='long')&&calls.at(-2)>now)wanted.set(owner+':'+number,calls[2]);
   // The next departures first: if the reading stops, what matters most is there.
-  const list=[...wanted].sort((a,b)=>a[1]-b[1]).slice(0,MOST),result=collect(day);let found=0,failed=0;
+  const list=[...wanted].sort((a,b)=>a[1]-b[1]).slice(0,most),result=collect(day);let found=0,failed=0;
   for(const [name] of list){
     const next=Date.now()+EVERY,[owner,number]=name.split(':');
     try{
@@ -95,5 +99,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   }
   console.log(found+' trains of '+list.length+', '+failed+' without an answer');
   if(found*4<list.length)throw Error('Too few trains');
-  split(result.file).forEach((file,digit)=>writeFileSync(folder+'/'+digit+'.json',JSON.stringify(file)));
+  split(result.file).forEach((file,part)=>writeFileSync(folder+'/'+part+'.json',JSON.stringify(file)));
 }

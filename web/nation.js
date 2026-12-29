@@ -2,7 +2,7 @@
 // that the direct questions about the open train or station then refine.
 import {keyOf} from './trains.js';
 
-const FILE='https://raw.githubusercontent.com/Boyhood-D/railview/live/delays.json',OFTEN=5*60e3,AGAIN=2*60e3;
+const FILE='https://raw.githubusercontent.com/Boyhood-D/railview/live/delays.json',OFTEN=2*60e3,AGAIN=2*60e3;
 export const LASTS=35*60e3;
 // The trips of a day by train number, found once.
 const numbered=new WeakMap();
@@ -47,7 +47,8 @@ export function createNation({onChange}){
     if(busy||Date.now()<next||document.hidden||!navigator.onLine)return;
     busy=true;next=Date.now()+OFTEN;
     try{
-      const response=await fetch(FILE,{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer',credentials:'omit'});
+      // The browser asks whether the file has changed: without a change the answer is empty.
+      const response=await fetch(FILE,{cache:'no-cache',signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer',credentials:'omit'});
       if(!response.ok)throw Error('No delays');
       const latest=await response.json();if(!Number.isFinite(latest?.time))throw Error('Unknown answer');
       if(latest.time!==data?.time){data=latest;onChange();}
