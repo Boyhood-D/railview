@@ -85,18 +85,13 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 .panel{position:absolute;z-index:2;display:flex;flex-direction:column;scroll-padding-bottom:env(safe-area-inset-bottom)}
 .back{position:absolute;inset:0;border-radius:inherit;transition:background-color .25s}.panel.full .back{background:var(--sheet)}.detail{display:none}.shade-foot{display:none}.panel>:not(.back,.ghost){position:relative}
 .greeting{flex:none;margin:0;overflow:clip;font-size:min(2.1rem,9.4vw);font-weight:700;line-height:1.08;letter-spacing:-.04em}.greeting>span{display:block;padding:4px calc(var(--side) + 4px) 16px}.greeting span span{display:block}@media(min-width:560px){.greeting{font-size:2.1rem}}@media(max-height:500px){.greeting{display:none}}
-/* A small train rolls beside the words. It stays in place while the track runs under it; its coaches fade towards the words.
-   It brakes after a few seconds and stops at a station, which comes with the track: a picture that never rests makes the browser blur the glass again sixty times a second. */
+/* A small train stands at its station beside the words; its coaches fade towards them. Only the clock of the station moves, once a minute. */
 .greeting .ask{display:flex;align-items:flex-end;white-space:nowrap}
 .greeting .little{position:relative;flex:1;min-width:0;max-width:5em;padding-top:.5em;margin:-.8em calc(var(--side)*-1 + 2px) .1em .16em;overflow:hidden;-webkit-mask:linear-gradient(90deg,#0000,#000 24%,#000 93%,#0000);mask:linear-gradient(90deg,#0000,#000 24%,#000 93%,#0000)}
 .little svg{position:relative;z-index:1;display:block;float:right;height:.72em;width:auto;margin:0 10% -.5px 0;stroke:none;fill:#000}
 .little .wire{fill:none;stroke:var(--art-line);stroke-width:1.3}.little .edge{fill:none;stroke:var(--art-edge);stroke-width:.8}
-.little i{position:relative;display:block;clear:both;width:calc(100% + 144px);margin-left:-144px;height:5px;background:linear-gradient(var(--art-line) 2px,#0000 2px),repeating-linear-gradient(90deg,var(--art-line) 0 5px,#0000 5px 12px);animation:roll 7.7s}
-.little .halt{position:absolute;z-index:0;height:1.183em;right:calc((100% - 144px)*.1 - 6px);bottom:4.5px;margin:0}.halt .quay{fill:var(--art-edge);opacity:.55}.halt .roof{fill:var(--art-line)}.halt .post{fill:none;stroke:var(--art-line);stroke-width:1.4}.halt .hand{fill:none;stroke:#1d2429;stroke-width:1.2;stroke-linecap:round}
-/* On a device that is late, the train already stands at its station. */
-:is(.ghost,:root[data-motion=reduced],:root[data-glass=plain]) .little i{animation:none!important}
-/* One animation, not two that follow each other: the browser then leaves it to the graphics card. */
-@keyframes roll{from{transform:translateX(144px);animation-timing-function:steps(80)}71.4286%{transform:translateX(24px);animation-timing-function:cubic-bezier(.33,.66,.66,1)}to{transform:none}}
+.little i{position:relative;display:block;clear:both;height:5px;background:linear-gradient(var(--art-line) 2px,#0000 2px),repeating-linear-gradient(90deg,var(--art-line) 0 5px,#0000 5px 12px)}
+.little .halt{position:absolute;z-index:0;height:1.183em;right:calc(10% - 6px);bottom:4.5px;margin:0}.halt .quay{fill:var(--art-edge);opacity:.55}.halt .roof{fill:var(--art-line)}.halt .post{fill:none;stroke:var(--art-line);stroke-width:1.4}.halt .hand{fill:none;stroke:#1d2429;stroke-width:1.2;stroke-linecap:round}
 .finder{display:flex;align-items:center;gap:4px;padding:0 var(--side) 10px}
 .search{flex:1;min-width:0;display:flex;align-items:center;gap:9px;height:48px;padding:0 8px 0 15px;border-radius:24px;background:var(--fill);cursor:text;transition:background .2s,box-shadow .25s var(--out)}#toward-field{margin-bottom:12px}.search svg{width:20px;height:20px;color:var(--muted);flex:none;stroke-width:2.1}
 .search:focus-within{background:var(--group);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--text) 45%,transparent),0 0 0 5px var(--fill)}.search input{flex:1;min-width:0;height:100%;border:0;background:none;outline:0;font-size:max(1rem,16px)}.search input::placeholder{color:var(--muted);opacity:1;font-size:min(1em,5.4vw)}
