@@ -540,7 +540,7 @@ test('disruptions keep the trains and the stations they name, in four languages'
   const feed={header:{timestamp:String(now)},entity:[
     entity({informedEntity:[trip(779),{agencyId:'11',stopId:'ch:1:sloid:3000:4:7'},{agencyId:'nobody',stopId:'8501000'}],headerText:say('Unterbruch <b>A</b> &amp; B','Interruption A & B'),descriptionText:say('Der <a href="x">Link</a>.','Le lien.')}),
     entity({informedEntity:[trip(781)],headerText:say('Unterbruch <b>A</b> &amp; B','Interruption A & B'),descriptionText:say('Der <a href="x">Link</a>.','Le lien.')}),
-    entity({informedEntity:[trip(1)],headerText:say('Information','Information'),descriptionText:say('Voll','Complet')},{cause:'CONSTRUCTION'}),
+    entity({informedEntity:[trip(1)],headerText:say('Information','Information'),descriptionText:say('Voll','Com<scr<b>ipt>plet &amp;lt;')},{cause:'CONSTRUCTION'}),
     entity({informedEntity:[trip(2)],headerText:say('Alt','Vieux'),descriptionText:say('Alt','Vieux')},{activePeriod:[{start:'1',end:String(now-1)}]}),
     entity({informedEntity:[{agencyId:'801',routeId:'96-300-4',stopId:'ch:1:sloid:3000'}],headerText:say('Bus','Bus'),descriptionText:say('Bus','Bus')}),{},{alert:{}}]};
   const {time,alerts}=compact(feed,now);
@@ -551,6 +551,6 @@ test('disruptions keep the trains and the stations they name, in four languages'
   // The page believes nothing that does not have the right form.
   const read=readAlerts({time:now,alerts:[...alerts,null,{},{text:['a'],start:1,end:2,trains:['x']},{...alerts[0],trains:7,stations:[1.5,'x']}]});
   assert.equal(read.trains.get('11:779:2027-01-13').length,1);assert.equal(read.stations.get(8503000).length,1);assert.equal(read.trains.size,3);assert.equal(readAlerts('no').trains.size,0);
-  assert.deepEqual(tell(alerts[0],0),['Interruption A & B','Le lien.']);assert.deepEqual(tell(alerts[1],0),['Complet','']);
+  assert.deepEqual(tell(alerts[0],0),['Interruption A & B','Le lien.']);assert.deepEqual(tell(alerts[1],0),['Comscriptplet &lt;','']);
   const long={title:null,text:Array(4).fill('Une première phrase assez longue pour compter. '+'Encore des mots qui suivent. '.repeat(8))};assert.match(tell(long,0)[0],/[.…]$/);assert.ok(tell(long,0)[0].length<=141);
 });
