@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.3
+
+- The small train beside the greeting is long enough for short greetings too: its coaches fade towards the words in every language.
+- When it brakes, it now stops at a station: a platform, its roof and its sign arrive with the track.
+
 ## 0.17.2
 
 - The trains are drawn in a regular way: every coach of a train has the same number of windows, centred between its doors, with a door at each end on most of them. A test now checks this for all the trains.
