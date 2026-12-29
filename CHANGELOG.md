@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.2
+
+- Closed coaches at the end of a train are shown faded and are no longer counted with the others.
+
 ## 0.21.1
 
 - The small train beside the greeting now simply stands at its station. The clock still tells the time.
