@@ -438,7 +438,7 @@ export function createPages(app){
       let i=0;while(i<train.calls.length-3&&train.index.stations[train.calls[i]][0]!==at)i+=3;
       return toggle(saved,{line:train.line,number:train.number,at,to:train.destination,time:train.calls[i+2],label:''},trainKey,say('{0} de {1}',train.line,clock(train.calls[i+2])));
     },
-    journey:id=>journeys.get(id),train:key=>trains.get(key),keepTrain:train=>{trains.set(train.key,train);},
+    journey:id=>journeys.get(id),keepJourney:remember,expected:journey=>expect(journey,app.live()),train:key=>trains.get(key),keepTrain:train=>{trains.set(train.key,train);},
     drawPlan,drawJourney,drawFavourites,mark,
     drawCommute,commute:()=>commute,
     forgetCommute(){commute.home=commute.work='';store('commute',commute);},

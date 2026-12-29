@@ -25,7 +25,7 @@
 <link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="app.css">
 <script src="theme.js"></script>
-<link rel="modulepreload" href="dom.js"><link rel="modulepreload" href="lang.js"><link rel="modulepreload" href="alerts.js"><link rel="modulepreload" href="words.js"><link rel="modulepreload" href="geo.js"><link rel="modulepreload" href="data.js"><link rel="modulepreload" href="motion.js"><link rel="modulepreload" href="strain.js"><link rel="modulepreload" href="slides.js"><link rel="modulepreload" href="nation.js"><link rel="modulepreload" href="sectors.js"><link rel="modulepreload" href="pointer.js"><link rel="modulepreload" href="paths.js"><link rel="modulepreload" href="ground.js"><link rel="modulepreload" href="trains.js"><link rel="modulepreload" href="live.js"><link rel="modulepreload" href="journeys.js"><link rel="modulepreload" href="pages.js"><link rel="modulepreload" href="formation.js"><link rel="modulepreload" href="coaches.js"><link rel="modulepreload" href="map.js"><link rel="modulepreload" href="sheet.js"><link rel="modulepreload" href="art.js"><link rel="modulepreload" href="liveries.js">
+<link rel="modulepreload" href="dom.js"><link rel="modulepreload" href="lang.js"><link rel="modulepreload" href="alerts.js"><link rel="modulepreload" href="words.js"><link rel="modulepreload" href="geo.js"><link rel="modulepreload" href="data.js"><link rel="modulepreload" href="motion.js"><link rel="modulepreload" href="strain.js"><link rel="modulepreload" href="slides.js"><link rel="modulepreload" href="nation.js"><link rel="modulepreload" href="sectors.js"><link rel="modulepreload" href="waiting.js"><link rel="modulepreload" href="pointer.js"><link rel="modulepreload" href="paths.js"><link rel="modulepreload" href="ground.js"><link rel="modulepreload" href="trains.js"><link rel="modulepreload" href="live.js"><link rel="modulepreload" href="journeys.js"><link rel="modulepreload" href="pages.js"><link rel="modulepreload" href="formation.js"><link rel="modulepreload" href="coaches.js"><link rel="modulepreload" href="map.js"><link rel="modulepreload" href="sheet.js"><link rel="modulepreload" href="art.js"><link rel="modulepreload" href="liveries.js">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -45,6 +45,8 @@
   </div>
   <p id="credits" class="credits"></p>
   <div id="alight" class="alight" role="alert" inert><span>Préparez-vous à descendre</span><strong id="alight-at"></strong><b id="alight-when"></b><p id="alight-next"></p><button id="alight-close">Compris</button></div>
+  <dialog id="waiting" class="waiting" aria-labelledby="wait-at"><div class="wait-top"><span id="wait-line" class="wait-line"></span><span id="wait-to"></span><button id="wait-close" class="icon" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="wait-main"><span id="wait-label"></span><strong id="wait-time"></strong><b id="wait-platform"></b><span id="wait-sectors"></span></div><div id="wait-way" class="wait-way"><i><i id="wait-bar"></i></i><b id="wait-far"></b><span id="wait-near"></span></div><div class="wait-foot"><strong id="wait-at"></strong><span id="wait-leave"></span><small id="wait-source"></small></div></dialog>
+  <dialog id="choose" class="choose" aria-labelledby="choose-title"><div><header><h2 id="choose-title"></h2><button id="choose-close" class="icon" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><ul id="choose-list" class="rows"></ul></div></dialog>
   <div id="toast" class="toast"><span id="toast-text" role="status"></span><button id="undo" class="undo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-4"/></svg>Annuler</button></div>
   <aside id="panel" class="panel" aria-label="Recherche et informations">
     <i id="back" class="back"></i>
@@ -84,6 +86,7 @@
         <header class="head"><button class="icon" data-back aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="title"><span id="train-line" class="pill"></span><h2 id="train-destination" tabindex="-1"></h2></div><button id="keep-train" class="icon" aria-label="Ajouter ce train aux favoris" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.7-5 2.7 1.1-5.5L4 9.7 9.6 9z"/></svg></button><button class="icon" data-share aria-label="Partager ce train"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="send" d="M12 15V4m-4 4 4-4 4 4M6 12v7h12v-7"/><path class="check" pathLength="1" d="M5 12.5l4.6 4.6L19 7.6"/></svg></button></header>
         <div class="next"><div><div><span id="next-label"></span><strong id="next-stop"></strong><span id="next-platform"></span></div><div class="when"><strong id="next-wait"></strong><span id="next-time"></span><b id="next-late" class="late-chip" hidden></b></div></div><div class="scene" aria-hidden="true"><div id="train-art"></div><div id="leg" class="leg"><i></i></div><div id="ground" class="ground"><i></i></div></div></div>
         <button id="follow" class="main-action" aria-pressed="false">Suivre le train</button>
+        <div id="train-tools" class="pair"><button id="wait-here" class="quiet">Où est mon train ?</button><button id="train-arrival" class="quiet">Partager mon arrivée</button></div>
         <p id="train-status" class="freshness"></p>
         <p id="train-model" class="note first"></p>
         <ul id="train-alerts" class="alerts"></ul>
@@ -129,8 +132,17 @@
         <p id="journey-status" class="freshness"></p>
         <ul id="journey-alerts" class="alerts"></ul>
         <button id="guide" class="main-action" aria-pressed="false">Me prévenir avant de descendre</button>
+        <button id="journey-arrival" class="quiet">Partager mon arrivée</button>
         <div id="rescue-block" hidden><h2 id="rescue-title"></h2><ul id="rescue" class="rows journeys"></ul></div>
         <ol id="legs" class="legs"></ol>
+      </section>
+      <section id="meet" class="view" hidden>
+        <header class="head"><button class="icon" data-back aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="meet-title" class="long-title" tabindex="-1"></h2></header>
+        <div class="next"><div><div><span id="meet-label"></span><strong id="meet-stop"></strong><span id="meet-platform" class="track"></span></div><div class="when"><strong id="meet-wait"></strong><span id="meet-time"></span><b id="meet-late" class="late-chip" hidden></b></div></div></div>
+        <p id="meet-where" class="meet-where"></p>
+        <p id="meet-status" class="freshness"></p>
+        <button id="meet-journey" class="quiet">Voir tout le trajet</button>
+        <p class="note">La position du train est calculée avec l’horaire et les retards connus. Le lien contient seulement les trains et les gares.</p>
       </section>
       <section id="favourites" class="view page" hidden>
         <header class="head"><h2 tabindex="-1">Favoris</h2><button id="edit" class="text-button" aria-pressed="false">Modifier</button></header>
@@ -169,7 +181,7 @@
         <p class="note">Sans compte, sans publicité et sans traceur. Votre position, vos favoris, vos trajets récents et vos réglages restent sur votre appareil. Pour connaître les retards, l’application demande à transport.opendata.ch les gares et les trains affichés, dont vos favoris quand vous les ouvrez ; si vous utilisez votre position, c’est la gare la plus proche. Les perturbations sont lues dans un fichier commun sur GitHub, sans dire ce que vous regardez. Les images satellite viennent de swisstopo.</p>
         <button id="erase" class="quiet danger">Effacer mes données</button>
         <p class="note">Retire de cet appareil les favoris, les trajets récents et les réglages.</p>
-        <p class="note version">RailView 0.23.3, <time datetime="2026-12-30">30 décembre 2026</time></p>
+        <p class="note version">RailView 0.24.0, <time datetime="2026-12-30">30 décembre 2026</time></p>
       </section>
     </div>
     <i id="shade" class="shade-foot"></i>
