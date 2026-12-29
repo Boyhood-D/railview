@@ -2,14 +2,15 @@
 import {mercator} from './geo.js';
 
 const cache=new Map();
-let manifest;
+let manifest,asking=null;
 async function request(path,cacheMode){
   const response=await fetch('data/'+path,{cache:cacheMode,signal:AbortSignal.timeout(120000)});
   if(!response.ok)throw Object.assign(Error('Data request failed'),{status:response.status});
   return response;
 }
 export async function loadManifest(fresh=false){
-  if(!manifest||fresh)manifest=await (await request('manifest.json','no-cache')).json();
+  // Asked for by several parts of the page at once, the list is read once.
+  if(!manifest||fresh)manifest=await (asking??=request('manifest.json','no-cache').then(response=>response.json()).finally(()=>{asking=null;}));
   return manifest;
 }
 // Whether the site was published again. The same list keeps the same object: whoever holds it knows that nothing changed.

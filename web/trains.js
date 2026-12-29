@@ -170,10 +170,22 @@ export function departures(sessions,now,name,live=new Map(),{limit=40,ahead=5400
       const platform=index.stations[calls[i]][3];
       found.set(key,{key,line:line||String(number||'Train'),number,time,expected,live:known,platform:known?.platforms?.[name]||platform,
         changed:Boolean(known?.platforms?.[name]&&platform&&known.platforms[name]!==platform),
-        destination:index.stations[calls.at(-3)][0],calls,index,day,offset});
+        destination:index.stations[calls.at(-3)][0],calls,index,day,offset,at:i});
     }
   }
   return [...found.values()].sort((a,b)=>a.time-b.time||collator.compare(a.line,b.line)).slice(0,limit);
+}
+// The departures that go on to a place without a change, each with the stop that was found and its arrival there.
+export function towards(list,query){
+  const texts=spellings(query);
+  return list.flatMap(d=>{
+    // The station of that very name goes before one that only begins like it.
+    for(const text of texts)for(const exact of [true,false])for(let i=d.at+3;i<d.calls.length;i+=3){
+      const stop=d.index.stations[d.calls[i]][0],name=searchable(stop);
+      if(exact?name===text:name.startsWith(text)||name.includes(' '+text))return [{...d,stop,arrival:(d.live?.calls??d.calls)[i+1]-d.offset}];
+    }
+    return [];
+  });
 }
 const collator=new Intl.Collator('fr',{numeric:true});
 // Trains that leave the same station later and also call at the destination.
@@ -195,10 +207,16 @@ export function watchList(trains,seconds,count=30){
     boards.get(number).push([time,key]);
   }
   // A board has 160 rows, so the largest stations reach about an hour ahead.
-  for(const [number,rows] of boards)boards.set(number,rows.sort((a,b)=>a[0]-b[0]).slice(0,120).map(r=>r[1]));
+  // What a board can add only gets smaller: one that added less than the best so far is not counted again.
+  const most=new Map();
+  for(const [number,rows] of boards){boards.set(number,rows.sort((a,b)=>a[0]-b[0]).slice(0,120).map(r=>r[1]));most.set(number,Infinity);}
   while(result.length<count){
     let best=0,chosen=null;
-    for(const [number,keys] of boards){let gain=0;for(const key of keys)if(!seen.has(key))gain++;if(gain>best){best=gain;chosen=number;}}
+    for(const [number,keys] of boards){
+      if(most.get(number)<=best)continue;
+      let gain=0;for(const key of keys)if(!seen.has(key))gain++;
+      most.set(number,gain);if(gain>best){best=gain;chosen=number;}
+    }
     if(!best)break;
     result.push(chosen);for(const key of boards.get(chosen))seen.add(key);
   }
@@ -227,4 +245,13 @@ export function searchStations(stations,query,limit=6){
     else if(place.search.includes(' '+text)||(text.length>2&&place.search.includes(text)))words.add(place);
   }
   return [...new Set([...starts,...words])].slice(0,limit);
+}
+// "Lausanne Bern", "Olten à Thoune": the two stations of a question, or null.
+export function searchRoute(stations,query){
+  const words=query.replace(/→|->|\|/g,' ').split(/\s+/).filter(word=>word&&!/^(à|a|vers|nach)$/i.test(word)),find=part=>{
+    const text=part.join(' '),[place]=text.length>2?searchStations(stations,text,1):[];
+    return place&&spellings(text).some(name=>place.search.startsWith(name))?place.name:'';
+  };
+  for(let i=1;i<words.length;i++){const from=find(words.slice(0,i)),to=find(words.slice(i));if(from&&to&&from!==to)return [from,to];}
+  return null;
 }

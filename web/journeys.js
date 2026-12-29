@@ -147,6 +147,30 @@ function* plan(sessions,day){
       }
       const all=[...found.values()],worse=(a,b)=>a!==b&&b.departure>=a.departure&&b.arrival<=a.arrival&&b.changes<=a.changes&&(b.departure>a.departure||b.arrival<a.arrival||b.changes<a.changes);
       return all.filter(a=>!all.some(b=>worse(a,b))).sort((a,b)=>a.departure-b.departure||a.arrival-b.arrival).slice(0,wanted);
+    },
+    // The last journeys that arrive by `end`, the latest departure first: the same two readings, in the other order.
+    before(fromName,toName,end,{count:wanted=5,cancelled,margin=0,changes=RIDES-1}={}){
+      const most=Math.min(RIDES,changes+1);extra=margin;
+      const source=ids.get(fromName),target=ids.get(toName),found=new Map();
+      if(source===undefined||target===undefined||source===target)return [];
+      const skip=cancelled?.size?new Set(owners.flatMap(([{day},row],n)=>cancelled.has(keyOf(day,row))?[n]:[])):null;
+      for(let tries=0;tries<wanted*3&&found.size<wanted+2;tries++){
+        const {done,best}=scan(back,target,source,-end,most,PATIENCE,skip);
+        if(best===NEVER)break;
+        let next=-Infinity,limit=NEVER;
+        for(let k=1;k<=most;k++){
+          if(done[k]>=limit||done[k]>best+PATIENCE)continue;
+          limit=done[k];
+          const early=scan(forward,source,target,-done[k],k,0,skip),rides=early.done.indexOf(early.best);
+          if(rides<1||early.best>end)continue;
+          const journey=build(early.path(rides).reverse(),source,target);
+          found.set(journey.id,journey);next=Math.max(next,journey.arrival);
+        }
+        if(next===-Infinity)break;
+        end=Math.min(end,next)-60;
+      }
+      const all=[...found.values()],worse=(a,b)=>a!==b&&b.departure>=a.departure&&b.arrival<=a.arrival&&b.changes<=a.changes&&(b.departure>a.departure||b.arrival<a.arrival||b.changes<a.changes);
+      return all.filter(a=>!all.some(b=>worse(a,b))).sort((a,b)=>b.departure-a.departure||a.arrival-b.arrival).slice(0,wanted);
     }};
 }
 
@@ -171,6 +195,16 @@ export function expect(journey,live){
   return {trains,problem,stuck,tight:trains.some(t=>t.tight),known:trains.some(t=>t.live),
     departure:journey.departure+first.departure-first.leg.departure,arrival:journey.arrival+last.arrival-last.leg.arrival,
     late:Math.round((last.arrival-last.leg.arrival)/60),lateStart:Math.round((first.departure-first.leg.departure)/60)};
+}
+
+// What the traveller has to do next, from an expected journey: leave, get off or change. Nothing once it is over or broken.
+export function stepNow({trains,problem},seconds){
+  if(problem)return null;
+  for(const [i,{leg,departure,arrival,board,leave}] of trains.entries()){
+    if(seconds<departure)return {kind:i?'change':'leave',at:leg.from,line:leg.train.line,platform:board.platform,wait:departure-seconds};
+    if(seconds<arrival)return {kind:'off',at:leg.to,platform:leave.platform,wait:arrival-seconds};
+  }
+  return null;
 }
 
 // The next day a saved train runs, from the trips that carry its number: the one on its way counts until it arrives.

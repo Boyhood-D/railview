@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.16.0
+
+- **Smoother map:** drawing the trains while the map moves takes less than half as long when the whole country is in view. The little train and the end of the opening are left to the graphics card, so the start page settles at once.
+- **Every departure of a station:** the board stopped at 40 trains, about twenty minutes in Zürich HB, without saying so. “Afficher plus” shows the rest, and “Vers quelle gare ?” keeps only the direct trains to a place, with their arrival there.
+- **Arrive on time:** Trajet has “Départ à” and “Arrivée à”. “Dernier trajet du soir” finds the last way home by train.
+- **What to do next:** an open journey says when to leave, where to get off and where to change, with the platform.
+- “Lausanne Bern” in the search offers the journey. From a station, Trajet starts there, and the search of the arrival follows the departure.
+- The hour of a journey stays in its address: it survives a reload and is shared with it.
+- The large card of a station is always the train that really leaves next, a changed platform or a cancelled train stands out there, and the page of a train shows the departure from your station.
+- Removed, as they repeated something else: the stations on the start page, which the search shows, and the colours in the settings, which the filter shows.
+- Small things: the late trains button no longer spreads while its figures turn, the card of a train keeps its height when it leaves, and the keyboard focus is whole in Trajet.
+
 ## 0.15.2
 
 - The opening now takes two seconds, still with every step.
