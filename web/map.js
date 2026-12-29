@@ -5,6 +5,7 @@ import {sample} from './paths.js';
 import {boundsOf,createGround,levels,ramp} from './ground.js';
 import {calm,glide} from './motion.js';
 import {strain} from './strain.js';
+import {createSlides} from './slides.js';
 
 const $=id=>document.getElementById(id);
 const area=$('map'),world=$('world'),moving=$('moving'),ctx=moving.getContext('2d');
@@ -26,6 +27,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   const wake=()=>{if(!frame)frame=requestAnimationFrame(paint);};
   const minimum=()=>fitted*.75,maximum=()=>Math.max(12000,fitted*150);
 
+  const slides=createSlides(),whereIs=slides.at;
   function wants(group){
     return filter==='all'||filter===group;
   }
@@ -179,7 +181,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       const strong=[],faint=[],[length,breadth]=sizes[group];
       for(const train of trains){
         if(train.group!==group||train.key===selected?.key)continue;
-        const [x,y,angle]=positionOf(train,now),[px,py]=toScreen(x,y);
+        const [x,y,angle]=whereIs(train,now),[px,py]=toScreen(x,y);
         train.angle=angle;
         if(px<-20||py<-20||px>width+20||py>height+20)continue;
         if(!train.atPlatform)fastest=true;
@@ -256,7 +258,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(!route||!shownTrain)return false;
     const progress=calm.matches?1:Math.min(1,(time-routeStart)/600),eased=1-(1-progress)**3;
     const color=satellite?colors.bright[shownTrain.group]:colors[shownTrain.group];
-    const [x,y]=positionOf(shownTrain,seconds()),here=toScreen(x,y),points=route.points.map(p=>toScreen(p[0],p[1]));
+    const [x,y]=whereIs(shownTrain,seconds()),here=toScreen(x,y),points=route.points.map(p=>toScreen(p[0],p[1]));
     const cut=Math.min(points.length,Math.floor(shownTrain.pos/3)+(shownTrain.atPlatform?1:0));
     // Points closer than a pixel to the last one are left out; both ends of a leg always count.
     const add=(list,[px,py],end)=>{const last=list.at(-1);if(end||!last||Math.abs(px-last[0])>.8||Math.abs(py-last[1])>.8)list.push([px,py]);};
@@ -324,7 +326,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   }
   function drawSelected(){
     if(!selected)return;
-    const [x,y,angle]=positionOf(selected,seconds()),[px,py]=toScreen(x,y),color=satellite?colors.bright[selected.group]:colors[selected.group];
+    const [x,y,angle]=whereIs(selected,seconds()),[px,py]=toScreen(x,y),color=satellite?colors.bright[selected.group]:colors[selected.group];
     selected.px=px;selected.py=py;shown.push(selected);
     ctx.globalAlpha=.24*focus;ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,12+8*focus,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
     const size=1.3+.6*focus,many=ramp(camera.k,[[185,0],[260,1]]);
@@ -373,7 +375,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       if(zoom)zoomStep(time);
       if(follow&&selected){
         // The train stays in the middle; when the free space changes, the map slides instead of jumping.
-        const [x,y]=positionOf(selected,seconds()),next=aim(x,y,camera.k),away=Math.hypot(next.x-camera.x,next.y-camera.y)*camera.k/1e6;
+        const [x,y]=whereIs(selected,seconds()),next=aim(x,y,camera.k),away=Math.hypot(next.x-camera.x,next.y-camera.y)*camera.k/1e6;
         if(away>.25){const part=away>2&&!calm.matches?1-Math.exp(-step/90):1;camera.x+=(next.x-camera.x)*part;camera.y+=(next.y-camera.y)*part;if(zoom)[zoom.x,zoom.y]=toWorld(zoom.px,zoom.py);if(part<1)cameraChanged();}
       }
     }
@@ -407,7 +409,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     const growing=drawRoute(time)||drawJourney(time),{busy,fastest}=drawTrains(seconds(),step);
     drawSelected();
     const fading=drawLabels(step);drawBadges();
-    if(flight||zoom||still.busy||growing||busy||fading||(selected?focus<1:focus>0))wake();
+    if(flight||zoom||still.busy||growing||busy||fading||slides.moving()||(selected?focus<1:focus>0))wake();
     else if((fastest||selected)&&!calm.matches){
       // At 140 km/h a train covers about 0.0005 degree a second: wait until that shows on screen.
       timer=setTimeout(wake,Math.max(40,Math.min(3000,500/ratio/(camera.k*.0005))));
@@ -583,7 +585,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     },
     setPlaces(value){places=value;ground.set({places:value});if(station)station=value.find(p=>p.name===station.name)??station;relabel=true;wake();},
     setTrains(value,now){
-      trains=value;clockBase=[now,Date.now()];if(open&&!born&&value.length)born=performance.now();
+      const old=trains;trains=value;clockBase=[now,Date.now()];if(calm.matches||document.hidden)slides.clear();else slides.note(old,value,now,(strain.high?8:2)*1e6/camera.k);if(open&&!born&&value.length)born=performance.now();
       if(selected){
         const old=selected;selected=value.find(t=>t.key===old.key)??null;if(!selected)relabel=true;
         else if(sent&&!follow){
