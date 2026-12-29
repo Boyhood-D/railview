@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.2
+
+- “Ajouter au calendrier” is now a small calendar beside the star of a journey.
+
 ## 0.23.1
 
 - “Ajouter au calendrier” is now at the top of a journey, just below its times.
