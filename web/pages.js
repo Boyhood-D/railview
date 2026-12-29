@@ -2,7 +2,7 @@
 import {$,button,fill,icon,make,pill,store,stored,text} from './dom.js';
 import {locale,many,say} from './lang.js';
 import {calendar,changeTime,expect,nextRun,preparePlanner,stepNow,through} from './journeys.js';
-import {curves,popIn} from './motion.js';
+import {celebrate,curves,popIn} from './motion.js';
 import {carry} from './pointer.js';
 import {clock,countdown,departures,momentOf,offsetOf,targetsFor,timeNow} from './trains.js';
 
@@ -373,7 +373,7 @@ export function createPages(app){
     // The two names cross.
     if(!app.calm())for(const [id,by] of [['plan-from',62],['plan-to',-62]])$(id).animate([{opacity:.3,transform:`translateY(${by}px)`},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.32,.72,0,1)'});
     $('plan-swap').firstElementChild.animate(app.calm()?[]:[{transform:'rotate(0)'},{transform:'rotate(180deg)'}],{duration:320,easing:'cubic-bezier(.32,.72,0,1)'});});
-  const pop=element=>{if(!app.calm())element.animate([{transform:'scale(1)'},{transform:'scale(1.3)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});};
+  const pop=element=>celebrate(element,document.querySelector('[data-tab=favourites] svg'));
   $('plan-keep').addEventListener('click',()=>{if(toggleRoute(route))pop($('plan-keep'));app.refresh();});
   $('forget').addEventListener('click',()=>{
     const gone=recent;recent=[];store('recent',recent);app.refresh();
