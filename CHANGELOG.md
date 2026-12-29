@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.2
+
+- The trains are drawn in a regular way: every coach of a train has the same number of windows, centred between its doors, with a door at each end on most of them. A test now checks this for all the trains.
+
 ## 0.17.1
 
 - The tests of 0.17.0 only passed on a computer set to French, so that version never reached the website. They now cover every language, and the application is the same.

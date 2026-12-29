@@ -39,22 +39,49 @@ function paint(t,top,end){
   for(const [y,h,color,from=0,to=330] of t.lines??[])parts.push(rect(from,y,to-from,h,0,color));
   return parts;
 }
-function glazing(t,from,to,doors,joints,rows){
-  const parts=[],glare=[],blocked=(x,w)=>doors.some(d=>x+w>d-2.5&&x<d+14.5)||joints.some(j=>x+w>j-3.5&&x<j+3.5);
+// Where the coaches end, where their doors are and where their windows go. A coach has a door at each end, and the same
+// number of windows as the others: they fill the room between two doors, in the middle of it.
+const GAP=4.5;
+function plan(t){
+  if(t.kind==='steam')return spread({...t,pane:t.pane??12},6,194,[],[100]);
+  if(t.kind==='hauled')return t.glass?null:spread(t,2,196,t.duplex?[4,82,103,181]:[4,83,104,183],[99]);
+  const nose=t.nose??'short',end=noses[nose].cab-2;
+  const joints=t.joints??(t.power?[112,138]:nose==='high'?[108]:[120]),usual=t.power?[5,94,143,224]:nose==='high'?[6,90,114]:[6,102,126,224];
+  const doors=(t.places??usual).filter(x=>x+16<end);
+  // Behind the last door is the cab.
+  return {...spread(t,4,t.until??(!t.places&&doors.includes(224)?224:end),doors,t.power?[...joints,joints[0]+13]:joints),joints,doors,end};
+}
+function spread(t,from,to,doors,joints){
+  const pane=t.pane??16,edges=[...doors.map(d=>[d-2.5,d+14.5]),...joints.map(j=>[j-3.5,j+3.5]),[to,to]].sort((a,b)=>a[0]-b[0]),windows=[];let left=from;
+  for(const [start,stop] of edges){
+    const room=Math.min(start,to)-left,count=Math.min(t.count??99,Math.floor((room+GAP)/(pane+GAP)));
+    for(let n=0;n<count;n++)windows.push(left+(room-count*(pane+GAP)+GAP)/2+n*(pane+GAP));
+    left=Math.max(left,stop);
+  }
+  return {doors,joints,windows:windows.map(x=>Math.round(x*10)/10)};
+}
+// The windows of each coach, for the tests.
+export function windowsOf(key){
+  const t=liveries[key],place=plan(t);
+  if(!place)return [];
+  const {joints,windows}=place,walls=t.power?[joints[1]]:joints.filter(x=>x>0);
+  return [...walls,Infinity].map((wall,n)=>windows.filter(x=>x<wall&&x>(walls[n-1]??-1)).length);
+}
+function glazing(t,from,to,joints,windows,rows){
+  const parts=[],glare=[],w=t.pane??16;
   for(const [y,h] of rows){
     if(t.windows==='ribbon'){
       const cuts=[from,...joints.flatMap(j=>[j-3,j+3]),to];
       for(let i=0;i<cuts.length;i+=2)parts.push(rect(cuts[i],y-1.5,cuts[i+1]-cuts[i],h+3,2.5,t.ribbon??ink));
     }
-    for(let x=from+3;x+(t.pane??16)<=to-1;x+=(t.pane??16)+4.5)
-      if(!blocked(x,t.pane??16)){const w=t.pane??16;parts.push(rect(x,y,w,h,2.2,t.windows==='ribbon'?(t.ribbon?ink:pane):ink));glare.push(`M${x+w*.5} ${y}h${w*.3}l${-h*.55} ${h}h${-w*.3}Z`);}
+    for(const x of windows){parts.push(rect(x,y,w,h,2.2,t.windows==='ribbon'?(t.ribbon?ink:pane):ink));glare.push(`M${x+w*.5} ${y}h${w*.3}l${-h*.55} ${h}h${-w*.3}Z`);}
   }
   // The sky in the windows.
   if(glare.length)parts.push(path(glare.join(''),'#cfe6f3',' opacity=".2"'));
   return parts;
 }
 function door(t,x,top){
-  const color=Array.isArray(t.doors)?t.doors[Math.round(x/40)%t.doors.length]:t.doors??t.body,low=t.duplex?31:top+6;
+  const color=Array.isArray(t.doors)?t.doors[Math.round(x/70)%t.doors.length]:t.doors??t.body,low=t.duplex?31:top+6;
   return rect(x,low,12,54-low-1,2,color,` stroke="${ink}" stroke-opacity=".32" stroke-width=".7"`)+rect(x+1.6,low+2.5,3.9,t.duplex?9:13,1,ink)+rect(x+6.5,low+2.5,3.9,t.duplex?9:13,1,ink);
 }
 const wrap=(id,shape,inside,edge=true)=>`<clipPath id="${id}"><path d="${shape}"/></clipPath>${light(id)}<g clip-path="url(#${id})">${inside}<path d="M0 0H330V60H0Z" fill="url(#${id}-s)"/></g>${edge?`<path d="${shape}" fill="none" stroke="var(--art-edge)"/>`:''}`;
@@ -62,9 +89,9 @@ const wrap=(id,shape,inside,edge=true)=>`<clipPath id="${id}"><path d="${shape}"
 // Multiple units: one or two decks, with or without a power module in the middle.
 function unit(key,t){
   const top=t.duplex?10:t.top??18,nose=noses[t.nose??'short'],shape=nose.body(top),end=nose.cab;
-  const joints=t.joints??(t.power?[112,138]:[108]),places=t.places??(t.power?[36,84,154,218]:[28,76,126,224]),doors=places.filter(x=>x+14<end);
+  const {joints,doors,windows}=plan(t);
   const parts=paint(t,top,end);
-  parts.push(...glazing(t,t.power?4:4,end-2,t.power?[...doors,joints[0]+4,joints[0]+11]:doors,joints,t.duplex?[[15,9],[34,9]]:[[t.high??top+7.5,t.tall??12]]));
+  parts.push(...glazing(t,4,end-2,joints,windows,t.duplex?[[15,9],[34,9]]:[[t.high??top+7.5,t.tall??12]]));
   if(t.power)parts.push(rect(joints[0]+2,top,joints[1]-joints[0]-4,40,0,t.power===true?t.body:t.power),...[0,1,2,3].map(i=>rect(joints[0]+7,top+8+i*4,12,1.6,.8,ink,' opacity=".45"')));
   for(const x of doors)parts.push(door(t,x,top));
   for(const x of joints)parts.push(rect(x-1.6,top,3.2,40,0,ink,' opacity=".75"'));
@@ -81,19 +108,19 @@ function hauled(key,t){
   if(t.glass){
     for(let i=0;i<9;i++)parts.push(`<path d="M${6+i*20.8} 40V${i?17:26}${i?'':'Q6 17 14 17'}h${i?18.4:10.4}V40Z" fill="#7fa9ba"/>`,rect((i?6:14)+i*20.8,17,i?18.4:10.4,3.4,0,'#c5dbe3'));
   }else{
-    parts.push(...glazing(t,16,196,t.duplex?[30,92]:[30,96,118,184].map(x=>x-4),[112],t.duplex?[[15,9],[34,9]]:[[25,t.tall??11]]),rect(110.5,top,3,44,0,ink,' opacity=".75"'));
-    if(t.duplex)parts.push(door(t,30,top),door(t,92,top));
-    else for(const x of [30,96,118,184])parts.push(rect(x-3,23,9,30,1.5,t.doors??t.body,` stroke="${ink}" stroke-opacity=".35" stroke-width=".7"`),rect(x-.8,26,4.6,11,1,ink));
+    parts.push(...glazing(t,2,196,[99],plan(t).windows,t.duplex?[[15,9],[34,9]]:[[25,t.tall??11]]),rect(97.5,top,3,44,0,ink,' opacity=".75"'));
+    if(t.duplex)for(const x of plan(t).doors)parts.push(door(t,x,top));
+    else for(const x of plan(t).doors)parts.push(rect(x,23,9,30,1.5,t.doors??t.body,` stroke="${ink}" stroke-opacity=".35" stroke-width=".7"`),rect(x+2.2,26,4.6,11,1,ink));
   }
   parts.push(rect(0,51.5,330,3,0,'#000',' opacity=".2"'),t.extra??'',lettering(t.text));
   const shape='M203 54V22Q204 17 211 17H284Q296 17 302 30L307 46Q309 54 302 54Z';
   const engine=[rect(200,10,120,50,0,l.body),l.low?rect(200,l.middle??42,120,14,0,l.low):'',l.roof?rect(200,10,120,11,0,l.roof):'',l.front?path('M280 0H330V60H292Z',l.front):'',
     ...[218,234,250].map(x=>rect(x,26,12,8,1.5,ink,' opacity=".4"')),path('M284 21Q292 22 298 32L299 34H285Z',ink),rect(268,24,9,28,1,ink,' opacity=".18"'),rect(200,51,120,4,0,ink,' opacity=".45"'),l.extra??'',lettering(l.text)];
-  return {under:wheels([...pairs([20,92,132,178]),222,238,274,290])+rect(196,46,9,3,1,ink),top:pantograph(248,17),body:wrap('art-'+key,coach,parts.join(''))+wrap('art-'+key+'-l',shape,engine.join('')),lamp:[302.5,45]};
+  return {under:wheels([...pairs(t.glass?[24,174]:[18,80,118,180]),222,238,274,290])+rect(196,46,9,3,1,ink),top:pantograph(248,17),body:wrap('art-'+key,coach,parts.join(''))+wrap('art-'+key+'-l',shape,engine.join('')),lamp:[302.5,45]};
 }
 function steam(key,t){
   const l=t.loco,parts=paint(t,18,198);
-  parts.push(...glazing({...t,pane:t.pane??12},6,194,[],[100],[[24,t.tall??11]]),rect(98.5,17,3,40,0,ink,' opacity=".75"'),lettering(t.text));
+  parts.push(...glazing({...t,pane:t.pane??12},6,194,[100],plan(t).windows,[[24,t.tall??11]]),rect(98.5,17,3,40,0,ink,' opacity=".75"'),lettering(t.text));
   const engine=`<path d="M206 53V22H242V30H290Q297 30 297 38V48H302V53Z" fill="${l.body}"/>${rect(203,19,42,4,1.5,l.roof??ink)}${rect(212,26,10,10,1,'#cfd9dd')}${rect(226,26,10,10,1,'#cfd9dd')}
 ${rect(281,14,8,17,1,ink)}${rect(279,12.5,12,3,1,ink)}${rect(258,24,9,7,3,'#c79a3c')}${rect(270,30,2,18,0,'#c79a3c')}${rect(248,30,2,18,0,'#c79a3c')}${rect(204,49,99,4,0,l.sill??'#a3242a')}
 <path d="M284 9q-7-6-15-3t-16-2q-9-3-16 2" fill="none" stroke="var(--art-line)" stroke-width="3" stroke-linecap="round" opacity=".5"/>`;
