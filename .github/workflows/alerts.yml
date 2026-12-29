@@ -1,13 +1,15 @@
 name: Read the disruptions and the delays
+# Each reading starts the next one after a pause, because the schedule of GitHub can be hours late.
+# The schedule only starts the chain again if it was broken. One reading at a time, so there is never a second chain.
 on:
   schedule:
-    - cron: '3-59/5 * * * *'
+    - cron: '13,43 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: alerts
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   read:
     if: github.repository == 'Boyhood-D/railview' && github.ref == 'refs/heads/main'
@@ -45,3 +47,29 @@ jobs:
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Disruptions and delays'
           git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -qf "https://github.com/$GITHUB_REPOSITORY.git" live
+  next:
+    needs: read
+    # Also after a failure: one bad answer must not end the chain.
+    if: always() && github.repository == 'Boyhood-D/railview' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The environment "pause" has a wait timer of five minutes, during which no machine is used.
+    environment:
+      name: pause
+      deployment: false
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Start the next reading
+        run: for n in 1 2 3 4 5; do gh workflow run alerts.yml --ref main && exit 0; sleep 20; done; exit 1
+      - name: Four times a day, also read the coaches
+        run: |
+          now=$(date +%s)
+          last=$(date -d "$(gh run list --workflow sectors.yml --limit 1 --json createdAt --jq '.[0].createdAt // "2000-01-01T00:00:00Z"')" +%s)
+          for time in 00:15 08:45 12:45 16:45; do
+            slot=$(date -d "$(TZ=Europe/Zurich date -d "$time" --iso-8601=seconds)" +%s)
+            if [ "$slot" -le "$now" ] && [ "$last" -lt "$slot" ]; then gh workflow run sectors.yml --ref main; break; fi
+          done
