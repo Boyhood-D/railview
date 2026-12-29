@@ -22,14 +22,14 @@ import {companies,liveries} from '../web/liveries.js';
 import {words} from '../web/words.js';
 import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
 import {createBorder,inside,mercator} from '../web/geo.js';
-import {changeTime,createPlanner,expect,nextRun,preparePlanner,stepNow} from '../web/journeys.js';
+import {calendar,changeTime,createPlanner,expect,instant,nextRun,preparePlanner,stepNow,through} from '../web/journeys.js';
 import {crowdOf,sectionOf,unitsOf} from '../web/formation.js';
 import {coaches,formations,toilets} from '../scripts/rolling-stock.mjs';
 import {encodeFormations,encodeOccupancy,periodStart,planFormations} from '../scripts/train-data.mjs';
 import {createLive,matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
 import {pathIndex,sample} from '../web/paths.js';
 import {createSlides} from '../web/slides.js';
-import {alternatives,calculate,clock,countdown,createStations,departures,greeting,groupOf,rankStations,runs,momentOf,offsetOf,searchRoute,searchable,searchStations,searchTrains,targetsFor,timeNow,towards,watchList} from '../web/trains.js';
+import {alternatives,arrivals,calculate,clock,countdown,createStations,departures,greeting,groupOf,rankStations,runs,momentOf,offsetOf,searchRoute,searchable,searchStations,searchTrains,targetsFor,timeNow,towards,watchList} from '../web/trains.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=file=>readFileSync(join(root,file),'utf8');
@@ -623,4 +623,35 @@ test('the coaches of the day are read with their platform sectors',()=>{
   assert.deepEqual(units[0].places.slice(1),[{number:14,sector:'C',closed:false},{number:11,sector:'C',closed:true}]);
   // On another platform the letters mean nothing; without a plan nothing is invented.
   assert.equal(todayUnits(at,null,'8')[0].places[0].sector,'');assert.deepEqual(todayUnits(at,null,'7')[0].coaches[1],[2,0,0,-1,0,0,-1,0,0,0,0]);assert.equal(todayUnits(null,null,'7'),null);
+});
+
+test('a station also shows where the trains come from',()=>{
+  const index={stations:[['A',0,0,'1',1],['B',0,0,'2',2],['C',0,0,'3',3]]},trip=(n,calls)=>[n,'IR'+n,n,0,calls,'11'],trips=[trip(1,[0,100,100,1,200,210,2,300,300]),trip(2,[1,150,150,2,250,250]),trip(3,[2,120,120,1,220,220])],sessions=[{day:'2027-01-13',offset:0,index,trips}],now=momentOf('2027-01-13',160);
+  assert.deepEqual(arrivals(sessions,now,'B').map(d=>[d.number,d.destination,d.time,d.platform]),[[1,'A',200,'2'],[3,'C',220,'2']]);
+  // The first stop of a train is no arrival, and its last one no departure.
+  assert.deepEqual(arrivals(sessions,now,'A'),[]);assert.deepEqual(departures(sessions,now,'C'),[]);assert.deepEqual(arrivals(sessions,momentOf('2027-01-13',205),'B').map(d=>d.number),[3]);
+  const live=new Map([['2027-01-13_1_100_IR1',{calls:[0,100,100,1,500,510,2,600,600],platforms:{B:'9'}}]]),late=arrivals(sessions,momentOf('2027-01-13',205),'B',live);
+  assert.deepEqual(late.map(d=>[d.number,d.expected,d.platform,d.changed]),[[3,220,'2',false],[1,500,'9',true]]);
+});
+
+test('a journey can stop at a station on the way',()=>{
+  const index={stations:[['A',0,0,'',1],['B',90000,0,'',2],['C',180000,0,'',3]]},trip=(n,calls)=>[n,'IR'+n,n,0,calls,'11'];
+  // Train 1 goes through B. Train 2 leaves B too early to change; train 3 is the first that can be caught from train 4.
+  const trips=[trip(1,[0,1000,1000,1,2000,2060,2,3000,3000]),trip(4,[0,4000,4000,1,5000,5000]),trip(2,[1,5060,5060,2,6000,6000]),trip(3,[1,5400,5400,2,6400,6400])],planner=createPlanner([{day:'2027-01-13',offset:0,index,trips}],'2027-01-13');
+  const show=list=>list.map(j=>[j.departure,j.arrival,j.changes,j.via,j.trains.map(l=>l.train.number).join('+')]);
+  const both=[[1000,3000,0,'B','1'],[4000,6400,1,'B','4+3']];
+  assert.deepEqual(show(through(planner,'A','B','C',900)),both);
+  assert.deepEqual(show(through(planner,'A','B','C',6500,{arrive:true})),both.toReversed());
+  // More time to change than there is: only the train that goes on remains.
+  assert.deepEqual(show(through(planner,'A','B','C',900,{margin:600})),both.slice(0,1));
+  assert.deepEqual(through(planner,'A','C','B',900),[]);
+  const [one]=through(planner,'A','B','C',900);assert.deepEqual([one.legs.length,one.legs[0].from,one.legs[0].to,one.legs[0].start,one.legs[0].end],[1,'A','C',0,6]);
+});
+
+test('a journey becomes a calendar file',()=>{
+  // Winter, summer, after midnight, and the nights when the hour changes.
+  assert.deepEqual([['2027-01-13',30600],['2027-07-13',30600],['2027-01-13',90000],['2027-03-28',36000],['2027-10-31',36000]].map(([d,s])=>instant(d,s).toISOString()),['2027-01-13T07:30:00.000Z','2027-07-13T06:30:00.000Z','2027-01-14T00:00:00.000Z','2027-03-28T08:00:00.000Z','2027-10-31T09:00:00.000Z']);
+  const file=calendar({id:'2027-01-13_5_1_IR15~0~6',day:'2027-01-13',departure:30600,arrival:34200},{title:'Zürich HB → Genève',place:'Zürich HB',notes:'08:30 Zürich HB, voie 4; IR15\n'+'Genève '.repeat(20)},new Date(0));
+  assert.ok(file.startsWith('BEGIN:VCALENDAR\r\n')&&file.endsWith('END:VCALENDAR\r\n'));assert.match(file,/DTSTART:20270113T073000Z\r\nDTEND:20270113T083000Z/);assert.match(file,/voie 4\\; IR15\\nGen/);
+  assert.ok(file.split('\r\n').every(line=>Buffer.byteLength(line)<=75));assert.doesNotMatch(file.replaceAll('\r\n',''),/\n/);
 });

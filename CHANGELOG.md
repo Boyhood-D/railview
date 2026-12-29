@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.0
+
+- **Arrivals:** the page of a station has “Départs” and “Arrivées”, with where each train comes from.
+- **Stopover:** “Ajouter une étape” in Trajet makes a journey stop at a station on the way. A train that goes on through it needs no change.
+- **Stops of a journey:** “Voir les arrêts” shows them inside the journey, with the known delays.
+- **Calendar:** “Ajouter au calendrier” gives a file with the times, the trains and the platforms of a journey.
+- **One line on the map:** search for a line, such as IC1, to show only its trains.
+- The kind of trains shown on the map is remembered.
+
 ## 0.22.0
 
 - **Coaches and platform sectors for regional trains and S-Bahn too:** SBB, BLS, Thurbo and Rhaetian Railway, read every night. Long-distance trains are now read six times a day.

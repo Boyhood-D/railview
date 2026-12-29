@@ -1,6 +1,6 @@
 // Finds journeys between two stations: every ride of the day in order of time, read once forwards for the earliest
 // arrival and once backwards for the latest departure that still makes it. No page access here.
-import {groupOf,keyOf,runs} from './trains.js';
+import {groupOf,keyOf,runs,timeNow} from './trains.js';
 
 const NEVER=0x3fffffff,RIDES=7,AHEAD=12*3600,PATIENCE=20*60;
 // Minutes needed to change trains. The large stations take longer than the usual three.
@@ -172,6 +172,43 @@ function* plan(sessions,day){
       const all=[...found.values()],worse=(a,b)=>a!==b&&b.departure>=a.departure&&b.arrival<=a.arrival&&b.changes<=a.changes&&(b.departure>a.departure||b.arrival<a.arrival||b.changes<a.changes);
       return all.filter(a=>!all.some(b=>worse(a,b))).sort((a,b)=>b.departure-a.departure||a.arrival-b.arrival).slice(0,wanted);
     }};
+}
+
+// Two journeys that follow each other at a station, as one. The same train can go on through it. Null when the change is too short.
+function join(a,b,margin){
+  const last=a.trains.at(-1),next=b.trains[0];let legs=[...a.legs,...b.legs];
+  if(last.key===next.key){
+    if(last.end!==next.start||a.legs.at(-1)!==last||b.legs[0]!==next)return null;
+    legs=[...a.legs.slice(0,-1),{...last,end:next.end,to:next.to,arrival:next.arrival},...b.legs.slice(1)];
+  }else if(b.departure-a.arrival<changeTime(b.from)+margin)return null;
+  const trains=legs.filter(leg=>!leg.walk);
+  return {id:trains.map(leg=>[leg.key,leg.start,leg.end].join('~')).join('|'),day:a.day,legs,trains,from:a.from,to:b.to,via:b.from,departure:a.departure,arrival:b.arrival,changes:trains.length-1};
+}
+// Journeys that stop at a station on the way: the first half is found, then the best second half for each.
+export function through(planner,from,via,to,time,{arrive=false,count=5,...rules}={}){
+  const {margin=0}=rules,found=new Map(),wait=changeTime(via)+margin;
+  for(const half of arrive?planner.before(via,to,time,{...rules,count}):planner.search(from,via,time,{...rules,count})){
+    // A train that goes on needs no time to change; any other does.
+    const others=arrive?[...planner.before(from,via,half.departure,{...rules,count:3}),...planner.before(from,via,half.departure-wait,{...rules,count:1})]
+      :[...planner.search(via,to,half.arrival,{...rules,count:3}),...planner.search(via,to,half.arrival+wait,{...rules,count:1})];
+    const best=others.map(other=>arrive?join(other,half,margin):join(half,other,margin)).filter(Boolean).sort((a,b)=>(arrive?b.departure-a.departure:a.arrival-b.arrival)||a.changes-b.changes)[0];
+    if(best)found.set(best.id,best);
+  }
+  const all=[...found.values()],worse=(a,b)=>a!==b&&b.departure>=a.departure&&b.arrival<=a.arrival&&(b.departure>a.departure||b.arrival<a.arrival);
+  return all.filter(a=>!all.some(b=>worse(a,b))).sort((a,b)=>arrive?b.departure-a.departure:a.departure-b.departure);
+}
+
+// The moment in the world of a time counted from midnight in Switzerland.
+export function instant(day,seconds){
+  const guess=Date.parse(day)+seconds*1000,there=timeNow(new Date(guess));
+  return new Date(2*guess-Date.parse(there.day)-there.seconds*1000);
+}
+// A journey as a calendar file. Lines have at most 75 bytes, as the format asks.
+export function calendar({id,day,departure,arrival},{title,place,notes,address=''},stamp=new Date()){
+  const utc=date=>date.toISOString().replace(/[-:]|\.\d+/g,''),clean=value=>value.replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,'\\n'),bytes=new TextEncoder();
+  const fold=line=>{let result='',size=0;for(const letter of line){const n=bytes.encode(letter).length;if(size+n>74){result+='\r\n ';size=1;}result+=letter;size+=n;}return result;};
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RailView//RailView//FR','BEGIN:VEVENT','UID:'+clean(id.replace(/[^\w|~-]/g,''))+'@railview','DTSTAMP:'+utc(stamp),'DTSTART:'+utc(instant(day,departure)),'DTEND:'+utc(instant(day,arrival)),
+    'SUMMARY:'+clean(title),'LOCATION:'+clean(place),'DESCRIPTION:'+clean(notes),...(address?['URL:'+address]:[]),'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
 }
 
 // The same journey with what is known live: expected times, platforms, and changes that no longer work.
