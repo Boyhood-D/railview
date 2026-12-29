@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.1
+
+- The small train beside the greeting now simply stands at its station. The clock still tells the time.
+
 ## 0.21.0
 
 - **Where to wait on the platform:** for long-distance trains, the page of the train shows the coaches of the day with their number and the platform sector where each one stops, station by station.
