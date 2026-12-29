@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.1
+
+- “Ajouter au calendrier” is now at the top of a journey, just below its times.
+
 ## 0.23.0
 
 - **Arrivals:** the page of a station has “Départs” and “Arrivées”, with where each train comes from.
