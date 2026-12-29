@@ -65,11 +65,16 @@ jobs:
     steps:
       - name: Start the next reading
         run: for n in 1 2 3 4 5; do gh workflow run alerts.yml --ref main && exit 0; sleep 20; done; exit 1
-      - name: Four times a day, also read the coaches
+      - name: At fixed times, also read the coaches
         run: |
           now=$(date +%s)
-          last=$(date -d "$(gh run list --workflow sectors.yml --limit 1 --json createdAt --jq '.[0].createdAt // "2000-01-01T00:00:00Z"')" +%s)
-          for time in 00:15 08:45 12:45 16:45; do
-            slot=$(date -d "$(TZ=Europe/Zurich date -d "$time" --iso-8601=seconds)" +%s)
-            if [ "$slot" -le "$now" ] && [ "$last" -lt "$slot" ]; then gh workflow run sectors.yml --ref main; break; fi
-          done
+          due() {
+            kind=$1; shift
+            last=$(date -d "$(gh run list --workflow sectors.yml --limit 40 --json createdAt,displayTitle --jq "[.[]|select(.displayTitle|endswith(\"$kind\"))][0].createdAt // \"2000-01-01T00:00:00Z\"")" +%s)
+            for time in "$@"; do
+              slot=$(date -d "$(TZ=Europe/Zurich date -d "$time" --iso-8601=seconds)" +%s)
+              if [ "$slot" -le "$now" ] && [ "$last" -lt "$slot" ]; then gh workflow run sectors.yml --ref main -f kind="$kind"; break; fi
+            done
+          }
+          due long 00:15 05:00 08:45 11:45 14:45 17:45
+          due regional 00:20

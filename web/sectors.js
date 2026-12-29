@@ -1,7 +1,11 @@
-// The coaches of today's long-distance trains and the platform sector where each one stops, from the files written by
+// The coaches of today's trains and the platform sector where each one stops, from the files written by
 // .github/workflows/sectors.yml. One small file is read when a train is opened.
-const FILES='https://raw.githubusercontent.com/Boyhood-D/railview/coaches/',OFTEN=3*3600e3,AGAIN=2*60e3;
+import {groupOf} from './trains.js';
+
+const FILES='https://raw.githubusercontent.com/Boyhood-D/railview/',OFTEN=2*3600e3,AGAIN=2*60e3;
 const WHEELCHAIR=1,BIKES=2,FOOD=4,FAMILY=8,BUSINESS=16,CLOSED=32,FIRST=64,UNSERVED=128;
+// The companies that publish something: nothing is asked for the others. Two branches, `coaches` for long-distance trains and `regional`.
+const published={long:['11','33','82','86','72'],regional:['11','33','65','72']};
 const digits=value=>String(value).match(/\d+/)?.[0]??'';
 // Nothing from the network is trusted: a train is only used when each of its stops has the expected form.
 export function stopOf(file,train,station){
@@ -43,11 +47,13 @@ export function createSectors({onChange}){
     // The file is asked for when it is missing or old; what is already known is given meanwhile.
     of(train,station,today){
       if(!train.number||train.day!==today)return null;
-      const digit=train.number%10,entry=files.get(digit)??{next:0,file:null};
-      files.set(digit,entry);
+      const kind=groupOf(train.line)==='long'?'long':'regional',name=(kind==='long'?'coaches/':'regional/')+train.number%100;
+      if(!published[kind].includes(String(train.owner)))return null;
+      const entry=files.get(name)??{next:0,file:null};
+      files.set(name,entry);
       if(Date.now()>=entry.next&&!document.hidden&&navigator.onLine){
         entry.next=Date.now()+OFTEN;
-        fetch(FILES+digit+'.json',{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer',credentials:'omit'})
+        fetch(FILES+name+'.json',{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer',credentials:'omit'})
           .then(response=>{if(!response.ok)throw Error('No coaches');return response.json();})
           .then(file=>{entry.file=file;if(file?.day!==today)entry.next=Date.now()+10*60e3;onChange();}).catch(()=>{entry.next=Date.now()+AGAIN;});
       }

@@ -1,16 +1,25 @@
 name: Read the coaches of the day
-# Started four times a day by alerts.yml, which does not depend on the late schedule of GitHub.
+run-name: Coaches of the day, ${{ inputs.kind }}
+# Started by alerts.yml, which does not depend on the late schedule of GitHub.
 on:
   workflow_dispatch:
+    inputs:
+      kind:
+        description: Trains to read
+        type: choice
+        options: [long, regional]
+        default: long
 permissions:
   contents: read
+# Never two at once: together they would ask too fast.
 concurrency:
   group: sectors
+  cancel-in-progress: false
 jobs:
   read:
     if: github.repository == 'Boyhood-D/railview' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 270
     permissions:
       contents: write
     steps:
@@ -20,17 +29,19 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - name: Ask about each long-distance train, slowly
+      - name: Ask about each train, slowly
         env:
           TRAININFO: ${{ secrets.TRAININFO }}
-        run: mkdir "$RUNNER_TEMP/coaches" && node scripts/sectors.mjs "$RUNNER_TEMP/coaches"
-      - name: Replace the files of the branch "coaches"
+          KIND: ${{ inputs.kind }}
+        run: mkdir "$RUNNER_TEMP/coaches" && node scripts/sectors.mjs "$RUNNER_TEMP/coaches" "$KIND"
+      - name: Replace the files of the branch "coaches" or "regional"
         # One commit without history: the branch never grows. The website itself is not published again.
         env:
           TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.kind == 'long' && 'coaches' || 'regional' }}
         run: |
           cd "$RUNNER_TEMP/coaches"
-          git init -q -b coaches
+          git init -q -b "$BRANCH"
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Coaches of the day'
-          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -qf "https://github.com/$GITHUB_REPOSITORY.git" coaches
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -qf "https://github.com/$GITHUB_REPOSITORY.git" "$BRANCH"

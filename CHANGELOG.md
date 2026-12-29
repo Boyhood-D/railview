@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0
+
+- **Coaches and platform sectors for regional trains and S-Bahn too:** SBB, BLS, Thurbo and Rhaetian Railway, read every night. Long-distance trains are now read six times a day.
+- New delays reach the open page sooner, without more data: the page only downloads the file when it has changed.
+
 ## 0.21.2
 
 - Closed coaches at the end of a train are shown faded and are no longer counted with the others.
