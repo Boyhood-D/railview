@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.0
+
+- **Where to wait on the platform:** for long-distance trains, the page of the train shows the coaches of the day with their number and the platform sector where each one stops, station by station.
+- Restaurant, bike, wheelchair, family and business coaches are those of the day instead of the usual ones, when they are published.
+
 ## 0.20.0
 
 - **Delays of the whole country:** the official delays of every train, stop by stop, now place the trains on the map as soon as the page opens. The open train and the open station are still asked directly.

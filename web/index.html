@@ -25,7 +25,7 @@
 <link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="app.css">
 <script src="theme.js"></script>
-<link rel="modulepreload" href="dom.js"><link rel="modulepreload" href="lang.js"><link rel="modulepreload" href="alerts.js"><link rel="modulepreload" href="words.js"><link rel="modulepreload" href="geo.js"><link rel="modulepreload" href="data.js"><link rel="modulepreload" href="motion.js"><link rel="modulepreload" href="strain.js"><link rel="modulepreload" href="slides.js"><link rel="modulepreload" href="nation.js"><link rel="modulepreload" href="pointer.js"><link rel="modulepreload" href="paths.js"><link rel="modulepreload" href="ground.js"><link rel="modulepreload" href="trains.js"><link rel="modulepreload" href="live.js"><link rel="modulepreload" href="journeys.js"><link rel="modulepreload" href="pages.js"><link rel="modulepreload" href="formation.js"><link rel="modulepreload" href="coaches.js"><link rel="modulepreload" href="map.js"><link rel="modulepreload" href="sheet.js"><link rel="modulepreload" href="art.js"><link rel="modulepreload" href="liveries.js">
+<link rel="modulepreload" href="dom.js"><link rel="modulepreload" href="lang.js"><link rel="modulepreload" href="alerts.js"><link rel="modulepreload" href="words.js"><link rel="modulepreload" href="geo.js"><link rel="modulepreload" href="data.js"><link rel="modulepreload" href="motion.js"><link rel="modulepreload" href="strain.js"><link rel="modulepreload" href="slides.js"><link rel="modulepreload" href="nation.js"><link rel="modulepreload" href="sectors.js"><link rel="modulepreload" href="pointer.js"><link rel="modulepreload" href="paths.js"><link rel="modulepreload" href="ground.js"><link rel="modulepreload" href="trains.js"><link rel="modulepreload" href="live.js"><link rel="modulepreload" href="journeys.js"><link rel="modulepreload" href="pages.js"><link rel="modulepreload" href="formation.js"><link rel="modulepreload" href="coaches.js"><link rel="modulepreload" href="map.js"><link rel="modulepreload" href="sheet.js"><link rel="modulepreload" href="art.js"><link rel="modulepreload" href="liveries.js">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -91,6 +91,7 @@
           <div id="crowd" class="crowd" hidden><p id="crowd-where"></p><ul id="crowd-list"></ul></div>
           <div id="coaches-block" hidden>
             <p class="coaches-head"><strong id="coaches-title"></strong><span id="coaches-about"></span></p>
+            <p id="coaches-where" class="coaches-where" hidden></p>
             <ul id="coaches" class="coaches" aria-label="Wagons du train"></ul>
             <p id="coach-facts" class="coach-facts" role="status"></p>
             <details class="about"><summary>À propos de ces données</summary><p id="coaches-note" class="note"></p></details>
@@ -158,13 +159,13 @@
           <div class="switches"><button id="awake" role="switch" aria-checked="false" data-switch="awake"><span>Garder l’écran allumé pendant le suivi d’un train</span><i></i></button><button role="switch" aria-checked="true" data-switch="chime"><span>Son avant de descendre</span><i></i></button></div></div>
         <div class="zoom-row"><button id="option-zoom-out">Éloigner</button><button id="option-zoom-in">Rapprocher</button></div>
         <p class="note">Site personnel et indépendant, sans lien avec la Confédération, les CFF ou une autre compagnie.</p>
-        <p class="note">Voies : Office fédéral des transports. Frontières et images : swisstopo. Horaires et affluence : Plateforme open data mobilité suisse. Retards : transport.opendata.ch. Perturbations : opentransportdata.swiss. Composition des trains : CFF (data.sbb.ch).</p>
+        <p class="note">Voies : Office fédéral des transports. Frontières et images : swisstopo. Horaires et affluence : Plateforme open data mobilité suisse. Retards : opentransportdata.swiss et transport.opendata.ch. Perturbations et composition du jour : opentransportdata.swiss. Composition habituelle : CFF (data.sbb.ch).</p>
         <h3>Hors ligne</h3>
         <p id="offline" class="note first">Après une première visite avec connexion, RailView garde la carte et les horaires sur cet appareil.</p>
         <p class="note">Sans compte, sans publicité et sans traceur. Votre position, vos favoris, vos trajets récents et vos réglages restent sur votre appareil. Pour connaître les retards, l’application demande à transport.opendata.ch les gares et les trains affichés, dont vos favoris quand vous les ouvrez ; si vous utilisez votre position, c’est la gare la plus proche. Les perturbations sont lues dans un fichier commun sur GitHub, sans dire ce que vous regardez. Les images satellite viennent de swisstopo.</p>
         <button id="erase" class="quiet danger">Effacer mes données</button>
         <p class="note">Retire de cet appareil les favoris, les trajets récents et les réglages.</p>
-        <p class="note version">RailView 0.20.0, <time datetime="2026-12-29">29 décembre 2026</time></p>
+        <p class="note version">RailView 0.21.0, <time datetime="2026-12-29">29 décembre 2026</time></p>
       </section>
     </div>
     <i id="shade" class="shade-foot"></i>

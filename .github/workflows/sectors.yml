@@ -1,0 +1,37 @@
+name: Read the coaches of the day
+on:
+  schedule:
+    - cron: '37 1,7,11,15 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sectors
+jobs:
+  read:
+    if: github.repository == 'Boyhood-D/railview' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Ask about each long-distance train, slowly
+        env:
+          TRAININFO: ${{ secrets.TRAININFO }}
+        run: mkdir "$RUNNER_TEMP/coaches" && node scripts/sectors.mjs "$RUNNER_TEMP/coaches"
+      - name: Replace the files of the branch "coaches"
+        # One commit without history: the branch never grows. The website itself is not published again.
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/coaches"
+          git init -q -b coaches
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Coaches of the day'
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -qf "https://github.com/$GITHUB_REPOSITORY.git" coaches

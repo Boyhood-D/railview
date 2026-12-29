@@ -5,6 +5,7 @@ import {pathIndex} from './paths.js';
 import {alternatives,calculate,clock,countdown,createStations,departures,greeting,groupOf,keyOf,offsetOf,rankStations,runs,searchRoute,searchStations,searchTrains,targetsFor,timeNow,towards,watchList} from './trains.js';
 import {createLive} from './live.js';
 import {crowdOf,unitsOf} from './formation.js';
+import {createSectors,todayUnits} from './sectors.js';
 import {drawCoaches,loads} from './coaches.js';
 import {language,many,say,setLanguage} from './lang.js';
 import {createAlerts,tell} from './alerts.js';
@@ -481,7 +482,9 @@ function ride(moving){
 }
 // Coaches and expected crowding, read once for the open train.
 let formation=null;
-function drawFormation(train,at){
+const sectors=createSectors({onChange:()=>refresh()});
+// `at` is the stop where the section under way begins, `halt` the platform to describe: this one, or the next when the train runs.
+function drawFormation(train,at,halt,today,platform){
   const {key,day,calls,index}=train,name=i=>index.stations[calls[i]][0];
   if(formation?.key!==key){formation={key,due:true};$('formation').hidden=true;}
   // A file that did not come is asked for again; what is already shown stays meanwhile.
@@ -497,8 +500,8 @@ function drawFormation(train,at){
   if(!formation.ready)return;
   const stop=Math.min(at,calls.length-6);
   // Only the coaches of this section: others can join or leave on the way.
-  const {units}=formation;
-  drawCoaches({...formation,units:units?.filter(({start,end})=>start<=stop&&end>stop)??null,later:units?.find(({start})=>start>stop)?.since??'',crowd:formation.crowds?.[stop/3]??null,from:name(stop),to:name(stop+3)},()=>update(false));
+  const {units}=formation,here=index.stations[calls[halt]],planned=units?.filter(({start,end})=>start<=stop&&end>stop)??null,now=todayUnits(sectors.of(train,here[4],today),planned,platform);
+  drawCoaches({...formation,units:now??planned,today:Boolean(now),place:here[0],later:now?'':units?.find(({start})=>start>stop)?.since??'',crowd:formation.crowds?.[stop/3]??null,from:name(stop),to:name(stop+3)},()=>update(false));
 }
 function drawTrain(now){
   const running=trains.find(t=>t.key===view.key),train=running??findTrip(view.key);
@@ -528,7 +531,8 @@ function drawTrain(now){
   count($('next-late'),'+'+late+'\u00a0min',$('next-late').hidden||$('next-late').key!==train.key);$('next-late').key=train.key;$('next-late').hidden=!(late>0);
   drawOthers(now,train,stop[0],gone||(late>=10&&!over));
   // The crowding is the one of the section under way, or of the one that starts where the visitor gets on.
-  drawFormation(train,index.stations[calls[boardAt]][0]===view.at&&boardAt>=pos?boardAt:atPlatform||early?pos:Math.max(0,pos-3));
+  const waits=index.stations[calls[boardAt]][0]===view.at&&boardAt>=pos,halt=waits?boardAt:pos,there=index.stations[calls[halt]];
+  drawFormation(train,waits?boardAt:atPlatform||early?pos:Math.max(0,pos-3),halt,now.day,known?.platforms?.[there[0]]||there[3]);
   $('train-status').className='freshness '+(known?.cancelled||late>0?'late':known?'good':'');
   text($('train-status'),known?.cancelled?say('En direct : ce train est supprimé.'):known?(late>0?say('En direct : {0} min de retard',late):say('En direct : à l’heure'))+(known.load?', '+say('affluence {0} en 2e classe',loads(known.load)):'')+'.':
     over?say('Ce train est arrivé.'):!running&&!early?say('Ce train est hors de Suisse.'):say('Horaire prévu, pas de donnée en direct pour l’instant.'));
