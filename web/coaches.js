@@ -41,9 +41,11 @@ export function drawCoaches(state,redraw){
   }
   $('coaches-block').hidden=!all.length;
   if(!all.length)return;
-  const seats=all.reduce((sum,{coach})=>sum+coach[1]+coach[2],0),length=Math.round(all.reduce((sum,{coach})=>sum+coach[9],0)/10)*10;
-  text($('coaches-title'),many('{0} wagon','{0} wagons',all.length));
-  text($('coaches-about'),[units.length>1?say('{0} rames',units.length):'',all.every(({coach})=>coach[1]+coach[2]||coach[5]||!coach[0])&&seats?many('{0} place assise','{0} places assises',seats):'',length?say('environ {0} m',length):''].filter(Boolean).join(', '));
+  // Closed coaches are drawn, but nobody can sit in them: they do not count.
+  const used=all.some(({closed})=>!closed)?all.filter(({closed})=>!closed):all,sets=new Set(used.map(({u})=>u)).size;
+  const seats=used.reduce((sum,{coach})=>sum+coach[1]+coach[2],0),length=used.every(({coach})=>coach[9])?Math.round(used.reduce((sum,{coach})=>sum+coach[9],0)/10)*10:0;
+  text($('coaches-title'),many('{0} wagon','{0} wagons',used.length));
+  text($('coaches-about'),[sets>1?say('{0} rames',sets):'',used.every(({coach})=>coach[1]+coach[2]||coach[5]||!coach[0])&&seats?many('{0} place assise','{0} places assises',seats):'',length?say('environ {0} m',length):''].filter(Boolean).join(', '));
   const lettered=all.some(({sector})=>sector),titleOf=({id,number})=>say('Wagon {0}',number||all.findIndex(o=>o.id===id)+1);
   $('coaches-where').hidden=!lettered;text($('coaches-where'),lettered?say('Secteurs du quai à {0}',state.place):'');
   fill($('coaches'),all,({id})=>key+id,({coach,unit,u,c,id,number,sector,closed})=>{
