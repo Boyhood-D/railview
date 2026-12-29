@@ -8,6 +8,7 @@
 - **Satellite images:** swisstopo SWISSIMAGE, loaded from `wmts.geo.admin.ch` only when a visitor chooses them.
 - **Timetable:** [Swiss timetable 2027](https://data.opentransportdata.swiss/en/dataset/timetable-2027-gtfs2020), source: opentransportdata.swiss. It covers 13 December 2026 to 11 December 2027 and is published by Business office SKI for the FOT.
 - **Live delays:** [transport.opendata.ch](https://transport.opendata.ch), a free service that needs no key.
+- **Disruptions:** [GTFS Realtime service alerts](https://opendata.swiss/en/perma/gtfs-sa@oevch), source: opentransportdata.swiss.
 
 ## Coverage
 
@@ -34,6 +35,12 @@ The live service is shared by many applications, so each page sends one request 
 In normal use, that stays well below the limit of about 10,000 requests a day that the service sets for each visitor.
 
 Nothing is sent while the page is hidden. After an error, the page waits from 30 seconds up to 15 minutes; when no answer came at all, two minutes at most, and it asks again as soon as the network returns. A delay is forgotten after eight minutes. A train is matched by its number, station and planned departure time.
+
+## Disruptions
+
+`.github/workflows/alerts.yml` reads the official messages about every ten minutes; GitHub can start it later than planned. `scripts/alerts.mjs` keeps those of the companies on the map that are under way or begin within twelve hours, from about 24 MB down to about 50 kB, and the workflow replaces the only file of the branch `live`. That branch has one commit and no history: do not delete it. The key of the service is the repository secret `KEYAPI`; it is only sent to that service, and never written in a file or a page.
+
+The page reads the file when a station, a train or a journey is open, at most every ten minutes. A message is matched by company, train number and day, or by station number. A file older than six hours is ignored. When a message names one station and more than twenty trains, such as a lift out of order, it is shown at the station only.
 
 ## Journeys
 

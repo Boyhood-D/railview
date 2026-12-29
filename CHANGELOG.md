@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0
+
+- **Official disruptions:** works, closed lines, full trains and lifts out of order appear on the station, the train and the journey they concern, in the four languages. The texts are those of the Swiss railways, and the hour of the last reading is written below.
+- They come in one small file, read only when such a page is open: the start page asks for nothing, and nothing says what you are looking at.
+
 ## 0.18.0
 
 - **Alert before getting off:** on an open journey, “Me prévenir avant de descendre” shows a large message and plays three notes two minutes before each place to get off, with the platform and the next train. The screen stays on meanwhile, and the app has to stay open. The sound can be turned off in the settings.

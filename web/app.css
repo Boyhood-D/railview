@@ -222,6 +222,12 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 @media(max-width:480px){:root:not([data-text=normal]) .head:has([data-share]){flex-wrap:wrap}:root:not([data-text=normal]) .view .head:has([data-share])>:is(h2,.title){order:1;flex:1 0 100%}:root:not([data-text=normal]) .view .head:has([data-share]) h2{font-size:1.4rem}:root:not([data-text=normal]) .head [data-back]{margin-right:auto}}
 .freshness{color:var(--muted);font-size:.86rem;font-weight:500;padding:5px 4px 12px}
 .train-art{display:block;width:100%;height:auto;stroke:none}
+/* Official disruptions: words on a quiet ground, with a sign that is not only a colour. */
+.alerts{display:grid;gap:8px;margin:12px 0}.alerts:empty{display:none}.alert{border-radius:20px;background:var(--group);font-size:.92rem;line-height:1.4;overflow-wrap:anywhere}
+div.alert,.alert summary{display:flex;align-items:flex-start;gap:11px;min-height:48px;padding:13px 16px;font-weight:600}.alert summary{list-style:none;border-radius:20px}.alert summary::-webkit-details-marker{display:none}
+.alert summary::after{content:"";flex:none;width:7px;height:7px;margin:5px 2px 0 auto;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .25s var(--out)}.alert[open] summary::after{transform:translateY(4px) rotate(225deg)}
+.alert p{padding:0 16px 14px 49px;color:var(--muted);white-space:pre-line}.alert-sign{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--text);color:var(--panel);font-style:normal;font-weight:800;font-size:.86rem}.alert .pill{min-width:0;min-height:22px;padding:0 7px;border-radius:7px}
+.alert-time{padding:0 4px;color:var(--muted);font-size:.82rem}
 /* The next stop: a card in the full colour of the train, and the train itself below, on its rail. */
 .next{--on:#fff;overflow:hidden;border-radius:26px;color:var(--on);background:linear-gradient(160deg,color-mix(in srgb,var(--deep) 90%,#fff),var(--deep) 55%) top/100% calc(100% - 40px) no-repeat,var(--panel)}.next>div:first-child{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:16px 18px 14px}.next span{display:block;font-size:.88rem;font-weight:500}.next .late-chip{margin-top:5px;background:#fff;color:var(--deep)}.next span s{margin-right:5px}.next.cancelled{--deep:#a3240f}.next.cancelled .scene{filter:grayscale(1) opacity(.6)}
 .scene{position:relative;padding:14px 0 18px;background:var(--panel);overflow:hidden}.scene #train-art{position:relative;z-index:1;margin:0 var(--side)}

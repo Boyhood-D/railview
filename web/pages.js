@@ -202,6 +202,8 @@ export function createPages(app){
     $('journey-now').hidden=!$('journey-now').textContent;
     text($('journey-about'),[lasting(e.arrival-e.departure),journey.changes?changesOf(journey.changes):say('direct'),from>=e.arrival?say('terminé'):from>=e.departure?say('en route'):!$('journey-now').hidden?'':wait<12*3600?soonest(wait):dayName(day,now.day)].filter(Boolean).join(', '));
     const status=e.problem==='cancelled'?say('Un train de ce trajet est supprimé.'):e.problem==='missed'?say('Avec les retards actuels, un changement n’est plus possible.'):e.tight?say('Un changement est plus court que d’habitude.'):e.known?(e.late>0?say('En direct : arrivée {0} min plus tard.',e.late):say('En direct : à l’heure.')):say('Horaire prévu, pas de donnée en direct pour l’instant.');
+    app.drawAlerts('journey-alerts',[...journey.trains.flatMap(leg=>app.alerts.train(leg.train).map(alert=>({alert,line:leg.train.line}))),
+      ...[...new Set(journey.trains.flatMap(leg=>[leg.from,leg.to]))].flatMap(name=>app.alerts.station(app.place(name)?.number).map(alert=>({alert})))],4);
     text($('journey-status'),status);$('journey-status').className='freshness '+(e.problem||e.tight||e.late>0?'late':e.known?'good':'');
     const parts=[];
     journey.legs.forEach((leg,n)=>{

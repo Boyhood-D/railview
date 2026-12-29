@@ -25,6 +25,7 @@
 | Nearest station and shareable links | Follow mode that keeps a train centered |
 | Coaches of SBB trains: class, seats, restaurant, bikes, wheelchairs | Expected crowding by class, section by section |
 | Journeys from A to B, to leave or to arrive at a given hour, and the last one of the evening | Favorite stations, journeys and trains |
+| Official disruptions, works and lifts out of order | On the station, the train or the journey they concern |
 | An alert two minutes before getting off | Your daily journey on the start page, if you wish |
 | On a computer, the list stays open beside the train or the journey | On a phone, a panel that follows the finger |
 
