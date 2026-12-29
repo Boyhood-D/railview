@@ -202,7 +202,7 @@ export function stepNow({trains,problem},seconds){
   if(problem)return null;
   for(const [i,{leg,departure,arrival,board,leave}] of trains.entries()){
     if(seconds<departure)return {kind:i?'change':'leave',at:leg.from,line:leg.train.line,platform:board.platform,wait:departure-seconds};
-    if(seconds<arrival)return {kind:'off',at:leg.to,platform:leave.platform,wait:arrival-seconds};
+    if(seconds<arrival){const next=trains[i+1];return {kind:'off',at:leg.to,platform:leave.platform,wait:arrival-seconds,key:leg.key+'~'+leg.end,next:next?{line:next.leg.train.line,at:next.leg.from,platform:next.board.platform,departure:next.departure}:null};}
   }
   return null;
 }

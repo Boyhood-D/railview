@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0
+
+- **Alert before getting off:** on an open journey, “Me prévenir avant de descendre” shows a large message and plays three notes two minutes before each place to get off, with the platform and the next train. The screen stays on meanwhile, and the app has to stay open. The sound can be turned off in the settings.
+- **Daily journey:** choose the stations near home and work in the settings, and the start page shows the next departure in one line: out until noon, back afterwards. Nothing appears, and nothing runs, until both are chosen.
+
 ## 0.17.5
 
 - The little station costs nothing: measured with and without it, the page asks the same of the device. Its clock is only touched once a minute, and on a slow device the train already stands at the platform.

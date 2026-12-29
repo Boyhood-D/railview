@@ -25,6 +25,7 @@
 | Nearest station and shareable links | Follow mode that keeps a train centered |
 | Coaches of SBB trains: class, seats, restaurant, bikes, wheelchairs | Expected crowding by class, section by section |
 | Journeys from A to B, to leave or to arrive at a given hour, and the last one of the evening | Favorite stations, journeys and trains |
+| An alert two minutes before getting off | Your daily journey on the start page, if you wish |
 | On a computer, the list stays open beside the train or the journey | On a phone, a panel that follows the finger |
 
 **Follow a train.** Select **Suivre le train** to zoom in and keep it at the center of the map.
@@ -54,7 +55,7 @@ RailView reads the official Swiss timetable, refreshed twice a week, and finds t
 - Positions are calculated, not measured by GPS. Trains without live data follow the timetable.
 - Live delays come from a free shared service. RailView asks it for a few stations at a time, so not every train has a live delay.
 - No account, no advertising and no tracking. Your coordinates, favorites and settings stay on your device. To show delays, the page asks transport.opendata.ch about the stations and trains on display, including your favorites when you open them and the nearest station when you use your location, and satellite images come from swisstopo.
-- Settings: language, text size, opening page, time and number of changes, screen kept on while following a train.
+- Settings: language, text size, opening page, time and number of changes, screen kept on while following a train, daily journey, sound before getting off.
 - Coaches are the planned ones, or those of the previous timetable until the new list is published. Their order and direction can change, and the crowding is a forecast for each class, not for each coach.
 - Journeys use trains and short walks between nearby stations only: no bus, tram or boat. The time needed to change is an estimate.
 - The drawings are simplified from photographs. Names and colours belong to their companies, which are not connected with this project.

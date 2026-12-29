@@ -492,6 +492,8 @@ test('a journey says what to do next',()=>{
   const at=seconds=>{const step=stepNow({trains,problem:''},seconds);return step&&[step.kind,step.at,step.platform,step.wait];};
   assert.deepEqual([at(40),at(150),at(250),at(350),at(400)],[['leave','A','4',60],['off','B','7',50],['change','B','1',50],['off','C','',50],null]);
   assert.equal(stepNow({trains,problem:'missed'},150),null);
+  // Before getting off, the next train is known; at the end there is none.
+  assert.deepEqual(stepNow({trains,problem:''},150).next,{line:'S1',at:'B',platform:'1',departure:300});assert.equal(stepNow({trains,problem:''},350).next,null);
 });
 
 test('a board shows the direct trains to a place, with their arrival there',()=>{
