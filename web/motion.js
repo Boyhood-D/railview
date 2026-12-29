@@ -125,6 +125,20 @@ export function popIn(element,on){
   element.hidden=!on;
 }
 
+// A star that was just filled turns into its place and throws a few sparks; the tab where it is kept answers.
+// Everything lasts less than a second, moves without a new layout, and leaves nothing behind.
+export function celebrate(button,tab){
+  if(calm.matches||document.hidden||!button.offsetWidth)return;
+  button.querySelector('svg').animate([{transform:'rotate(-72deg) scale(.3)'},{transform:'rotate(8deg) scale(1.32)',offset:.45},{transform:'none'}],{duration:620,easing:curves.out});
+  // A device that is late only turns the star.
+  if(document.documentElement.dataset.glass==='plain')return;
+  // The eight sparks are one drawing: a single layer for the graphics card.
+  button.querySelector('.sparks')?.remove();
+  const sparks=document.createElement('i'),done=()=>sparks.remove();sparks.className='sparks';button.append(sparks);
+  sparks.animate([{transform:'scale(.55)',opacity:0},{transform:'scale(.92)',opacity:1,offset:.4},{transform:'scale(1.04)',opacity:0}],{duration:520,delay:130,easing:'ease-out',fill:'both'}).finished.then(done,done);
+  tab?.animate([{transform:'none'},{transform:'translateY(-5px) scale(1.18)',offset:.4},{transform:'none'}],{duration:460,delay:360,easing:'ease-out'});
+}
+
 // A figure turns like on a station board: only the digits that change move, up when it grows, down when it falls.
 // The text of the page is the new value at once; the old digit is only drawn.
 const amount=value=>Number(value.replace(/\D/g,''));

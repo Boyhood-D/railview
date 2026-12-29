@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.3
+
+- Adding a favourite is a small event: the star turns as it fills, throws a few sparks, and the Favoris tab answers. Not when animations are reduced.
+
 ## 0.23.2
 
 - “Ajouter au calendrier” is now a small calendar beside the star of a journey.
