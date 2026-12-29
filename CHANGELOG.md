@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.5
+
+- The little station costs nothing: measured with and without it, the page asks the same of the device. Its clock is only touched once a minute, and on a slow device the train already stands at the platform.
+
 ## 0.17.4
 
 - The small train stops at a real little station: a house with shutters, a platform and a clock that tells the time.
