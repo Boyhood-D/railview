@@ -338,11 +338,11 @@ function welcome(on,beside){
   fold.finished.then(()=>{element.hidden=!on;fold.cancel();},()=>{});
 }
 // The start page says three things: a welcome that leads to the search, how many trains run, how many are late. The late trains open on demand, here and on the map.
-let lateOpen=false,allLate=false;
+let lateOpen=false,allLate=false,told=-1;
 function drawHome(){
-  // The clock of the small station tells the time.
+  // The clock of the small station tells the time: it is only touched when the minute changes.
   const minutes=Math.floor(timeNow().seconds/60);
-  $('halt-hour').setAttribute('transform',`rotate(${minutes/2%360} 101 -4)`);$('halt-minute').setAttribute('transform',`rotate(${minutes*6%360} 101 -4)`);
+  if(told!==minutes){told=minutes;for(const [id,turn] of [['halt-hour',minutes/2],['halt-minute',minutes*6]])$(id).setAttribute('transform',`rotate(${turn%360} 101 -4)`);}
   text($('greeting-text'),say(greeting(timeNow().seconds/3600))+',');
   const visible=map.counts().visible,known=trains.filter(t=>t.live&&(filter==='all'||t.group===filter)).length;
   roll($('total'),sessions.length?visible:null);
