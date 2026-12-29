@@ -57,7 +57,7 @@ RailView reads the official Swiss timetable, refreshed twice a week, and finds t
 - Delays come from the official national data, copied every few minutes and sometimes later, and from a free shared service that is asked directly about the open train or station. Some trains have no live delay.
 - No account, no advertising and no tracking. Your coordinates, favorites and settings stay on your device. To show delays, the page asks transport.opendata.ch about the stations and trains on display, including your favorites when you open them and the nearest station when you use your location, and satellite images come from swisstopo.
 - Settings: language, text size, opening page, time and number of changes, screen kept on while following a train, daily journey, sound before getting off.
-- Coaches are the planned ones, or those of the previous timetable until the new list is published. Their order and direction can change, and the crowding is a forecast for each class, not for each coach.
+- For long-distance trains of some companies, the coaches, their numbers and the platform sectors are those announced for the day. Otherwise the coaches are the planned ones, or those of the previous timetable until the new list is published. Their order and direction can change, and the crowding is a forecast for each class, not for each coach.
 - Journeys use trains and short walks between nearby stations only: no bus, tram or boat. The time needed to change is an estimate.
 - The drawings are simplified from photographs. Names and colours belong to their companies, which are not connected with this project.
 - Only passenger trains in the bundled timetable appear, while they are inside Switzerland.

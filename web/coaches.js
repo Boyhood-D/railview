@@ -15,7 +15,7 @@ export const loads=level=>[()=>'',()=>say('faible'),()=>say('moyenne'),()=>say('
 const classOf=type=>[()=>say('Sans places assises'),()=>say('1re classe'),()=>say('2e classe'),()=>say('1re et 2e classe')][type]();
 function facts([type,first,second,wheelchair,bikes,food,toilet,family,business,,quiet]){
   const seats=first+second;
-  return [seats?many('{0} place assise','{0} places assises',seats):'',food?say('restaurant'):'',wheelchair?many('{0} place pour fauteuil roulant','{0} places pour fauteuil roulant',wheelchair):'',bikes?say('places vélo'):'',
+  return [seats?many('{0} place assise','{0} places assises',seats):'',food?say('restaurant'):'',wheelchair<0?say('places pour fauteuil roulant'):wheelchair?many('{0} place pour fauteuil roulant','{0} places pour fauteuil roulant',wheelchair):'',bikes?say('places vélo'):'',
     toilet===2?say('toilettes accessibles'):toilet===1?say('toilettes'):'',family?say('espace famille'):'',business?say('zone Business'):'',quiet?say('zone silence'):''].filter(Boolean);
 }
 function people(level){
@@ -27,12 +27,13 @@ const loadOf=(type,crowd)=>type===3?Math.max(...crowd):type?crowd[type-1]:0;
 
 let chosen=null;
 // `state`: {key, units: [{coaches, until, since}] or null, crowd: [first, second] or null, from, to, year, planned}
+// With `today`, each unit also has places: the number, the sector and the state of each coach, at the station `place`.
 export function drawCoaches(state,redraw){
   const {key,units,crowd,from,to}=state,block=$('formation');
   block.hidden=!units&&!crowd?.some(Boolean);
   if(block.hidden)return;
   if(chosen?.key!==key)chosen=null;
-  const all=units?.flatMap((unit,u)=>unit.coaches.map((coach,c)=>({coach,unit,u,c,id:u+'-'+c})))??[],load=crowd??[0,0];
+  const all=units?.flatMap((unit,u)=>unit.coaches.map((coach,c)=>({coach,unit,u,c,id:u+'-'+c,...unit.places?.[c]})))??[],load=crowd??[0,0];
   $('crowd').hidden=!load.some(Boolean);
   if(load.some(Boolean)){
     text($('crowd-where'),to?say('Affluence prévue {de 0} à {1}',from,to):say('Affluence prévue'));
@@ -43,21 +44,25 @@ export function drawCoaches(state,redraw){
   const seats=all.reduce((sum,{coach})=>sum+coach[1]+coach[2],0),length=Math.round(all.reduce((sum,{coach})=>sum+coach[9],0)/10)*10;
   text($('coaches-title'),many('{0} wagon','{0} wagons',all.length));
   text($('coaches-about'),[units.length>1?say('{0} rames',units.length):'',all.every(({coach})=>coach[1]+coach[2]||coach[5]||!coach[0])&&seats?many('{0} place assise','{0} places assises',seats):'',length?say('environ {0} m',length):''].filter(Boolean).join(', '));
-  fill($('coaches'),all,({id})=>key+id,({coach,unit,u,c,id})=>{
+  const lettered=all.some(({sector})=>sector),titleOf=({id,number})=>say('Wagon {0}',number||all.findIndex(o=>o.id===id)+1);
+  $('coaches-where').hidden=!lettered;text($('coaches-where'),lettered?say('Secteurs du quai à {0}',state.place):'');
+  fill($('coaches'),all,({id})=>key+id,({coach,unit,u,c,id,number,sector,closed})=>{
     const [type,,,wheelchair,bikes,food,toilet,family,business]=coach,level=loadOf(type,load),on=chosen?.id===id;
     const signs=[food&&type&&'food',wheelchair&&'wheelchair',bikes&&'bike',family&&'family',business&&'business'].filter(Boolean),front=c===0,back=c===unit.coaches.length-1;
-    return {signature:[level,on,JSON.stringify(coach)].join(),build:()=>{
-      const row=button('coach class-'+type+(front?' first':'')+(back?' last':'')+(front&&u?' apart':''),[
+    return {signature:[level,on,lettered,number,sector,closed,JSON.stringify(coach)].join(),build:()=>{
+      const row=button('coach class-'+type+(front?' first':'')+(back?' last':'')+(front&&u?' apart':'')+(closed&&type?' closed':''),[
+        ...(lettered?[make('span','sector',sector||'\u00a0')]:[]),
         make('span','box',type?[make('b','',['','1','2','1/2'][type]),people(level)]:[icon(paths.food)]),
-        make('span','signs',[...signs.map(name=>icon(paths[name])),...(toilet>0?[make('em','','WC')]:[])])
+        make('span','signs',[...signs.map(name=>icon(paths[name])),...(toilet>0?[make('em','','WC')]:[])]),
+        ...(number?[make('span','number',String(number))]:[])
       ],()=>{chosen=on?null:{key,id};redraw();});
-      row.setAttribute('aria-pressed',on);row.setAttribute('aria-label',say('Wagon {0}',all.findIndex(o=>o.id===id)+1)+', '+[classOf(type),...facts(coach),level?say('affluence {0}',loads(level)):''].filter(Boolean).join(', '));
+      row.setAttribute('aria-pressed',on);row.setAttribute('aria-label',titleOf({id,number})+', '+[sector?say('secteur {0}',sector):'',closed?say('fermé'):'',classOf(type),...facts(coach),level?say('affluence {0}',loads(level)):''].filter(Boolean).join(', '));
       return row;
     }};
   });
   const pick=all.find(({id})=>id===chosen?.id);
-  text($('coach-facts'),pick?[classOf(pick.coach[0]),...facts(pick.coach)].join(', ')+'.':say('Touchez un wagon pour voir ses places et ses équipements.'));
+  text($('coach-facts'),pick?[...(state.today?[titleOf(pick),pick.sector?say('secteur {0}',pick.sector):'',pick.closed?say('fermé'):'']:[]),classOf(pick.coach[0]),...facts(pick.coach)].filter(Boolean).join(', ')+'.':say('Touchez un wagon pour voir ses places et ses équipements.'));
   const parts=units.map((unit,u)=>!unit.until?'':units.length>1?say('Rame {0} jusqu’à {1}',u+1,unit.until):say('Ces wagons jusqu’à {0}',unit.until)).concat(state.later?say('D’autres wagons dès {0}',state.later):'').filter(Boolean);
   const silent=all.some(({coach})=>coach[6]<0&&coach[0]),known=units.find(unit=>unit.toilets)?.toilets;
-  text($('coaches-note'),[parts.length?parts.join('. ')+'.':'',(state.planned?say('Composition prévue par les CFF.'):say('Composition habituelle (CFF, horaire {0}).',state.year))+' '+say('Le sens et l’ordre peuvent changer.'),load.some(Boolean)?say('L’affluence est prévue par classe, pas par wagon.'):'',silent?(known?say('Toilettes : {0} par rame, dont une accessible ; leur wagon n’est pas publié.',known):say('Toilettes : emplacement non publié pour certains wagons.')):''].filter(Boolean).join(' '));
+  text($('coaches-note'),[parts.length?parts.join('. ')+'.':'',state.today?say('Composition du jour, sauf changement de dernière minute : l’écran du quai fait foi.'):(state.planned?say('Composition prévue par les CFF.'):say('Composition habituelle (CFF, horaire {0}).',state.year))+' '+say('Le sens et l’ordre peuvent changer.'),load.some(Boolean)?say('L’affluence est prévue par classe, pas par wagon.'):'',silent?(known?say('Toilettes : {0} par rame, dont une accessible ; leur wagon n’est pas publié.',known):say('Toilettes : emplacement non publié pour certains wagons.')):''].filter(Boolean).join(' '));
 }

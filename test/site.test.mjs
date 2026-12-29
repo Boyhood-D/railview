@@ -9,6 +9,8 @@ import {fileURLToPath} from 'node:url';
 import {gunzipSync} from 'node:zlib';
 import {compact,stationOf} from '../scripts/alerts.mjs';
 import {compactDelays} from '../scripts/delays.mjs';
+import {collect,readFormation,split} from '../scripts/sectors.mjs';
+import {stopOf,todayUnits} from '../web/sectors.js';
 import {apply,matchNation} from '../web/nation.js';
 import {readAlerts,tell} from '../web/alerts.js';
 import {compactServices,editionDays,operatingDays} from '../scripts/compact-services.mjs';
@@ -600,4 +602,25 @@ test('the delays of the whole country become expected times, and nothing strange
   live.lay([entry],Date.now()-30e3,3600e3);assert.equal(live.values.get(key).ground,undefined);
   live.lay([entry],Date.now()+1,3600e3);assert.deepEqual([live.values.get(key).ground,live.values.get(key).platforms.S1,live.values.get(key).load],[true,'9',2]);
   live.lay([],Date.now()+2,3600e3);assert.equal(live.values.size,0);
+});
+
+test('the coaches of the day are read with their platform sectors',()=>{
+  // Two units, a restaurant that is not served, a closed coach, empty places before and after, and sectors in the other direction.
+  const words='@D,F,[(1:18#VH;NF@C,%W2:14#BHP;NF,-2):11#BZ@B,(FA:8#KW,12):1],F@A,F',read=readFormation(words);
+  assert.deepEqual(read,{coaches:[1,18,64+2,2,14,4+1+128,2,11,16+32,2,8,64+8,3,1,0],sectors:'DCCBB'});
+  assert.equal(readFormation('@A,[LK,(2:1,2):2]').sectors,'AA');
+  for(const bad of [null,'','@A,F,F','@A,[(CC:1)]','<b>','@A,[(2:1)@B@C]'])assert.equal(readFormation(bad),null,String(bad));
+  const all=collect('2027-01-13'),stop=(uic,track,words)=>({scheduledStop:{stopPoint:{uic},track},formationShort:{formationShortString:words}});
+  assert.equal(all.add('11:706',{formationsAtScheduledStops:[stop(1,'4',words),stop(2,null,null),stop(3,'7',words)]}),true);assert.equal(all.add('11:711',{}),false);all.add('33:712',{formationsAtScheduledStops:[stop(1,'2','@A,[(2:1,2):2]')]});
+  const files=split(all.file),train={owner:'11',number:706,day:'2027-01-13'};
+  assert.equal(files.length,10);assert.deepEqual(files[2].sets,[[2,1,64,2,2,0]]);assert.deepEqual(files[6].trains['11:706'],[1,'4',0,'DCCBB',3,'7',0,'DCCBB']);
+  const at=stopOf(files[6],train,3);assert.equal(at.track,'7');
+  assert.equal(stopOf(files[6],train,2),null);assert.equal(stopOf(files[6],{...train,day:'2027-01-14'},3),null);assert.equal(stopOf(null,train,3),null);assert.equal(stopOf(files[6],{...train,owner:'46'},3),null);
+  for(const row of [[3,'7',9,'DCCBB'],[3,'7',0,'D'],[3,'7',0,'<b>BB'],[3,7,0,'DCCBB'],'x'])assert.equal(stopOf({...files[6],trains:{'11:706':row}},train,3),null,String(row));
+  // The plan gives the seats, even written from the other end.
+  const plan=[[3,9,9,0,0,0,1,0,0,20,0],[2,0,50,0,0,0,1,0,0,25,0],[2,0,60,0,0,0,1,0,0,25,0],[2,0,30,2,0,1,2,0,0,25,0],[1,40,0,0,0,0,1,0,0,25,1]],units=todayUnits(at,[{coaches:plan.slice(2)},{coaches:plan.slice(0,2)}],'7A-D');
+  assert.deepEqual(units.map(u=>u.coaches.length),[3,2]);assert.deepEqual(units[0].coaches[0].slice(0,3),[1,40,0]);assert.equal(units[0].coaches[1][3],2);
+  assert.deepEqual(units[0].places.slice(1),[{number:14,sector:'C',closed:false},{number:11,sector:'C',closed:true}]);
+  // On another platform the letters mean nothing; without a plan nothing is invented.
+  assert.equal(todayUnits(at,null,'8')[0].places[0].sector,'');assert.deepEqual(todayUnits(at,null,'7')[0].coaches[1],[2,0,0,-1,0,0,-1,0,0,0,0]);assert.equal(todayUnits(null,null,'7'),null);
 });
