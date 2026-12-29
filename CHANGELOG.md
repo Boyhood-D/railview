@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.1
+
+- The tests of 0.17.0 only passed on a computer set to French, so that version never reached the website. They now cover every language, and the application is the same.
+
 ## 0.17.0
 
 - **Four languages:** RailView speaks French, German, Italian and English. It starts in the language of the device, or in English when that is another one. FR, DE, IT and EN in the settings change it at once, and that choice is kept on the device.
