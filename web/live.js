@@ -64,7 +64,8 @@ export function matchTrip(trips,train){
 }
 
 export function createLive({sessions,wanted,onChange}){
-  const values=new Map(),asked=new Map();
+  // `ground` is what the file of the whole country says; a direct answer covers it until it is too old or older than the file.
+  const values=new Map(),asked=new Map();let ground=new Map(),until=0;
   let busy=false,wait=0,failures=0,next=0,silent=false;
   async function ask(path){
     const response=await fetch(API+path,{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer'});
@@ -99,9 +100,10 @@ export function createLive({sessions,wanted,onChange}){
   }
   async function step(){
     clearTimeout(wait);
-    const before=values.size;
-    for(const [key,value] of values)if(Date.now()-value.time>FRESH)values.delete(key);
-    if(values.size<before)onChange();
+    if(Date.now()>until)ground.clear();
+    let changed=false;
+    for(const [key,value] of values)if(value.ground?!ground.has(key):Date.now()-value.time>FRESH){changed=true;const below=ground.get(key);if(below)values.set(key,below);else values.delete(key);}
+    if(changed)onChange();
     if(busy||document.hidden||!navigator.onLine||Date.now()<next){schedule();return;}
     const job=wanted().find(({id,every})=>Date.now()-(asked.get(id)??0)>=every*1000);
     if(!job){schedule();return;}
@@ -116,5 +118,15 @@ export function createLive({sessions,wanted,onChange}){
   function schedule(){clearTimeout(wait);if(!document.hidden)wait=setTimeout(step,Math.max(PAUSE,Math.min(60e3,next-Date.now())));}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)step();});
   globalThis.addEventListener?.('online',()=>{if(silent){silent=false;failures=0;next=0;}step();});
-  return {values,now:step,forget(){values.clear();asked.clear();}};
+  // The trains of the whole country, known at `time`, for `lasting` milliseconds. Platforms and crowding only come from the direct answers.
+  function lay(entries,time,lasting){
+    ground=new Map();until=time+lasting;
+    for(const entry of entries){
+      const old=values.get(entry.key);
+      ground.set(entry.key,{...entry,cancelled:entry.cancelled||Boolean(old?.cancelled&&!old.ground),platforms:old?.platforms??{},load:old?.load??0,ground:true,time});
+    }
+    for(const [key,value] of values)if(value.ground&&!ground.has(key))values.delete(key);
+    for(const [key,value] of ground){const old=values.get(key);if(!old||old.ground||old.time<time)values.set(key,value);}
+  }
+  return {values,now:step,lay,forget(){values.clear();ground.clear();asked.clear();}};
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.0
+
+- **Delays of the whole country:** the official delays of every train, stop by stop, now place the trains on the map as soon as the page opens. The open train and the open station are still asked directly.
+- Fewer requests to the shared live service just after opening.
+
 ## 0.19.1
 
 - **Trains no longer jump:** when a delay is learnt, or when a train leaves a station, it glides to its place in a second and a half, and the map that follows it does too.

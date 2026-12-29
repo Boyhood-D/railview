@@ -54,7 +54,7 @@ RailView reads the official Swiss timetable, refreshed twice a week, and finds t
 ## Good to know
 
 - Positions are calculated, not measured by GPS. Trains without live data follow the timetable.
-- Live delays come from a free shared service. RailView asks it for a few stations at a time, so not every train has a live delay.
+- Delays come from the official national data, copied every few minutes and sometimes later, and from a free shared service that is asked directly about the open train or station. Some trains have no live delay.
 - No account, no advertising and no tracking. Your coordinates, favorites and settings stay on your device. To show delays, the page asks transport.opendata.ch about the stations and trains on display, including your favorites when you open them and the nearest station when you use your location, and satellite images come from swisstopo.
 - Settings: language, text size, opening page, time and number of changes, screen kept on while following a train, daily journey, sound before getting off.
 - Coaches are the planned ones, or those of the previous timetable until the new list is published. Their order and direction can change, and the crowding is a forecast for each class, not for each coach.
