@@ -11,7 +11,7 @@ import {compactServices,editionDays,operatingDays} from '../scripts/compact-serv
 import {parseRow} from '../scripts/gtfs.mjs';
 import {site} from '../scripts/serve.mjs';
 import {encodeTrips,simplify,delta} from '../scripts/web-data.mjs';
-import {companyOf,liveryOf,trainArt} from '../web/art.js';
+import {companyOf,liveryOf,trainArt,windowsOf} from '../web/art.js';
 import {companies,liveries} from '../web/liveries.js';
 import {words} from '../web/words.js';
 import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
@@ -204,7 +204,9 @@ test('times, search and train kinds',()=>{
 
 test('every train is drawn with the vehicle and colours of its company',()=>{
   for(const [key,livery] of Object.entries(liveries)){
-    const art=trainArt(key);
+    const art=trainArt(key),windows=windowsOf(key);
+    // Every coach of a train has as many windows as the others.
+    assert.equal(new Set(windows).size,livery.glass?0:1,key+' '+windows);
     assert.match(art,/^<svg[\s\S]*<\/svg>$/,key);assert.doesNotMatch(art,/\sstyle=|undefined|NaN|<script|\son\w+=/,key);assert.ok(livery.name,key);
   }
   const used=new Set(['plain']);
