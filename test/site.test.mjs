@@ -29,6 +29,7 @@ import {encodeFormations,encodeOccupancy,periodStart,planFormations} from '../sc
 import {createLive,matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
 import {pathIndex,sample} from '../web/paths.js';
 import {createSlides} from '../web/slides.js';
+import {approach,compose,readArrival,sectorsOf} from '../web/waiting.js';
 import {alternatives,arrivals,calculate,clock,countdown,createStations,departures,greeting,groupOf,rankStations,runs,momentOf,offsetOf,searchRoute,searchable,searchStations,searchTrains,targetsFor,timeNow,towards,watchList} from '../web/trains.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -654,4 +655,24 @@ test('a journey becomes a calendar file',()=>{
   const file=calendar({id:'2027-01-13_5_1_IR15~0~6',day:'2027-01-13',departure:30600,arrival:34200},{title:'Zürich HB → Genève',place:'Zürich HB',notes:'08:30 Zürich HB, voie 4; IR15\n'+'Genève '.repeat(20)},new Date(0));
   assert.ok(file.startsWith('BEGIN:VCALENDAR\r\n')&&file.endsWith('END:VCALENDAR\r\n'));assert.match(file,/DTSTART:20270113T073000Z\r\nDTEND:20270113T083000Z/);assert.match(file,/voie 4\\; IR15\\nGen/);
   assert.ok(file.split('\r\n').every(line=>Buffer.byteLength(line)<=75));assert.doesNotMatch(file.replaceAll('\r\n',''),/\n/);
+});
+
+test('someone who waits knows how far the train is',()=>{
+  const index={stations:[['A',0,0,'',1],['B',100000,0,'',2],['C',300000,0,'',3]]},calls=[0,1000,1000,1,2000,2100,2,3100,3100],at=(stop,seconds)=>{const r=approach({calls,index},calls,stop,seconds);return [r.state,r.metres===undefined?null:Math.round(r.metres),r.stops,r.near?.join(),r.wait];};
+  // Not started, on its way, at the platform before, at mine, gone.
+  assert.deepEqual([at(6,500),at(6,1500),at(6,2050),at(6,2600),at(6,3100)],[['far',22860,1,'A,true',2600],['far',19050,1,'A,false',1600],['far',15240,0,'B,true',1050],['far',7620,0,'B,false',500],['gone',null,undefined,undefined,undefined]]);
+  assert.deepEqual([at(3,1500),at(3,2050),at(3,2100)],[['far',3810,0,'A,false',500],['here',0,0,'B,true',50],['gone',null,undefined,undefined,undefined]]);
+  assert.deepEqual([at(0,100)[0],at(0,900)[0],at(0,1000)[0]],['far','here','gone']);
+  const stop={track:'7',sectors:'-DCCBA',set:[2,1,64,2,2,0,2,3,0,2,4,0,2,5,0,2,6,32]};
+  assert.deepEqual([sectorsOf(stop,'7A-D'),sectorsOf(stop,'8'),sectorsOf(null,'7')],[['B','D'],[],[]]);
+});
+
+test('a shared arrival is read again, and nothing else',()=>{
+  const day='2027-01-13',one=day+'_5_1000_IR15~0~6',two=day+'_7_3500_S1~3~6';
+  assert.deepEqual(readArrival(one+'|'+two),[{key:day+'_5_1000_IR15',start:0,end:6},{key:day+'_7_3500_S1',start:3,end:6}]);
+  for(const bad of ['','x',one+'|',one.replace('~6','~5'),one.replace('~0~6','~6~0'),one.replace('IR15','<img src=x onerror=1>~'),Array(8).fill(one).join('|')])assert.equal(readArrival(bad),null,bad);
+  const index={stations:[['A',0,0,'',1],['B',0,0,'',2],['C',0,0,'',3],['D',0,0,'',4]]},first={day,offset:9,index,line:'IR15',calls:[0,1000,1000,1,2000,2100,2,3100,3100]},second={day,offset:9,index,line:'S1',calls:[0,3500,3500,3,3600,3600,1,4000,4000]};
+  const journey=compose(readArrival(one+'|'+two),[first,second],'2027-01-14');
+  assert.deepEqual([journey.from,journey.to,journey.changes,journey.arrival,journey.legs.map(leg=>leg.walk?'walk':leg.from+leg.to)],['A','B',1,4000-86400,['AC','walk','DB']]);
+  assert.equal(compose(readArrival(one),[{...first,calls:first.calls.slice(0,6)}],day),null);assert.equal(compose(readArrival(one),[null],day),null);
 });

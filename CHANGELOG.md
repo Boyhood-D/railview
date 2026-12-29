@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0
+
+- **“Où est mon train ?”** on the page of a train: one large screen for the platform, with the time left, the platform and its sectors, the distance and the stops before yours. The screen stays on.
+- **“Partager mon arrivée”** on a train or a journey: whoever opens the link sees the train move and the time of arrival, delays and changes included. The link only contains the trains and the stations.
+
 ## 0.23.3
 
 - Adding a favourite is a small event: the star turns as it fills, throws a few sparks, and the Favoris tab answers. Not when animations are reduced.
