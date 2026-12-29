@@ -31,13 +31,14 @@ export const dateOf=(day,seconds)=>new Date(Date.parse(day)+Math.floor(seconds/8
 
 export function createPages(app){
   // These lists are filled in place: an offer to undo a removal still holds them.
-  const stations=[],routes=[],saved=[],names=new Map();let recent=[];
+  const stations=[],routes=[],saved=[],names=new Map(),commute={home:'',work:''};let recent=[];
   function load(){
     const refill=(values,items)=>values.splice(0,Infinity,...items);
     refill(stations,unique(list('favourites',isText,v=>v),v=>v));
     refill(routes,unique(list('routes',isRoute,({from,to,label:l})=>({from,to,label:label(l)})),routeKey));
     refill(saved,unique(list('trains',t=>isText(t.line)&&Number.isInteger(t.number)&&isText(t.at)&&isText(t.to)&&Number.isInteger(t.time)&&t.time>=0&&t.time<172800,({line,number,at,to,time,label:l})=>({line,number,at,to,time,label:label(l)})),trainKey));
     recent=unique(list('recent',isRoute,({from,to})=>({from,to})),routeKey).slice(0,4);
+    const daily=stored('commute',{});for(const end of ['home','work'])commute[end]=isText(daily?.[end])?daily[end]:'';
     names.clear();for(const [k,v] of Object.entries(stored('labels',{})??{}).filter(([k,v])=>isText(k)&&isText(v)).slice(0,LIMIT))names.set(k,label(v));
   }
   load();
@@ -123,6 +124,10 @@ export function createPages(app){
     if(from&&to){recent=unique([{from,to},...recent],routeKey).slice(0,4);store('recent',recent);}
   }
   function choose(end,name){
+    if(end in commute){
+      // The same station at both ends would be no journey: the other one is asked for again.
+      const other=end==='home'?'work':'home';commute[end]=name;if(commute[other]===name)commute[other]='';store('commute',commute);return;
+    }
     const other=end==='from'?'to':'from';
     // Choosing the station of the other end turns the journey round.
     const swapped=route[other]===name?route[end]:route[other];
@@ -156,6 +161,28 @@ export function createPages(app){
     fill($('recent'),earlier,routeKey,r=>({signature:'',build:()=>button('',[make('i','sign'),make('span','text',[make('strong','',r.to),make('small','',say('depuis {0}',r.from))])],()=>{setRoute(r.from,r.to);app.routeChanged();})}));
   }
   // `what` is a route, a station or a train.
+  // The daily journey: out until noon, back after. One line on the start page, and nothing at all until both ends are known.
+  const daily=now=>{const out=now.seconds>=3*3600&&now.seconds<12*3600,{home,work}=commute;return home&&work?out?[home,work]:[work,home]:null;};
+  // Before the page has settled, the line only keeps its place.
+  function drawCommute(now,ready){
+    const ends=daily(now);$('commute-block').hidden=!ends;
+    if(!ends)return;
+    const answer=ready?ask(...ends,now,3,true):{waiting:true,list:[]},live=app.live(),
+      // A late train that has not left yet still counts, and a journey that works goes before a broken one.
+      near=[journeys.get($('commute').journey),...answer.list].filter(j=>j&&j.from===ends[0]&&j.to===ends[1]&&expect(j,live).departure>now.seconds+offsetOf(now.day,j.day)),
+      journey=near.find(j=>!expect(j,live).problem)??near[0],e=journey&&expect(journey,live),from=journey?now.seconds+offsetOf(now.day,journey.day):0;
+    text($('commute-title'),ends.join(' → '));
+    const platform=e?.trains[0].board.platform,late=e?.lateStart>0,bad=e?.problem==='cancelled'?say('Train supprimé'):e?.problem==='missed'?say('Changement manqué'):'';
+    text($('commute-text'),!journey?answer.waiting?app.problem()?say(app.problem()):say('Recherche des trajets…'):answer.failed?say('Horaires indisponibles.'):say('Aucun trajet dans les 12 heures.'):
+      bad||[journey.trains[0].train.line,platform?say('voie\u00a0{0}',platform):'',late?'+'+e.lateStart+'\u00a0min':''].filter(Boolean).join(', '));
+    $('commute-text').className=bad||late?'late':'';
+    text($('commute-time'),e?clock(e.departure):'');text($('commute-wait'),e?e.departure-from<60?say('maintenant'):countdown(e.departure-from):'');
+    $('commute').journey=journey?.id??null;
+  }
+  $('commute').addEventListener('click',()=>{
+    const id=$('commute').journey;if(id&&journeys.has(id)){app.open({name:'journey',key:id});return;}
+    const ends=daily(timeNow());if(ends){route.moment=null;route.mode='now';setRoute(...ends);app.open({name:'plan'});}
+  });
   function mark(element,on,what){
     const name=what==='route'?on?say('Retirer ce trajet des favoris'):say('Ajouter ce trajet aux favoris'):what==='station'?on?say('Retirer cette gare des favoris'):say('Ajouter cette gare aux favoris'):on?say('Retirer ce train des favoris'):say('Ajouter ce train aux favoris');
     element.setAttribute('aria-pressed',on);element.setAttribute('aria-label',name);
@@ -392,6 +419,13 @@ export function createPages(app){
     },
     journey:id=>journeys.get(id),train:key=>trains.get(key),keepTrain:train=>{trains.set(train.key,train);},
     drawPlan,drawJourney,drawFavourites,mark,
+    drawCommute,commute:()=>commute,
+    forgetCommute(){commute.home=commute.work='';store('commute',commute);},
+    // Where a guided journey stands, with what is known live.
+    progress(journey,now){
+      const e=expect(journey,app.live()),seconds=now.seconds+offsetOf(now.day,journey.day);
+      return {problem:e.problem,over:seconds>=e.arrival,step:stepNow(e.problem?{trains:e.trains.slice(0,e.trains.indexOf(e.stuck)),problem:''}:e,seconds)};
+    },
     leave(){editing=false;},
     // Another tab has changed the lists.
     reload(){editing=false;load();},
@@ -404,7 +438,8 @@ export function createPages(app){
     jobs(view,now){
       const jobs=[],soon=(train,time,every)=>{const wait=time-now.seconds-offsetOf(now.day,train.day);if(train.number&&wait<2*3600&&train.calls.at(-1)-offsetOf(now.day,train.day)>now.seconds)jobs.push({id:'t'+train.key,train,every});};
       const board=(name,every)=>{const place=app.place(name);if(place?.number)jobs.push({id:'s'+place.number,station:place.number,every,past:12});};
-      if(view.name==='journey')for(const leg of journeys.get(view.key)?.trains??[])soon(leg.train,leg.train.calls[leg.start+2],50);
+      if(view.name==='home'){const id=daily(now)&&$('commute').journey,first=journeys.get(id)?.trains[0];if(first)soon(first.train,first.train.calls[first.start+2],90);}
+      if(view.name==='journey')for(const leg of (view.journey??journeys.get(view.key))?.trains??[])soon(leg.train,leg.train.calls[leg.start+2],50);
       if(view.name==='plan'&&route.from&&route.to){
         if(!route.moment)board(route.from,90);
         for(const journey of listed.slice(0,3))for(const leg of journey.trains)soon(leg.train,leg.train.calls[leg.start+2],150);

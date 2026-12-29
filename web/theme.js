@@ -13,7 +13,7 @@
     if(document.startViewTransition&&document.documentElement.dataset.motion!=='reduced')document.startViewTransition(apply).ready.catch(()=>{});else apply();}};
   apply();
   // The other settings: only these values count, whatever the storage holds.
-  const choices={text:['normal','large','larger'],start:['home','plan','favourites'],margin:['0','3','6'],changes:['any','1','0'],awake:['off','on'],opening:['on','off'],motion:['unasked','full','reduced'],lang:['auto','fr','de','it','en']};
+  const choices={text:['normal','large','larger'],start:['home','plan','favourites'],margin:['0','3','6'],changes:['any','1','0'],awake:['off','on'],chime:['on','off'],opening:['on','off'],motion:['unasked','full','reduced'],lang:['auto','fr','de','it','en']};
   const settings=Object.fromEntries(Object.entries(choices).map(([name,values])=>[name,values[0]]));
 // What another tab has chosen since counts too, so this one never puts an old choice back.
   const recall=()=>{try{const kept=JSON.parse(localStorage.getItem('railview-settings'));for(const name in choices)if(choices[name].includes(kept?.[name]))settings[name]=kept[name];}catch{}};

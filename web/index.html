@@ -44,6 +44,7 @@
     <div id="recentre-block" class="cluster whole" hidden><button id="centre" class="tool" aria-pressed="false" aria-label="Centrer le train" title="Centrer le train" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3"/><circle class="heart" cx="12" cy="12" r="2.4"/></svg></button><button id="recentre" class="tool wide" hidden aria-label="Voir toute la Suisse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><span class="name" aria-hidden="true"><span>Toute la Suisse</span></span></button></div>
   </div>
   <p id="credits" class="credits"></p>
+  <div id="alight" class="alight" role="alert" inert><span>Préparez-vous à descendre</span><strong id="alight-at"></strong><b id="alight-when"></b><p id="alight-next"></p><button id="alight-close">Compris</button></div>
   <div id="toast" class="toast"><span id="toast-text" role="status"></span><button id="undo" class="undo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-4"/></svg>Annuler</button></div>
   <aside id="panel" class="panel" aria-label="Recherche et informations">
     <i id="back" class="back"></i>
@@ -56,6 +57,7 @@
     <div id="scroller" class="scroller">
       <section id="home" class="view">
         <p id="summary" class="summary"><strong id="total"></strong><span id="summary-text"></span><button id="summary-late" class="late-chip" aria-expanded="false" aria-controls="delayed-block" hidden></button></p>
+        <div id="commute-block" class="rows" hidden><button id="commute"><span class="text"><strong id="commute-title"></strong><small id="commute-text"></small></span><span class="due"><b id="commute-wait"></b><small id="commute-time"></small></span></button></div>
         <div id="delayed-block" hidden><h2>Trains en retard</h2><ul id="delayed" class="rows"></ul><button id="delayed-all" class="text-button" aria-expanded="false" hidden>Tout voir</button><p id="delayed-note" class="note"></p></div>
         <div id="motion-offer" class="offer" hidden><p>Votre appareil demande moins d’animations. Voulez-vous les réduire ici aussi ?</p><button id="motion-less" class="text-button">Les réduire</button><button id="motion-keep" class="text-button">Non merci</button></div>
         <div id="filters-block"><h2>Afficher sur la carte</h2><div id="filters" class="segments" role="group" aria-label="Trains affichés"></div></div>
@@ -118,6 +120,7 @@
         <header class="head"><button class="icon" data-back aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="journey-title" class="long-title" tabindex="-1"></h2><button id="journey-keep" class="icon" aria-label="Ajouter ce trajet aux favoris" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.7-5 2.7 1.1-5.5L4 9.7 9.6 9z"/></svg></button><button class="icon" data-share aria-label="Partager ce trajet"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="send" d="M12 15V4m-4 4 4-4 4 4M6 12v7h12v-7"/><path class="check" pathLength="1" d="M5 12.5l4.6 4.6L19 7.6"/></svg></button></header>
         <div class="overview ink"><strong id="journey-times"></strong><span id="journey-about"></span><b id="journey-now" hidden></b><div id="journey-shape" aria-hidden="true"></div></div>
         <p id="journey-status" class="freshness"></p>
+        <button id="guide" class="main-action" aria-pressed="false">Me prévenir avant de descendre</button>
         <div id="rescue-block" hidden><h2 id="rescue-title"></h2><ul id="rescue" class="rows journeys"></ul></div>
         <ol id="legs" class="legs"></ol>
       </section>
@@ -143,9 +146,13 @@
         <h3>Affichage</h3>
         <div class="group"><div class="setting"><h4>Langue</h4><div class="segments" role="group" aria-label="Langue"><button data-language="fr" lang="fr" aria-label="Français">FR</button><button data-language="de" lang="de" aria-label="Deutsch">DE</button><button data-language="it" lang="it" aria-label="Italiano">IT</button><button data-language="en" lang="en" aria-label="English">EN</button></div></div><div class="setting"><h4>Apparence</h4><div class="segments" role="group" aria-label="Apparence"><button data-theme-choice="auto">Automatique</button><button data-theme-choice="light">Clair</button><button data-theme-choice="dark">Sombre</button></div></div><div class="setting"><h4>Taille du texte</h4><div class="segments" role="group" aria-label="Taille du texte" data-setting="text"><button data-value="normal">Normale</button><button data-value="large">Grande</button><button data-value="larger">Très grande</button></div></div><div class="setting"><h4>Page d’ouverture</h4><div class="segments" role="group" aria-label="Page d’ouverture" data-setting="start"><button data-value="home">Carte</button><button data-value="plan">Trajet</button><button data-value="favourites">Favoris</button></div></div>
           <div class="switches"><button role="switch" aria-checked="true" data-switch="opening"><span>Animation d’ouverture</span><i></i></button><button id="reduce" role="switch" aria-checked="false"><span>Réduire les animations</span><i></i></button></div></div>
+        <h3>Mon trajet du quotidien</h3>
+        <div class="ends daily"><button id="commute-home-button"><span>Domicile</span><strong id="commute-home" class="blank">Choisir une gare</strong></button><button id="commute-work-button"><span>Travail</span><strong id="commute-work" class="blank">Choisir une gare</strong></button></div>
+        <button id="commute-forget" class="text-button" hidden>Effacer</button>
+        <p class="note first">Le prochain départ s’affiche sur la page d’accueil : l’aller jusqu’à midi, le retour ensuite.</p>
         <h3>Trajets</h3>
         <div class="group"><div class="setting"><h4>Temps pour changer de train</h4><div class="segments" role="group" aria-label="Temps pour changer de train" data-setting="margin"><button data-value="0">Normal</button><button data-value="3">+3 min</button><button data-value="6">+6 min</button></div></div><div class="setting"><h4>Changements dans un trajet</h4><div class="segments" role="group" aria-label="Changements dans un trajet" data-setting="changes"><button data-value="any">Sans limite</button><button data-value="1">1 au plus</button><button data-value="0">Direct</button></div></div>
-          <div class="switches"><button id="awake" role="switch" aria-checked="false" data-switch="awake"><span>Garder l’écran allumé pendant le suivi d’un train</span><i></i></button></div></div>
+          <div class="switches"><button id="awake" role="switch" aria-checked="false" data-switch="awake"><span>Garder l’écran allumé pendant le suivi d’un train</span><i></i></button><button role="switch" aria-checked="true" data-switch="chime"><span>Son avant de descendre</span><i></i></button></div></div>
         <div class="zoom-row"><button id="option-zoom-out">Éloigner</button><button id="option-zoom-in">Rapprocher</button></div>
         <p class="note">Site personnel et indépendant, sans lien avec la Confédération, les CFF ou une autre compagnie.</p>
         <p class="note">Voies : Office fédéral des transports. Frontières et images : swisstopo. Horaires et affluence : Plateforme open data mobilité suisse. Retards : transport.opendata.ch. Composition des trains : CFF (data.sbb.ch).</p>
@@ -154,7 +161,7 @@
         <p class="note">Sans compte, sans publicité et sans traceur. Votre position, vos favoris, vos trajets récents et vos réglages restent sur votre appareil. Pour connaître les retards, l’application demande à transport.opendata.ch les gares et les trains affichés, dont vos favoris quand vous les ouvrez ; si vous utilisez votre position, c’est la gare la plus proche. Les images satellite viennent de swisstopo.</p>
         <button id="erase" class="quiet danger">Effacer mes données</button>
         <p class="note">Retire de cet appareil les favoris, les trajets récents et les réglages.</p>
-        <p class="note version">RailView 0.17.5, <time datetime="2026-12-29">29 décembre 2026</time></p>
+        <p class="note version">RailView 0.18.0, <time datetime="2026-12-29">29 décembre 2026</time></p>
       </section>
     </div>
     <i id="shade" class="shade-foot"></i>
