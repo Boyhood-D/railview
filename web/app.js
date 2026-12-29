@@ -7,6 +7,7 @@ import {createLive} from './live.js';
 import {crowdOf,unitsOf} from './formation.js';
 import {drawCoaches,loads} from './coaches.js';
 import {language,many,say,setLanguage} from './lang.js';
+import {createAlerts,tell} from './alerts.js';
 import {describe} from './journeys.js';
 import {createPages,dateOf,shortDay} from './pages.js';
 import {createMap} from './map.js';
@@ -50,6 +51,7 @@ const map=createMap({
 });
 const sheet=createSheet({onChange:free=>map.setFree(free)});
 const live=createLive({sessions:()=>sessions,wanted:liveJobs,onChange:()=>refresh()});
+const alerts=createAlerts({onChange:()=>refresh()});
 // A row drawn again under a finger would lose the tap: news waits until the finger is up.
 let pressing=false,waiting=false,postponed=0,later=0;
 function refresh(){
@@ -62,7 +64,7 @@ addEventListener('pointerdown',({button})=>{if(!button)pressing=true;},{capture:
 // A context menu can keep the end of the press for itself.
 for(const type of ['pointerup','pointercancel','contextmenu'])addEventListener(type,()=>setTimeout(()=>{pressing=false;if(waiting){waiting=false;update();}}),{capture:true,passive:true});
 const settings=window.railviewSettings;
-const pages=createPages({problem:()=>problem,rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,sessions:()=>sessions,longSessions,place:name=>byName.get(name),editions:()=>editions,
+const pages=createPages({problem:()=>problem,rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,alerts,drawAlerts,sessions:()=>sessions,longSessions,place:name=>byName.get(name),editions:()=>editions,
   loadSessions:(targets,used)=>loadSessions(targets,used),loadNumber,openRules(){
     open({name:'options'});view.rules=true;if(sheet.stop()!=='side')sheet.set('full');
     document.querySelector('[data-setting=changes]').closest('.setting').scrollIntoView({block:'center'});
@@ -403,6 +405,19 @@ function longSessions(now){
   for(const session of entry.sessions??[])session.offset=offsetOf(now.day,session.day);
   return {sessions:entry.sessions??sessions,loading:!entry.sessions&&!entry.failed};
 }
+// Official disruptions of the open page, each one once. A long text opens with a tap.
+function drawAlerts(id,found,most=3){
+  alerts.need();
+  const items=[...new Map(found.map(item=>[item.alert.id,item])).values()].slice(0,most);
+  fill($(id),items.length?[...items,{time:alerts.time()}]:[],({alert,time})=>alert?.id??'time',({alert,line='',time})=>{
+    if(!alert)return {signature:time,build:()=>make('p','alert-time',say('Informations officielles de {0}',clock(timeNow(new Date(time*1000)).seconds)))};
+    return {signature:line,build:()=>{
+      const [first,rest]=tell(alert),head=[make('i','alert-sign','!'),make('span','',[...(line?[pill(line),' ']:[]),first])];
+      if(!rest)return make('div','alert',head);
+      const more=make('details','alert',make('summary','',head));more.append(make('p','',rest));return more;
+    }};
+  });
+}
 // The board of the open station: how many rows are shown, and where the visitor wants to go.
 let board={name:'',size:40,toward:''};
 function drawStation(now){
@@ -418,6 +433,7 @@ function drawStation(now){
   pages.mark($('favourite'),pages.isStation(name),'station');
   const known=list.filter(d=>d.live).length;
   text($('station-status'),known?many('Retards en direct pour {0} départ sur {1}.','Retards en direct pour {0} départs sur {1}.',known,list.length):say('Horaire prévu'));
+  drawAlerts('station-alerts',alerts.station(byName.get(name)?.number).map(alert=>({alert})));
   fill($('departures'),list.slice(0,board.size),d=>d.key,d=>departureRow(d,now,name));
   $('more-departures').hidden=list.length<=board.size;
   $('no-departures').hidden=list.length>0;text($('no-departures'),board.toward&&!loading?say('Aucun train direct vers « {0} » prochainement. L’onglet Trajet trouve aussi les changements.',board.toward):loading?say('Chargement des horaires…'):say('Aucun départ prévu dans les prochaines heures.'));
@@ -513,6 +529,7 @@ function drawTrain(now){
   $('train-status').className='freshness '+(known?.cancelled||late>0?'late':known?'good':'');
   text($('train-status'),known?.cancelled?say('En direct : ce train est supprimé.'):known?(late>0?say('En direct : {0} min de retard',late):say('En direct : à l’heure'))+(known.load?', '+say('affluence {0} en 2e classe',loads(known.load)):'')+'.':
     over?say('Ce train est arrivé.'):!running&&!early?say('Ce train est hors de Suisse.'):say('Horaire prévu, pas de donnée en direct pour l’instant.'));
+  drawAlerts('train-alerts',alerts.train(train).map(alert=>({alert})));
   $('follow').hidden=!running;drawFollow();
   // Stops already served are folded, so the current one is at hand.
   const fold=earlier||over||pos<9?0:pos-3,rows=fold?['earlier']:[];for(let i=fold;i<calls.length;i+=3)rows.push(i);

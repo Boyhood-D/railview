@@ -1,0 +1,38 @@
+name: Read the disruptions
+on:
+  schedule:
+    - cron: '3-59/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: alerts
+  cancel-in-progress: true
+jobs:
+  read:
+    if: github.repository == 'Boyhood-D/railview' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Keep what the page can show
+        env:
+          KEYAPI: ${{ secrets.KEYAPI }}
+        run: mkdir "$RUNNER_TEMP/live" && node scripts/alerts.mjs "$RUNNER_TEMP/live/alerts.json"
+      - name: Replace the file of the branch "live"
+        # One commit without history: the branch never grows. The website itself is not published again.
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/live"
+          git init -q -b live
+          git add alerts.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Disruptions'
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -qf "https://github.com/$GITHUB_REPOSITORY.git" live

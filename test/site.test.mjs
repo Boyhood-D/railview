@@ -7,6 +7,8 @@ import {join} from 'node:path';
 import {after,before,test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {gunzipSync} from 'node:zlib';
+import {compact,stationOf} from '../scripts/alerts.mjs';
+import {readAlerts,tell} from '../web/alerts.js';
 import {compactServices,editionDays,operatingDays} from '../scripts/compact-services.mjs';
 import {parseRow} from '../scripts/gtfs.mjs';
 import {site} from '../scripts/serve.mjs';
@@ -530,4 +532,25 @@ test('every text exists in the four languages',()=>{
   const names=[...Object.values(liveries).map(l=>l.name),...Object.values(companies).map(c=>c.name)];
   assert.deepEqual(names.filter(name=>/^(Automotrice|Chemins|Rame|Train|Tram|Voitures|Petit)\b|, (train|voitures)|étage/.test(name)&&!/^Tramlink/.test(name)&&!rows.has(name)),[]);
   const known=new Set([...used,...names]);assert.deepEqual([...rows.keys()].filter(text=>!known.has(text)&&text!=='RailView : carte des trains en Suisse'),[],'no longer used');
+});
+
+test('disruptions keep the trains and the stations they name, in four languages',()=>{
+  const say=(de,fr)=>({translation:[{language:'de',text:de},{language:'fr',text:fr}]}),trip=(number,agencyId='11',startDate='20270113')=>({agencyId,trip:{originalTripId:'ch:1:sjyid:100001:'+number+'-001',startDate}});
+  const now=Date.parse('2027-01-13T12:00:00Z')/1000,entity=(alert,over={})=>({alert:{activePeriod:[{start:String(now-60),end:String(now+3600)}],cause:'TECHNICAL_PROBLEM',...alert,...over}});
+  const feed={header:{timestamp:String(now)},entity:[
+    entity({informedEntity:[trip(779),{agencyId:'11',stopId:'ch:1:sloid:3000:4:7'},{agencyId:'nobody',stopId:'8501000'}],headerText:say('Unterbruch <b>A</b> &amp; B','Interruption A & B'),descriptionText:say('Der <a href="x">Link</a>.','Le lien.')}),
+    entity({informedEntity:[trip(781)],headerText:say('Unterbruch <b>A</b> &amp; B','Interruption A & B'),descriptionText:say('Der <a href="x">Link</a>.','Le lien.')}),
+    entity({informedEntity:[trip(1)],headerText:say('Information','Information'),descriptionText:say('Voll','Com<scr<b>ipt>plet &amp;lt;')},{cause:'CONSTRUCTION'}),
+    entity({informedEntity:[trip(2)],headerText:say('Alt','Vieux'),descriptionText:say('Alt','Vieux')},{activePeriod:[{start:'1',end:String(now-1)}]}),
+    entity({informedEntity:[{agencyId:'801',routeId:'96-300-4',stopId:'ch:1:sloid:3000'}],headerText:say('Bus','Bus'),descriptionText:say('Bus','Bus')}),{},{alert:{}}]};
+  const {time,alerts}=compact(feed,now);
+  assert.equal(time,now);assert.equal(alerts.length,2);
+  assert.deepEqual([alerts[0].trains,alerts[0].stations,alerts[0].title[0],alerts[0].title[2],alerts[0].text[1]],[['11:779:2027-01-13','11:781:2027-01-13'],[8503000],'Interruption A & B','Unterbruch A & B','Der Link.']);
+  assert.deepEqual([alerts[1].title,alerts[1].works],[null,true]);
+  assert.deepEqual([stationOf('8503000:0:7'),stationOf('ch:1:sloid:82929'),stationOf('Parent8503000'),stationOf(null)],[8503000,8582929,0,0]);
+  // The page believes nothing that does not have the right form.
+  const read=readAlerts({time:now,alerts:[...alerts,null,{},{text:['a'],start:1,end:2,trains:['x']},{...alerts[0],trains:7,stations:[1.5,'x']}]});
+  assert.equal(read.trains.get('11:779:2027-01-13').length,1);assert.equal(read.stations.get(8503000).length,1);assert.equal(read.trains.size,3);assert.equal(readAlerts('no').trains.size,0);
+  assert.deepEqual(tell(alerts[0],0),['Interruption A & B','Le lien.']);assert.deepEqual(tell(alerts[1],0),['Comscriptplet &lt;','']);
+  const long={title:null,text:Array(4).fill('Une première phrase assez longue pour compter. '+'Encore des mots qui suivent. '.repeat(8))};assert.match(tell(long,0)[0],/[.…]$/);assert.ok(tell(long,0)[0].length<=141);
 });
