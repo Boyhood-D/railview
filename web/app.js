@@ -2,7 +2,7 @@ import {$,button,enter,fill,heading,fromPlace,make,pill,store,stored,text} from 
 import {createBorder,inside,mercator} from './geo.js';
 import {decodeNetwork,decodeTrips,keepOnly,loadFile,loadManifest,renewManifest} from './data.js';
 import {pathIndex} from './paths.js';
-import {alternatives,calculate,clock,countdown,createStations,departures,greeting,groupOf,keyOf,offsetOf,rankStations,runs,searchStations,searchTrains,targetsFor,timeNow,watchList} from './trains.js';
+import {alternatives,calculate,clock,countdown,createStations,departures,greeting,groupOf,keyOf,offsetOf,rankStations,runs,searchRoute,searchStations,searchTrains,targetsFor,timeNow,towards,watchList} from './trains.js';
 import {createLive} from './live.js';
 import {crowdOf,unitsOf} from './formation.js';
 import {drawCoaches} from './coaches.js';
@@ -32,7 +32,7 @@ document.addEventListener('click',({target})=>{tapped=target.closest?.('button')
 // On a wide screen a train or a journey opens beside the list it comes from, which stays in the first panel.
 const wide=matchMedia('(min-width:1240px) and (min-height:560px)'),details=['train','journey'];
 let left=null,closing=0;
-const main=()=>left??view,shown=name=>[view,left].find(v=>v?.name===name),same=(a,b)=>a.name===b.name&&a.key===b.key&&a.station===b.station;
+const main=()=>left??view,shown=name=>[view,left].find(v=>v?.name===name),same=(a,b)=>a.name===b.name&&a.key===b.key&&a.station===b.station&&a.pick===b.pick;
 // Where the reader was in each step of the history.
 const visits=[];
 // After a reload, the browser still knows the step the visitor was on.
@@ -46,7 +46,6 @@ const map=createMap({
     const comes=moved&&$('recentre').hidden;
     $('recentre').hidden=!moved;followed=follow;drawFollow();
     if(comes&&$('centre').hidden&&!opening())sayName($('recentre'));
-    clearTimeout(map?.pause);if(map)map.pause=setTimeout(()=>{if(shown('home'))drawHome();},250);
   }
 });
 const sheet=createSheet({onChange:free=>map.setFree(free)});
@@ -86,8 +85,8 @@ function hashOf(target){
   if(target.name==='station')return '#gare='+encodeURIComponent(target.station);
   if(target.name==='favourites')return '#favoris';
   if(target.name==='plan'||target.name==='journey'){
-    const {from,to}=target.name==='plan'?pages.route():pages.journey(target.key)??{};
-    return from&&to?'#trajet='+encodeURIComponent(from+'|'+to):'#trajet';
+    const {from,to}=target.name==='plan'?pages.route():pages.journey(target.key)??{},when=pages.whenOf(target.name==='plan'?null:target.key);
+    return from&&to?'#trajet='+encodeURIComponent([from,to,...(when?[when]:[])].join('|')):'#trajet';
   }
   if(target.name==='train'){
     const train=target.train??findTrip(target.key);
@@ -98,11 +97,15 @@ function hashOf(target){
 // What was typed at each step, so the browser's own buttons find it again.
 const typed=[];
 const noteTyped=()=>{typed[depth]=main().name==='search'?$('search').value:undefined;};
+// The station that Trajet took by itself: another one may take its place.
+let started='';
 function open(target,{replace=false}={}){
   if(target.name==='train')target.train=findTrip(target.key);
   if(target.name==='train'&&!target.train)return;
   if(target.name==='journey'&&!pages.journey(target.key))return;
   if(same(target,view))return;
+  // From a station, a journey starts there.
+  if(target.name==='plan'&&!pages.route().to&&[started,''].includes(pages.route().from)){const near=shown('station')?.station??view.at;if(byName.has(near))pages.setRoute(started=near,'');}
   // From the list on the left, another train takes the place of the one on the right.
   const next=left&&details.includes(target.name)&&view.name===target.name&&tapped&&$('panel').contains(tapped);if(next)replace=true;
   if(details.includes(target.name)){
@@ -280,8 +283,8 @@ function fromHash(){
   if(kind==='gare'&&byName.has(value))land({name:'station',station:value});
   else if(kind==='favoris')land({name:'favourites'});
   else if(kind==='trajet'){
-    const [from,to]=value.split('|').map(name=>byName.has(name)?name:'');
-    if(from&&to&&from!==to)pages.setRoute(from,to);else if(value)toast('Une gare de ce trajet est introuvable.');
+    const [start,end,when]=value.split('|'),[from,to]=[start,end].map(name=>byName.has(name)?name:'');
+    if(from&&to&&from!==to){pages.setRoute(from,to);pages.setWhen(when);}else if(value)toast('Une gare de ce trajet est introuvable.');
     land({name:'plan'});
   }
   else if(kind==='train'){
@@ -305,10 +308,17 @@ function trainRow(train){
     make('span','text',[make('strong','',train.destination),make('small','',(train.atPlatform?'À quai à ':'Prochain arrêt ')+train.next)]),
     make('span','delay '+(late>0?'late':'good'),late>0?'+'+late+'\u00a0min':train.live?'à l’heure':'')],()=>open({name:'train',key:train.key}))};
 }
+// The start is chosen: when the end is still missing, its search follows at once.
+function picked(name){
+  const {pick}=main();pages.choose(pick,name);
+  if(pick==='from'&&!pages.route().to){open({name:'search',pick:'to'},{replace:true});$('search').value='';$('search').focus({preventScroll:true});soften('results',drawResults);return;}
+  $('search').blur();leave();
+}
 function stationRow(place){
   return {signature:'',build:()=>button('',[make('i','sign'),make('span','text',make('strong','',place.name))],()=>{
     // While a journey is prepared, a station fills one of its ends.
-    if(main().pick){pages.choose(main().pick,place.name);$('search').blur();leave();}
+    if(place.route){pages.setRoute(...place.route);pages.setWhen();open({name:'plan'});}
+    else if(main().pick)picked(place.name);
     else open({name:'station',station:place.name});
   })};
 }
@@ -341,8 +351,6 @@ function drawHome(){
   fill($('delayed'),allLate?delayed:delayed.slice(0,5),t=>t.key,trainRow);
   $('delayed-all').hidden=delayed.length<6;text($('delayed-all'),allLate?'Réduire':'Voir les '+delayed.length+' retards');
   text($('delayed-note'),known?'Retards connus en direct pour '+known+(known>1?' trains':' train')+' sur '+trains.filter(t=>filter==='all'||t.group===filter).length+'.':'');
-  const near=map.placesInView(4);$('nearby-block').hidden=!near.length;
-  fill($('nearby'),near,p=>p.name,stationRow);
 }
 // The first number counts up while the trains appear on the map.
 let rolling=0,rolled=false,rollTo=0;
@@ -357,8 +365,14 @@ function roll(element,value){
   };
   rolling=requestAnimationFrame(step);
 }
+// Two stations in one question are a journey.
+function withRoute(query,stations){
+  const route=main().pick||stations.length?null:searchRoute(places,query);
+  return route?[{name:route.join(' → '),route}]:stations;
+}
 function drawResults(){
-  const query=$('search').value.trim(),stations=query?searchStations(places,query):[...new Set([...pages.stations().map(name=>byName.get(name)).filter(Boolean),...map.placesInView(4),...(main().pick?places.slice(0,8):[])])].slice(0,main().pick?10:6),found=main().pick?[]:query?searchTrains(trains,query):searchTrains(map.trainsInView(),'');
+  const query=$('search').value.trim(),stations=query?withRoute(query,searchStations(places,query)):[...new Set([...pages.stations().map(name=>byName.get(name)).filter(Boolean),...map.placesInView(4),...(main().pick?places.slice(0,8):[])])].slice(0,main().pick?10:6),found=main().pick?[]:query?searchTrains(trains,query):searchTrains(map.trainsInView(),'');
+  text($('found-stations-title'),stations[0]?.route?'Trajet':'Gares');
   $('found-stations-block').hidden=!stations.length;fill($('found-stations'),stations,p=>p.name,stationRow);
   $('found-trains-block').hidden=!found.length;
   text($('found-trains-title'),query?'Trains':'Trains sur la carte');
@@ -381,21 +395,29 @@ function longSessions(now){
   for(const session of entry.sessions??[])session.offset=offsetOf(now.day,session.day);
   return {sessions:entry.sessions??sessions,loading:!entry.sessions&&!entry.failed};
 }
+// The board of the open station: how many rows are shown, and where the visitor wants to go.
+let board={name:'',size:40,toward:''};
 function drawStation(now){
-  const name=shown('station').station;let list=departures(sessions,now,name,live.values);
+  const name=shown('station').station;
+  if(board.name!==name){board={name,size:40,toward:''};$('toward').value='';}
+  const every={limit:1000};let list=departures(sessions,now,name,live.values,every);const busy=list.length>12;
   // At night the first trains of the morning are more useful than an empty list.
-  let loading=false;if(list.length<4){const more=longSessions(now);loading=more.loading;list=departures(more.sessions,now,name,live.values,{limit:4,ahead:6*3600});}
+  let loading=false;if(list.length<4){const more=longSessions(now);loading=more.loading;list=departures(more.sessions,now,name,live.values,{limit:board.toward?1000:4,ahead:6*3600});}
+  // The first row is the train that really leaves next.
+  list.sort((a,b)=>a.expected-b.expected||a.time-b.time);
+  $('toward-field').hidden=!busy&&!board.toward;if(board.toward)list=towards(list,board.toward);
   heading($('station-name'),name);
   pages.mark($('favourite'),pages.isStation(name),'cette gare');
   const known=list.filter(d=>d.live).length;
   text($('station-status'),known?'Retards en direct pour '+known+' départ'+(known>1?'s':'')+' sur '+list.length+'.':'Horaire prévu');
-  fill($('departures'),list,d=>d.key,d=>departureRow(d,now,name));
-  $('no-departures').hidden=list.length>0;text($('no-departures'),loading?'Chargement des horaires…':'Aucun départ prévu dans les prochaines heures.');
+  fill($('departures'),list.slice(0,board.size),d=>d.key,d=>departureRow(d,now,name));
+  $('more-departures').hidden=list.length<=board.size;
+  $('no-departures').hidden=list.length>0;text($('no-departures'),board.toward&&!loading?'Aucun train direct vers «\u00a0'+board.toward+'\u00a0» prochainement. L’onglet Trajet trouve aussi les changements.':loading?'Chargement des horaires…':'Aucun départ prévu dans les prochaines heures.');
 }
 function departureRow(d,now,at){
     const late=Math.round((d.expected-d.time)/60),wait=countdown(d.expected-now.seconds),platform=d.platform?'Voie '+d.platform:'',cancelled=d.live?.cancelled,busy=d.live?.load===3?'forte affluence':'';
-    return {signature:[late,wait,platform,Boolean(d.live),cancelled,busy].join(),build:()=>Object.assign(button(groupOf(d.line)+'-kind'+(cancelled?' cancelled':''),[pill(d.line),
-      make('span','text',[make('strong','',d.destination),make('small',d.changed?'late':'',cancelled?'Supprimé':[...(platform?[make('span','track',platform+(d.changed?', changée':''))]:[]),busy])]),
+    return {signature:[late,wait,platform,Boolean(d.live),cancelled,busy,d.stop,d.arrival].join(),build:()=>Object.assign(button(groupOf(d.line)+'-kind'+(cancelled?' cancelled':''),[pill(d.line),
+      make('span','text',[make('strong','',d.destination),make('small',d.changed||cancelled?'late':'',cancelled?'Supprimé':[...(platform?[make('span','track'+(d.changed?' late':''),platform+(d.changed?', changée':''))]:[]),[d.stop?d.stop+' à '+clock(d.arrival):'',busy].filter(Boolean).join(', ')])]),
       make('span','due',[make('b',late>0?'':d.live?'good':'',cancelled?'':wait),make('small','',late>0&&!cancelled?[make('time','old',clock(d.time)),make('time','late',clock(d.expected))]:make('time','',clock(d.time)))])],()=>open({name:'train',key:d.key,at})),{page:d.key})};
 }
 function drawPortrait(train){
@@ -457,7 +479,7 @@ function drawTrain(now){
   if(running)lastTrain=running;
   const known=live.values.get(train.key),times=known?.calls??train.calls,{calls,index}=train,seconds=now.seconds+offsetOf(now.day,train.day);
   let pos=0;while(pos+3<times.length&&times[pos+2]<=seconds)pos+=3;
-  const early=seconds<times[2]&&pos===0,over=seconds>=times.at(-1),board=boardOf(train),here=early?board:pos,stop=index.stations[calls[here]],atPlatform=!early&&seconds>=times[pos+1];
+  const early=seconds<times[2]&&pos===0,over=seconds>=times.at(-1),boardAt=boardOf(train),here=early?boardAt:pos,stop=index.stations[calls[here]],atPlatform=!early&&seconds>=times[pos+1];
   $('train').style.setProperty('--track',`var(--${groupOf(train.line)})`);$('train').style.setProperty('--deep',`var(--${groupOf(train.line)}-deep)`);
   ride(Boolean(running)&&!atPlatform&&!early&&!over&&!known?.cancelled);
   text($('train-line'),train.line);$('train-line').className='pill '+groupOf(train.line);
@@ -473,13 +495,13 @@ function drawTrain(now){
   const share=over||early||atPlatform||!pos?Number(!early):Math.max(0,Math.min(1,(seconds-times[pos-1])/(times[pos+1]-times[pos-1]))),leg=$('leg'),mark=train.key+pos+atPlatform;
   leg.classList.toggle('gliding',leg.mark===mark);leg.mark=mark;leg.firstChild.style.transform=`translateX(${(share-1)*100}%)`;
   const late=gone?0:Math.round((times[here+2]-calls[here+2])/60);
-  turn($('next-wait'),gone?'':over?clock(times.at(-2)):countdown(time-seconds),train.key);
+  turn($('next-wait'),gone?'':over?clock(times.at(-2)):countdown(time-seconds),train.key);$('next-wait').classList.toggle('word',!gone&&!over&&time-seconds<60);
   const planned=early||(atPlatform&&pos+3<times.length)?calls[here+2]:calls[pos+1],told=gone||over?'':(late>0?clock(planned)+'|':'')+(atPlatform?'Départ ':'')+clock(time);
   if($('next-time').told!==told){$('next-time').told=told;$('next-time').replaceChildren(...(gone||over?[]:[...(late>0?[make('s','',clock(planned))]:[]),(atPlatform?'Départ ':'')+clock(time)]));}
   count($('next-late'),'+'+late+'\u00a0min',$('next-late').hidden||$('next-late').key!==train.key);$('next-late').key=train.key;$('next-late').hidden=!(late>0);
   drawOthers(now,train,stop[0],gone||(late>=10&&!over));
   // The crowding is the one of the section under way, or of the one that starts where the visitor gets on.
-  drawFormation(train,index.stations[calls[board]][0]===view.at&&board>=pos?board:atPlatform||early?pos:Math.max(0,pos-3));
+  drawFormation(train,index.stations[calls[boardAt]][0]===view.at&&boardAt>=pos?boardAt:atPlatform||early?pos:Math.max(0,pos-3));
   $('train-status').className='freshness '+(known?.cancelled||late>0?'late':known?'good':'');
   text($('train-status'),known?.cancelled?'En direct\u00a0: ce train est supprimé.':known?'En direct\u00a0: '+(late>0?late+'\u00a0min de retard':'à l’heure')+(known.load?', affluence '+['','faible','moyenne','forte'][known.load]+' en 2e classe.':'.'):
     over?'Ce train est arrivé.':!running&&!early?'Ce train est hors de Suisse.':'Horaire prévu, pas de donnée en direct pour l’instant.');
@@ -488,7 +510,7 @@ function drawTrain(now){
   const fold=earlier||over||pos<9?0:pos-3,rows=fold?['earlier']:[];for(let i=fold;i<calls.length;i+=3)rows.push(i);
   fill($('stops'),rows,i=>i,i=>{
     if(i==='earlier')return {signature:String(fold),build:()=>button('earlier',make('span','','Voir les '+fold/3+' arrêts précédents'),()=>{earlier=true;update(false);})};
-    const name=index.stations[calls[i]][0],at=i+1+(i===0),delay=Math.round((times[at]-calls[at])/60),past=over||i<pos,now=!over&&i===pos;
+    const name=index.stations[calls[i]][0],at=i+1+(i===0||i===boardAt&&i+3<calls.length),delay=Math.round((times[at]-calls[at])/60),past=over||i<pos,now=!over&&i===pos;
     const usual=index.stations[calls[i]][3],track=known?.platforms?.[name]||usual,changed=Boolean(track&&usual&&track!==usual);
     return {signature:[delay,past,now,track].join(),build:()=>{
       const label=make('span','',name);if(track&&!past)label.append(make('small',changed?'late':'',' voie '+track+(changed?', changée':'')));
@@ -704,6 +726,8 @@ async function openPage(ready){
     const width=drawing.offsetWidth,x=target.left+target.width/2-drawing.offsetLeft-width/2,y=target.top+target.width*drawing.offsetHeight/width/2-drawing.offsetTop-drawing.offsetHeight/2;
     for(const sheet of drawing.children)sheet.animate([{transform:getComputedStyle(sheet).transform},{transform:`translate(${x}px,${y}px) scale(${target.width/width})`}],{duration:980,easing:'cubic-bezier(.65,0,.2,1)',fill:'forwards'});
   }else intro.classList.add('plain');
+  // The lights have faded: they would still be painted at each frame while the map comes.
+  setTimeout(()=>intro.querySelector('.runs')?.remove(),520);
   setTimeout(()=>intro.remove(),1350);
 }
 async function start(){
@@ -795,8 +819,12 @@ field.addEventListener('touchend',event=>{
   seek();
 },{passive:false});
 $('search').addEventListener('input',()=>{results=50;seek();$('scroller').scrollTop=0;soften('results',drawResults);});
-$('search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(!$('search').value.trim())return;$('results').querySelector('.rows button')?.click();if(view.name!=='plan')$('search').blur();}});
+$('search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(!$('search').value.trim())return;$('results').querySelector('.rows button')?.click();if(view.name!=='plan'&&!view.pick)$('search').blur();}});
 $('leave-search').addEventListener('click',()=>{$('search').blur();leave();});
+$('toward').addEventListener('focus',()=>{if(!['side','full'].includes(sheet.stop()))sheet.set('full');});
+$('toward').addEventListener('input',()=>{board.toward=$('toward').value.trim();board.size=40;soften('station',()=>drawStation(timeNow()));});
+$('toward').addEventListener('keydown',event=>{if(event.key==='Enter')$('toward').blur();});
+$('more-departures').addEventListener('click',()=>{board.size+=40;soften('station',()=>drawStation(timeNow()));});
 $('more').addEventListener('click',()=>{results+=50;soften('results',drawResults);});
 for(const element of document.querySelectorAll('[data-back]'))element.addEventListener('click',leave);
 for(const element of document.querySelectorAll('[data-share]'))element.addEventListener('click',async()=>{
@@ -876,8 +904,10 @@ function locate(found){
 }
 // The answer can take a while: it opens nothing once the visitor is elsewhere.
 $('locate').addEventListener('click',()=>{const from=view;locate(nearest=>{if(view===from)open({name:'station',station:nearest.name});});});
-$('here').addEventListener('click',()=>locate(nearest=>{if(main().pick){pages.choose(main().pick,nearest.name);leave();}}));
+$('here').addEventListener('click',()=>{const from=view;locate(nearest=>{if(view===from)picked(nearest.name);});});
 addEventListener('keydown',event=>{
+  // In a field that holds something, Escape only empties it.
+  if(event.key==='Escape'&&event.target===$('toward')&&$('toward').value)return;
   if(event.key==='Escape'&&view.name!=='home'){event.preventDefault();backToField=view.name==='search'&&!view.pick;back();}
   else if(event.key==='/'&&!opening()&&!/input/i.test(document.activeElement.tagName)){event.preventDefault();open({name:'search'});$('search').focus({preventScroll:true});}
 });

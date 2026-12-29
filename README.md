@@ -21,10 +21,10 @@
 | --- | --- |
 | Map or satellite images, light or dark | Smooth movement along the real tracks |
 | Every train running, long-distance to rack railway | Late trains marked on the map, with their minutes |
-| Next departures for every station | Expected times, platform changes, cancellations and other trains to the same place |
+| Every departure of a station, or only the direct trains to a place | Expected times, platform changes, cancellations and other trains to the same place |
 | Nearest station and shareable links | Follow mode that keeps a train centered |
 | Coaches of SBB trains: class, seats, restaurant, bikes, wheelchairs | Expected crowding by class, section by section |
-| Journeys from A to B, now or later, drawn on the map | Favorite stations, journeys and trains |
+| Journeys from A to B, to leave or to arrive at a given hour, and the last one of the evening | Favorite stations, journeys and trains |
 | On a computer, the list stays open beside the train or the journey | On a phone, a panel that follows the finger |
 
 **Follow a train.** Select **Suivre le train** to zoom in and keep it at the center of the map.

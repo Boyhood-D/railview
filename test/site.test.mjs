@@ -15,13 +15,13 @@ import {companyOf,liveryOf,trainArt} from '../web/art.js';
 import {companies,liveries} from '../web/liveries.js';
 import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
 import {createBorder,inside,mercator} from '../web/geo.js';
-import {changeTime,createPlanner,expect,nextRun,preparePlanner} from '../web/journeys.js';
+import {changeTime,createPlanner,expect,nextRun,preparePlanner,stepNow} from '../web/journeys.js';
 import {crowdOf,sectionOf,unitsOf} from '../web/formation.js';
 import {coaches,formations,toilets} from '../scripts/rolling-stock.mjs';
 import {encodeFormations,encodeOccupancy,periodStart,planFormations} from '../scripts/train-data.mjs';
 import {createLive,matchBoard,matchTrip,secondsOf,shift} from '../web/live.js';
 import {pathIndex,sample} from '../web/paths.js';
-import {alternatives,calculate,clock,countdown,createStations,departures,greeting,groupOf,rankStations,runs,momentOf,offsetOf,searchable,searchStations,searchTrains,targetsFor,timeNow,watchList} from '../web/trains.js';
+import {alternatives,calculate,clock,countdown,createStations,departures,greeting,groupOf,rankStations,runs,momentOf,offsetOf,searchRoute,searchable,searchStations,searchTrains,targetsFor,timeNow,towards,watchList} from '../web/trains.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=file=>readFileSync(join(root,file),'utf8');
@@ -456,4 +456,41 @@ test('a cancelled train stays cancelled when a station board mentions it',async 
     clock+=140e3;job={id:'s1',station:1,every:1};await live.now();
     assert.equal(live.values.get(key).cancelled,true);
   }finally{delete globalThis.document;delete globalThis.navigator;}
+});
+
+test('the last journeys before an hour are really the last ones',()=>{
+  const edition=editions.at(-1),index=data('index-'+edition.year);createStations(index);
+  // A Wednesday and a Friday, whose night has more trains: from four in the afternoon to four in the morning.
+  for(const day of ['2027-01-13','2027-01-15']){
+    const now=momentOf(day,16*3600),end=28*3600,sessions=targetsFor(now,editions,12*3600).map(({day,offset,buckets})=>({day,offset,index,trips:[...new Map(buckets.flatMap(b=>decodeTrips(data('trips-'+edition.year+'-'+b),service=>runs(index.services,service,day))).map(trip=>[trip[0],trip])).values()]})),planner=createPlanner(sessions,day);
+    for(const [from,to] of [['Lausanne','Bern'],['Genève','Zürich HB'],['Zermatt','St. Gallen'],['Olten','Luzern']])for(const limit of [end,19*3600]){
+      const title=[day,from,to,limit].join(' '),list=planner.before(from,to,limit,{count:3}),[best]=list;
+      assert.ok(list.length,title);
+      list.forEach((j,n)=>assert.ok(j.arrival<=limit&&j.departure<j.arrival&&j.from===from&&j.to===to&&(!n||j.departure<=list[n-1].departure),title));
+      // Leaving a minute later never arrives in time.
+      assert.ok(planner.search(from,to,best.departure+60).every(j=>j.arrival>limit),title+' could leave later');
+      for(const j of planner.before(from,to,limit,{changes:0}))assert.equal(j.changes,0);
+      const without=planner.before(from,to,limit,{cancelled:new Set([best.trains[0].key])});
+      assert.ok(without.every(j=>j.trains.every(leg=>leg.key!==best.trains[0].key)),title);
+    }
+  }
+});
+
+test('a journey says what to do next',()=>{
+  const leg=(from,to,line)=>({from,to,train:{line}}),trains=[{leg:leg('A','B','IR15'),departure:100,arrival:200,board:{platform:'4'},leave:{platform:'7'}},{leg:leg('B','C','S1'),departure:300,arrival:400,board:{platform:'1'},leave:{platform:''}}];
+  const at=seconds=>{const step=stepNow({trains,problem:''},seconds);return step&&[step.kind,step.at,step.platform,step.wait];};
+  assert.deepEqual([at(40),at(150),at(250),at(350),at(400)],[['leave','A','4',60],['off','B','7',50],['change','B','1',50],['off','C','',50],null]);
+  assert.equal(stepNow({trains,problem:'missed'},150),null);
+});
+
+test('a board shows the direct trains to a place, with their arrival there',()=>{
+  const index={stations:[['Bern',0,0,'',1],['Olten',0,0,'',2],['Basel SBB',0,0,'',3],['Thun',0,0,'',4],['Olten Hammer',0,0,'',5]]},trip=(number,calls)=>[number,'IC'+number,number,0,calls,'11'];
+  const sessions=[{day:'2027-01-13',offset:0,index,trips:[trip(1,[0,50,100,4,150,150,1,200,210,2,300,300]),trip(2,[0,50,120,3,200,200]),trip(3,[2,10,20,0,130,140,3,220,220])]}],list=departures(sessions,momentOf('2027-01-13',90),'Bern');
+  const found=query=>towards(list,query).map(d=>[d.number,d.stop,d.arrival]);
+  assert.deepEqual(found('Olten'),[[1,'Olten',200]]);assert.deepEqual(found('ham'),[[1,'Olten Hammer',150]]);assert.deepEqual(found('Bâle'),[[1,'Basel SBB',300]]);assert.deepEqual(found('Thoune').map(d=>d[0]),[2,3]);assert.deepEqual(found('Genève'),[]);
+});
+
+test('two stations in one question are a journey',()=>{
+  const places=['Bern','Lausanne','St. Gallen','Thun','Bern Bümpliz Nord'].map(name=>({name,search:searchable(name)}));
+  assert.deepEqual(['lausanne bern','Saint-Gall à Thoune','Berne → st gallen','lausanne','lausanne xyz','bern bern'].map(q=>searchRoute(places,q)),[['Lausanne','Bern'],['St. Gallen','Thun'],['Bern','St. Gallen'],null,null,null]);
 });

@@ -146,12 +146,13 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     const lx=l*c,ly=l*s,bx=-b*s,by=b*c,nx=lx-b*c,ny=ly-b*s,x=px+lx,y=py+ly;
     target.moveTo(px-lx-bx,py-ly-by);target.lineTo(px+nx-bx,py+ny-by);
     target.quadraticCurveTo(x-bx,y-by,x,y);target.quadraticCurveTo(x+bx,y+by,px+nx+bx,py+ny+by);
-    target.lineTo(px-lx+bx,py-ly+by);target.closePath();
+    // Closed by hand: closePath measures the whole path again for each train. One more pixel gives the last corner its shape.
+    target.lineTo(px-lx+bx,py-ly+by);target.lineTo(px-lx-bx,py-ly-by);target.lineTo(px-lx-bx+c,py-ly-by+s);
   }
   // The windscreen shows which way a train goes.
   function screen(target,px,py,angle,length,breadth){
     const c=Math.cos(angle),s=Math.sin(angle),l=length/2,b=breadth/2,at=(u,v)=>[px+u*c-v*s,py+u*s+v*c];
-    target.moveTo(...at(l-b*1.35,-b*.62));target.quadraticCurveTo(...at(l-b*.3,-b*.6),...at(l-b*.3,0));target.quadraticCurveTo(...at(l-b*.3,b*.6),...at(l-b*1.35,b*.62));target.closePath();
+    target.moveTo(...at(l-b*1.35,-b*.62));target.quadraticCurveTo(...at(l-b*.3,-b*.6),...at(l-b*.3,0));target.quadraticCurveTo(...at(l-b*.3,b*.6),...at(l-b*1.35,b*.62));
   }
   const sizes={long:[12,5.4],regional:[9.5,5],suburban:[7.5,4.8]};
   function drawTrains(now,step){
@@ -318,7 +319,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       const back=front-n*gap/s;
       if(back<0)return;
       const [x,y,angle]=sample(way,back/total),[px,py]=toScreen(x,y),c=Math.cos(angle),k=Math.sin(angle),at=(u,v)=>[px+u*c-v*k,py+u*k+v*c],l=length/2,b=breadth/2;
-      target.moveTo(...at(-l,-b));target.lineTo(...at(l,-b));target.lineTo(...at(l,b));target.lineTo(...at(-l,b));target.closePath();
+      target.moveTo(...at(-l,-b));target.lineTo(...at(l,-b));target.lineTo(...at(l,b));target.lineTo(...at(-l,b));target.lineTo(...at(-l,-b));target.lineTo(...at(1-l,-b));
     }
   }
   function drawSelected(){

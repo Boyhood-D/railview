@@ -1,6 +1,6 @@
 // The Trajet and Favoris tabs: journeys between two stations, and everything the visitor keeps.
 import {$,button,fill,fromPlace,icon,make,pill,store,stored,text} from './dom.js';
-import {changeTime,expect,nextRun,preparePlanner} from './journeys.js';
+import {changeTime,expect,nextRun,preparePlanner,stepNow} from './journeys.js';
 import {curves,popIn} from './motion.js';
 import {carry} from './pointer.js';
 import {clock,countdown,departures,momentOf,offsetOf,targetsFor,timeNow} from './trains.js';
@@ -40,7 +40,7 @@ export function createPages(app){
     names.clear();for(const [k,v] of Object.entries(stored('labels',{})??{}).filter(([k,v])=>isText(k)&&isText(v)).slice(0,LIMIT))names.set(k,label(v));
   }
   load();
-  const route={from:'',to:'',moment:null},journeys=new Map(),trains=new Map(),answers=new Map(),runs=new Map();
+  const route={from:'',to:'',moment:null,mode:'now'},journeys=new Map(),trains=new Map(),answers=new Map(),runs=new Map();
   let wanted=5,editing=false,landing=null;
 
   // Timetable of the next twelve hours, kept for the present and for one other moment --------------------------
@@ -64,20 +64,22 @@ export function createPages(app){
   // In a list of questions each new search has its own turn, so the page never stops for all of them together.
   let turn=0,busy=false;
   const rest=()=>{turn||=setTimeout(()=>{turn=0;busy=false;app.refresh();});};
-  function ask(from,to,moment,count,oneByOne=false){
+  function ask(from,to,moment,count,oneByOne=false,arrive=false){
+    // Before an arrival, it is the twelve hours that end there which are read.
+    let end=0;if(arrive){const seconds=moment.seconds-AHEAD;end=(seconds<0?seconds+86400:seconds)+AHEAD;moment=momentOf(seconds<0?moment.yesterday:moment.day,end-AHEAD);}
     const entry=plannerFor(moment);
-    const gone=cancelled(),rules=app.rules(),key=[from,to,count].join('|'),same=[count,rules.margin,rules.changes].join(),time=Date.parse(moment.day)/1000+moment.seconds,stamp=[moment.day,Math.floor(moment.seconds/60),same,...gone].join();
+    const gone=cancelled(),rules=app.rules(),key=[from,to,count,arrive].join('|'),same=[count,rules.margin,rules.changes].join(),time=Date.parse(moment.day)/1000+moment.seconds,stamp=[moment.day,Math.floor(moment.seconds/60),same,...gone].join();
     let answer=answers.get(key);
     // While the files of the next hours load, the answer of a moment ago stays.
     const before=answer?.same===same&&Math.abs(time-answer.time)<=180?answer:null;
     if(!entry.planner)return before??{waiting:!entry.failed,failed:Boolean(entry.failed),list:[]};
     const start=Math.floor(moment.seconds/60)*60,barred=[...gone].join();
     // The hours searched move on with the clock: a short list can grow, so it is only kept for ten minutes.
-    if(answer?.planner===entry.planner&&answer.same===same&&answer.day===moment.day&&answer.barred===barred&&start>=answer.start&&answer.list[0]?.departure>=start&&(answer.list.length>=count||start-answer.start<600)){answer.stamp=stamp;answer.time=time;}
+    if(!arrive&&answer?.planner===entry.planner&&answer.same===same&&answer.day===moment.day&&answer.barred===barred&&start>=answer.start&&answer.list[0]?.departure>=start&&(answer.list.length>=count||start-answer.start<600)){answer.stamp=stamp;answer.time=time;}
     if(answer?.stamp!==stamp||answer.planner!==entry.planner){
       if(oneByOne&&busy){rest();return before??{waiting:true,list:[]};}
       if(oneByOne){busy=true;rest();}
-      answer={stamp,same,time,start,barred,day:moment.day,planner:entry.planner,list:entry.planner.search(from,to,start,{count,cancelled:gone,...rules})};
+      answer={stamp,same,time,start,barred,day:moment.day,planner:entry.planner,list:entry.planner[arrive?'before':'search'](from,to,arrive?end:start,{count,cancelled:gone,...rules})};
       answers.delete(key);answers.set(key,answer);
       if(answers.size>60)answers.delete(answers.keys().next().value);
       for(const journey of answer.list)remember(journey);
@@ -111,9 +113,12 @@ export function createPages(app){
   }
 
   // Trajet -------------------------------------------------------------------------------------------------------
-  const moment=()=>route.moment??timeNow();
+  // The evening ends at four in the morning: night trains still count.
+  const lateNight=now=>momentOf(now.seconds<4*3600?now.day:now.tomorrow,4*3600);
+  const moment=now=>route.mode==='last'?lateNight(now):route.moment??now;
+  let listed=[];
   function setRoute(from,to){
-    route.from=from;route.to=to;wanted=5;
+    route.from=from;route.to=to;wanted=5;if(route.mode==='last')route.mode='now';
     if(from&&to){recent=unique([{from,to},...recent],routeKey).slice(0,4);store('recent',recent);}
   }
   function choose(end,name){
@@ -126,21 +131,25 @@ export function createPages(app){
     for(const end of ['from','to']){text($('plan-'+end),route[end]||(end==='from'?'Choisir le départ':'Choisir l’arrivée'));$('plan-'+end).classList.toggle('blank',!route[end]);}
     const complete=Boolean(route.from&&route.to),kept=routes.some(r=>routeKey(r)===routeKey(route));
     popIn($('plan-keep'),complete);mark($('plan-keep'),kept,'ce trajet');
-    for(const b of document.querySelectorAll('[data-when]'))b.setAttribute('aria-pressed',(b.dataset.when==='later')===Boolean(route.moment));
+    for(const b of document.querySelectorAll('[data-when]'))b.setAttribute('aria-pressed',b.dataset.when===(route.mode==='last'?'now':route.mode));
     app.placeThumbs();
     $('plan-moment').hidden=!route.moment;
     if(route.moment){const name=shortDay(route.moment.day,now.day);text($('plan-date-text'),name[0].toUpperCase()+name.slice(1));text($('plan-time-text'),clock(route.moment.seconds));}
-    const answer=complete?ask(route.from,route.to,moment(),wanted):{list:[]};
-    const shown=route.moment&&answer.list.length?dateOf(answer.list[0].day,answer.list[0].departure):now.day;
+    const last=route.mode==='last',arrive=last||route.mode==='arrive',count=last?2:wanted,reply=complete?ask(route.from,route.to,moment(now),count,false,arrive):{list:[]};
+    // What has already left is of no use to someone who must arrive.
+    const answer=arrive?{...reply,list:reply.list.filter(j=>expect(j,app.live()).departure>now.seconds+offsetOf(now.day,j.day))}:reply;listed=answer.list;
+    const shown=(route.moment||last)&&answer.list.length?dateOf(answer.list[0].day,answer.list[0].departure):now.day;
     fill($('journeys'),answer.list,j=>j.id,j=>journeyRow(j,now,shown));
     for(const [i,row] of [...$('journeys').children].entries())row.classList.toggle('ink',!i);
     const {margin,changes}=app.rules(),limits=[changes===0?'Trajets directs seulement':changes===1?'1 changement au maximum':'',margin&&changes!==0?margin/60+'\u00a0min de plus par changement':''].filter(Boolean).join(', ');
     $('plan-rules').hidden=!limits||!complete;text($('plan-rules-text'),limits);
-    $('later').hidden=answer.list.length<wanted||wanted>=30;
-    text($('plan-day'),answer.list.length&&route.moment?'Départs '+dayName(shown,now.day):'');$('plan-day').hidden=!$('plan-day').textContent;
+    $('later').hidden=last||answer.list.length<wanted||wanted>=30;text($('later'),arrive?'Trajets plus tôt':'Trajets suivants');
+    $('last-one').hidden=!complete||Boolean(route.moment)||Boolean(answer.waiting)&&!last;text($('last-one'),last?'Revenir aux prochains trajets':'Dernier trajet du soir');
+    $('last-note').hidden=!last||!answer.list.length;
+    text($('plan-day'),!answer.list.length?'':last?'Dernier trajet du soir':arrive?'Arrivée avant '+clock(route.moment.seconds)+(route.moment.day===now.day?'':', '+shortDay(route.moment.day,now.day)):route.moment?'Départs '+dayName(shown,now.day):'');$('plan-day').hidden=!$('plan-day').textContent;
     const problem=answer.list.length?'':app.problem();
     $('plan-empty').hidden=!problem&&(!complete||answer.list.length>0);
-    text($('plan-empty'),problem?problem+(problem.endsWith('…')?'':'.'):answer.waiting?'Recherche des trajets…':answer.failed?(navigator.onLine?'Horaires indisponibles, nouvel essai…':'Cet horaire n’est pas encore sur votre appareil. Il se chargera avec une connexion.'):'Aucun trajet en train trouvé dans les 12 heures. Essayez une autre heure'+(limits?' ou changez les réglages ci-dessus.':'.'));
+    text($('plan-empty'),problem?problem+(problem.endsWith('…')?'':'.'):answer.waiting?'Recherche des trajets…':answer.failed?(navigator.onLine?'Horaires indisponibles, nouvel essai…':'Cet horaire n’est pas encore sur votre appareil. Il se chargera avec une connexion.'):last?'Plus aucun trajet en train avant 4 h.':arrive?'Aucun trajet en train ne part encore pour arriver à cette heure.':'Aucun trajet en train trouvé dans les 12 heures. Essayez une autre heure'+(limits?' ou changez les réglages ci-dessus.':'.'));
     const earlier=complete?[]:recent;
     $('recent-block').hidden=!earlier.length;
     fill($('recent'),earlier,routeKey,r=>({signature:'',build:()=>button('',[make('i','sign'),make('span','text',[make('strong','',r.to),make('small','','depuis '+r.from)])],()=>{setRoute(r.from,r.to);app.routeChanged();})}));
@@ -156,7 +165,10 @@ export function createPages(app){
     text($('journey-times'),clock(e.departure)+' → '+clock(e.arrival));
     const form=[id,e.departure,e.arrival].join();if($('journey-shape').form!==form){$('journey-shape').form=form;$('journey-shape').replaceChildren(shape(e));}
     const day=dateOf(journey.day,e.departure);
-    text($('journey-about'),[lasting(e.arrival-e.departure),journey.changes?plural(journey.changes,'changement'):'direct',from>=e.arrival?'terminé':from>=e.departure?'en route':wait<12*3600?(wait<60?'part maintenant':'dans '+countdown(wait)):dayName(day,now.day)].join(', '));
+    const step=stepNow(e,from),soon=step&&(step.wait<60?'maintenant':'dans '+countdown(step.wait)),track=step?.platform?', voie '+step.platform:'';
+    text($('journey-now'),!step||step.kind==='leave'&&step.wait>=12*3600?'':step.kind==='off'?'Descendez à '+step.at+' '+soon+track:step.kind==='change'?'Changez à '+step.at+'\u00a0: '+step.line+' '+soon+track:'Départ de '+step.at+' '+soon+track);
+    $('journey-now').hidden=!$('journey-now').textContent;
+    text($('journey-about'),[lasting(e.arrival-e.departure),journey.changes?plural(journey.changes,'changement'):'direct',from>=e.arrival?'terminé':from>=e.departure?'en route':!$('journey-now').hidden?'':wait<12*3600?(wait<60?'part maintenant':'dans '+countdown(wait)):dayName(day,now.day)].filter(Boolean).join(', '));
     const status=e.problem==='cancelled'?'Un train de ce trajet est supprimé.':e.problem==='missed'?'Avec les retards actuels, un changement n’est plus possible.':e.tight?'Un changement est plus court que d’habitude.':e.known?(e.late>0?'En direct\u00a0: arrivée '+e.late+'\u00a0min plus tard.':'En direct\u00a0: à l’heure.'):'Horaire prévu, pas de donnée en direct pour l’instant.';
     text($('journey-status'),status);$('journey-status').className='freshness '+(e.problem||e.tight||e.late>0?'late':e.known?'good':'');
     const parts=[];
@@ -236,7 +248,7 @@ export function createPages(app){
         [r.from,r.to]=[r.to,r.from];keepAll();app.refresh();
       });
       turn.setAttribute('aria-label','Inverser le trajet '+title);
-      return [make('div','card-top',[button('card-head',make('span','text',[make('strong','',r.label||title),...(r.label?[make('small','',title)]:[])]),()=>{route.moment=null;setRoute(r.from,r.to);app.open({name:'plan'});}),turn]),
+      return [make('div','card-top',[button('card-head',make('span','text',[make('strong','',r.label||title),...(r.label?[make('small','',title)]:[])]),()=>{route.moment=null;route.mode='now';setRoute(r.from,r.to);app.open({name:'plan'});}),turn]),
         ...(rows.length?rows.map(([,row])=>row.build()):[make('p','quiet-note',answer.waiting?'Recherche des trajets…':answer.failed?'Horaires indisponibles.':app.rules().changes===undefined?'Aucun trajet dans les 12 heures.':'Aucun trajet avec vos réglages dans les 12 heures.')])];
     }};
   }
@@ -316,19 +328,24 @@ export function createPages(app){
   });
   $('plan-rules').addEventListener('click',app.openRules);
   $('later').addEventListener('click',()=>{wanted+=5;app.refresh();});
+  $('last-one').addEventListener('click',()=>{route.mode=route.mode==='last'?'now':'last';wanted=5;app.refresh();});
   $('edit').addEventListener('click',()=>{editing=!editing;app.refresh();});
   $('empty-station').addEventListener('click',()=>app.open({name:'search'}));
   $('empty-route').addEventListener('click',()=>app.open({name:'plan'}));
   // The page writes the date and the time itself; the fields of the system lie over them, unseen, and open its own pickers.
   const date=$('plan-date'),hour=$('plan-time'),write=({day,seconds})=>{date.value=day;hour.value=clock(seconds);};
   for(const b of document.querySelectorAll('[data-when]'))b.addEventListener('click',()=>{
-    if(b.dataset.when==='now')route.moment=null;
-    else if(!route.moment){
-      const now=timeNow(),editions=app.editions();route.moment=momentOf(now.day,Math.floor(now.seconds/60)*60);write(route.moment);
-      if(editions.length){date.min=now.day;date.max=editions.at(-1).last;}
+    route.mode=b.dataset.when;
+    if(route.mode==='now')route.moment=null;
+    else if(!route.moment||route.mode==='arrive'&&route.moment.seconds-offsetOf(timeNow().day,route.moment.day)<=timeNow().seconds){
+      const now=timeNow();route.moment=momentOf(now.day,Math.floor(now.seconds/60)*60);
+      // An arrival is wanted later than now: in two hours is a fair start.
+      if(route.mode==='arrive'){const at=Math.ceil((now.seconds+7200)/1800)*1800;route.moment=at<86400?momentOf(now.day,at):momentOf(now.tomorrow,at-86400);}
+      write(route.moment);bound();
     }
-    wanted=5;app.refresh();app.placeThumbs();
+    wanted=5;app.routeChanged();app.placeThumbs();
   });
+  const bound=()=>{const editions=app.editions();if(editions.length){date.min=timeNow().day;date.max=editions.at(-1).last;}};
   const known=day=>app.editions().some(e=>day>=e.first&&day<=e.last);
   for(const field of [date,hour]){
     // A complete value counts at once, so nothing moves under the finger when the field is left. A browser also tells each
@@ -339,7 +356,7 @@ export function createPages(app){
       if(!day||!m)return;
       if(day===route.moment.day&&h*3600+m*60===route.moment.seconds)return;
       if(!known(day))return;
-      route.moment=momentOf(day,h*3600+m*60);wanted=5;app.refresh();
+      route.moment=momentOf(day,h*3600+m*60);wanted=5;app.routeChanged();
     });
     field.addEventListener('blur',()=>{if(!route.moment)return;if(date.value&&!known(date.value))app.toast('Aucun horaire pour cette date.');write(route.moment);});
     // On a computer only the small icon of the field would open the picker.
@@ -348,6 +365,19 @@ export function createPages(app){
 
   return {
     choose,setRoute,toggleRoute,pop,
+    // The chosen hour as an address keeps it: D for a departure, A for an arrival. A journey keeps its own departure.
+    whenOf(id=null){
+      const write=(letter,day,seconds)=>letter+dateOf(day,seconds)+'T'+clock(seconds);
+      if(id){const journey=journeys.get(id);return journey?write('D',journey.day,journey.departure):'';}
+      return route.moment?write(route.mode==='arrive'?'A':'D',route.moment.day,route.moment.seconds):'';
+    },
+    setWhen(text=''){
+      const [,letter,day,h,m]=text.match(/^([AD])(\d{4}-\d\d-\d\d)T([01]\d|2[0-3]):([0-5]\d)$/)??[];
+      route.mode='now';route.moment=null;
+      // A train of last night can still be on its way.
+      const now=timeNow();if(!day||!known(day)||day<now.day&&offsetOf(now.day,day)+now.seconds-h*3600-m*60>4*3600)return;
+      route.mode=letter==='A'?'arrive':'leave';route.moment=momentOf(day,h*3600+m*60);write(route.moment);bound();
+    },
     route:()=>route,stations:()=>stations,isStation:name=>stations.includes(name),
     toggleStation(name){return toggle(stations,name,v=>v,name);},
     savedAt:(train,at)=>saved.some(t=>trainKey(t)===trainKey({...train,at})),
@@ -372,7 +402,7 @@ export function createPages(app){
       if(view.name==='journey')for(const leg of journeys.get(view.key)?.trains??[])soon(leg.train,leg.train.calls[leg.start+2],50);
       if(view.name==='plan'&&route.from&&route.to){
         if(!route.moment)board(route.from,90);
-        for(const journey of (answers.get([route.from,route.to,wanted].join('|'))?.list??[]).slice(0,3))for(const leg of journey.trains)soon(leg.train,leg.train.calls[leg.start+2],150);
+        for(const journey of listed.slice(0,3))for(const leg of journey.trains)soon(leg.train,leg.train.calls[leg.start+2],150);
       }
       if(view.name==='favourites'){
         for(const t of saved){const next=runs.get(trainKey(t))?.next;if(next)soon(next.train,next.train.calls[next.start+2],90);}
