@@ -1,5 +1,6 @@
 // The panel: a sheet that is dragged between three heights on a phone, a fixed column elsewhere.
 import {calm} from './motion.js';
+import {say} from './lang.js';
 
 const $=id=>document.getElementById(id);
 export function createSheet({onChange}){
@@ -42,6 +43,7 @@ export function createSheet({onChange}){
     const covered=height()-Math.max(offsets()[stop],offsets().half);
     onChange({left:8,top:56,right:8,bottom:covered+16});
   }
+  const label=()=>grip.setAttribute('aria-label',stop==='full'?say('Réduire le panneau'):say('Agrandir le panneau'));
   // `height` is what the lowest position shows above the tabs.
   function set(next,{velocity,instant=false,height=low}={}){
     stop=next;low=height;
@@ -52,7 +54,7 @@ export function createSheet({onChange}){
     if(next!=='full'&&scroller.scrollTop)scroller.scrollTo({top:0,behavior:instant||calm.matches?'auto':'smooth'});
     credits.style.opacity=next==='full'?0:'';
     grip.setAttribute('aria-expanded',next!=='peek');
-    grip.setAttribute('aria-label',next==='full'?'Réduire le panneau':'Agrandir le panneau');
+    label();
     if(velocity!==undefined)speed=velocity;
     if(instant||calm.matches){halt();speed=0;place(target);}else spring(target,velocity!==undefined);
     tell();
@@ -117,5 +119,5 @@ export function createSheet({onChange}){
   for(const type of ['focusin','focusout'])app.addEventListener(type,()=>requestAnimationFrame(fitKeyboard));
   addEventListener('resize',()=>set(stop,{instant:true}));
   set('peek');
-  return {set,stop:()=>isSheet()?stop:'side'};
+  return {set,label,stop:()=>isSheet()?stop:'side'};
 }

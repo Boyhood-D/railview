@@ -1,5 +1,6 @@
 // Timetable logic: what runs, where each train is, and what leaves a station. No page access here.
 import {mercator,inside} from './geo.js';
+import {say} from './lang.js';
 import {sample} from './paths.js';
 
 const formatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Zurich',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
@@ -27,7 +28,7 @@ export function clock(value){
 }
 export function countdown(seconds){
   const minutes=Math.floor(seconds/60);
-  if(minutes<1)return 'maintenant';
+  if(minutes<1)return say('maintenant');
   if(minutes<60)return minutes+'\u00a0min';
   return Math.floor(minutes/60)+'\u00a0h\u00a0'+String(minutes%60).padStart(2,'0');
 }
@@ -57,7 +58,7 @@ function simplify(text){
     .replace(/\b(saint|sainte|sankt|santa|san|ste)\b/g,'st').replace(/\bhbf\b/g,'hb').replace(/([a-z]) (?=\d)/g,'$1');
 }
 // Names of Swiss cities in the other languages, and names people use instead of the official one.
-const otherNames={bale:'basel',basle:'basel',basilea:'basel',berne:'bern',berna:'bern',lucerne:'luzern',lucerna:'luzern',soleure:'solothurn',coire:'chur',coira:'chur','st gall':'st gallen',
+const otherNames={'san gallo':'st gallen',sciaffusa:'schaffhausen',soletta:'solothurn',bale:'basel',basle:'basel',basilea:'basel',berne:'bern',berna:'bern',lucerne:'luzern',lucerna:'luzern',soleure:'solothurn',coire:'chur',coira:'chur','st gall':'st gallen',
   geneva:'geneve',genf:'geneve',ginevra:'geneve',cornavin:'geneve',zurigo:'zurich',winterthour:'winterthur',schaffhouse:'schaffhausen',thoune:'thun',brigue:'brig',viege:'visp',loeche:'leuk',
   sitten:'sion',siders:'sierre',zoug:'zug',glaris:'glarus',bellinzone:'bellinzona',morat:'murten',neuenburg:'neuchatel',delsberg:'delemont',losanna:'lausanne',milan:'milano',
   'zurich aeroport':'zurich flughafen','zurich airport':'zurich flughafen','geneva airport':'geneve aeroport'};

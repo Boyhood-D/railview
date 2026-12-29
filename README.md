@@ -11,7 +11,7 @@
 
 ## Overview
 
-**RailView Switzerland is a free live map of the passenger trains moving across the country.** Open a station to see its next departures, or pick a train and follow it along the tracks. It runs in any modern browser, on phones, tablets and computers. The interface is in French.
+**RailView Switzerland is a free live map of the passenger trains moving across the country.** Open a station to see its next departures, or pick a train and follow it along the tracks. It runs in any modern browser, on phones, tablets and computers. The interface speaks French, German, Italian and English.
 
 ![The start page beside the national map](docs/readme/map.png)
 
@@ -54,7 +54,7 @@ RailView reads the official Swiss timetable, refreshed twice a week, and finds t
 - Positions are calculated, not measured by GPS. Trains without live data follow the timetable.
 - Live delays come from a free shared service. RailView asks it for a few stations at a time, so not every train has a live delay.
 - No account, no advertising and no tracking. Your coordinates, favorites and settings stay on your device. To show delays, the page asks transport.opendata.ch about the stations and trains on display, including your favorites when you open them and the nearest station when you use your location, and satellite images come from swisstopo.
-- Settings: text size, opening page, time and number of changes, screen kept on while following a train.
+- Settings: language, text size, opening page, time and number of changes, screen kept on while following a train.
 - Coaches are the planned ones, or those of the previous timetable until the new list is published. Their order and direction can change, and the crowding is a forecast for each class, not for each coach.
 - Journeys use trains and short walks between nearby stations only: no bus, tram or boat. The time needed to change is an estimate.
 - The drawings are simplified from photographs. Names and colours belong to their companies, which are not connected with this project.

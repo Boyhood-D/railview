@@ -1,5 +1,6 @@
 // Draws the coaches of a train: class, equipment and expected crowding, one button for each coach.
-import {$,button,fill,fromPlace,icon,make,text} from './dom.js';
+import {$,button,fill,icon,make,text} from './dom.js';
+import {many,say} from './lang.js';
 
 // A coach is [class, seats in first, seats in second, wheelchair spaces, bikes, restaurant, toilet, family, business, metres, quiet].
 // Class: 0 none, 1, 2 or 3 for both. Bikes: 0 none, 1 places. Toilet: 0 none, 1 toilet, 2 step-free toilet, -1 not published.
@@ -10,12 +11,12 @@ const paths={
   family:'M8 5a1.8 1.8 0 1 0 .1 0M5 20v-8.500a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2V20M16.5 10a1.5 1.5 0 1 0 .1 0M14 20v-4.500a1.5 1.5 0 0 1 1.5-1.500h2a1.5 1.5 0 0 1 1.5 1.500V20',
   business:'M4 8h16v11H4zM9 8V5h6v3M4 13h16'
 };
-const words=['','faible','moyenne','forte'],plural=(n,word)=>n+' '+word+(n>1?'s':'');
-const classOf=type=>['Sans places assises','1re classe','2e classe','1re et 2e classe'][type];
+export const loads=level=>[()=>'',()=>say('faible'),()=>say('moyenne'),()=>say('forte')][level]();
+const classOf=type=>[()=>say('Sans places assises'),()=>say('1re classe'),()=>say('2e classe'),()=>say('1re et 2e classe')][type]();
 function facts([type,first,second,wheelchair,bikes,food,toilet,family,business,,quiet]){
   const seats=first+second;
-  return [seats?seats+(seats>1?' places assises':' place assise'):'',food?'restaurant':'',wheelchair?plural(wheelchair,'place')+' pour fauteuil roulant':'',bikes?'places vélo':'',
-    toilet===2?'toilettes accessibles':toilet===1?'toilettes':'',family?'espace famille':'',business?'zone Business':'',quiet?'zone silence':''].filter(Boolean);
+  return [seats?many('{0} place assise','{0} places assises',seats):'',food?say('restaurant'):'',wheelchair?many('{0} place pour fauteuil roulant','{0} places pour fauteuil roulant',wheelchair):'',bikes?say('places vélo'):'',
+    toilet===2?say('toilettes accessibles'):toilet===1?say('toilettes'):'',family?say('espace famille'):'',business?say('zone Business'):'',quiet?say('zone silence'):''].filter(Boolean);
 }
 function people(level){
   const row=make('span','people level-'+level);row.setAttribute('aria-hidden','true');
@@ -34,14 +35,14 @@ export function drawCoaches(state,redraw){
   const all=units?.flatMap((unit,u)=>unit.coaches.map((coach,c)=>({coach,unit,u,c,id:u+'-'+c})))??[],load=crowd??[0,0];
   $('crowd').hidden=!load.some(Boolean);
   if(load.some(Boolean)){
-    text($('crowd-where'),'Affluence prévue'+(to?' '+fromPlace(from)+' à '+to:''));
-    fill($('crowd-list'),[0,1].filter(n=>load[n]),n=>n,n=>({signature:load[n],build:()=>[make('span','',(n?'2e':'1re')+' classe'),people(load[n]),make('b','',words[load[n]])]}));
+    text($('crowd-where'),to?say('Affluence prévue {de 0} à {1}',from,to):say('Affluence prévue'));
+    fill($('crowd-list'),[0,1].filter(n=>load[n]),n=>n,n=>({signature:load[n],build:()=>[make('span','',n?say('2e classe'):say('1re classe')),people(load[n]),make('b','',loads(load[n]))]}));
   }
   $('coaches-block').hidden=!all.length;
   if(!all.length)return;
   const seats=all.reduce((sum,{coach})=>sum+coach[1]+coach[2],0),length=Math.round(all.reduce((sum,{coach})=>sum+coach[9],0)/10)*10;
-  text($('coaches-title'),plural(all.length,'wagon'));
-  text($('coaches-about'),[units.length>1?units.length+' rames':'',all.every(({coach})=>coach[1]+coach[2]||coach[5]||!coach[0])&&seats?seats+' places assises':'',length?'environ '+length+'\u00a0m':''].filter(Boolean).join(', '));
+  text($('coaches-title'),many('{0} wagon','{0} wagons',all.length));
+  text($('coaches-about'),[units.length>1?say('{0} rames',units.length):'',all.every(({coach})=>coach[1]+coach[2]||coach[5]||!coach[0])&&seats?many('{0} place assise','{0} places assises',seats):'',length?say('environ {0} m',length):''].filter(Boolean).join(', '));
   fill($('coaches'),all,({id})=>key+id,({coach,unit,u,c,id})=>{
     const [type,,,wheelchair,bikes,food,toilet,family,business]=coach,level=loadOf(type,load),on=chosen?.id===id;
     const signs=[food&&type&&'food',wheelchair&&'wheelchair',bikes&&'bike',family&&'family',business&&'business'].filter(Boolean),front=c===0,back=c===unit.coaches.length-1;
@@ -50,13 +51,13 @@ export function drawCoaches(state,redraw){
         make('span','box',type?[make('b','',['','1','2','1/2'][type]),people(level)]:[icon(paths.food)]),
         make('span','signs',[...signs.map(name=>icon(paths[name])),...(toilet>0?[make('em','','WC')]:[])])
       ],()=>{chosen=on?null:{key,id};redraw();});
-      row.setAttribute('aria-pressed',on);row.setAttribute('aria-label','Wagon '+(all.findIndex(o=>o.id===id)+1)+', '+[classOf(type),...facts(coach),level?'affluence '+words[level]:''].filter(Boolean).join(', '));
+      row.setAttribute('aria-pressed',on);row.setAttribute('aria-label',say('Wagon {0}',all.findIndex(o=>o.id===id)+1)+', '+[classOf(type),...facts(coach),level?say('affluence {0}',loads(level)):''].filter(Boolean).join(', '));
       return row;
     }};
   });
   const pick=all.find(({id})=>id===chosen?.id);
-  text($('coach-facts'),pick?[classOf(pick.coach[0]),...facts(pick.coach)].join(', ')+'.':'Touchez un wagon pour voir ses places et ses équipements.');
-  const parts=units.map((unit,u)=>unit.until?(units.length>1?'Rame '+(u+1):'Ces wagons')+' jusqu’à '+unit.until:'').concat(state.later?'D’autres wagons dès '+state.later:'').filter(Boolean);
+  text($('coach-facts'),pick?[classOf(pick.coach[0]),...facts(pick.coach)].join(', ')+'.':say('Touchez un wagon pour voir ses places et ses équipements.'));
+  const parts=units.map((unit,u)=>!unit.until?'':units.length>1?say('Rame {0} jusqu’à {1}',u+1,unit.until):say('Ces wagons jusqu’à {0}',unit.until)).concat(state.later?say('D’autres wagons dès {0}',state.later):'').filter(Boolean);
   const silent=all.some(({coach})=>coach[6]<0&&coach[0]),known=units.find(unit=>unit.toilets)?.toilets;
-  text($('coaches-note'),[parts.length?parts.join('. ')+'.':'',(state.planned?'Composition prévue par les CFF.':'Composition habituelle (CFF, horaire '+state.year+').')+' Le sens et l’ordre peuvent changer.',load.some(Boolean)?'L’affluence est prévue par classe, pas par wagon.':'',silent?(known?'Toilettes\u00a0: '+known+' par rame, dont une accessible\u00a0; leur wagon n’est pas publié.':'Toilettes\u00a0: emplacement non publié pour certains wagons.'):''].filter(Boolean).join(' '));
+  text($('coaches-note'),[parts.length?parts.join('. ')+'.':'',(state.planned?say('Composition prévue par les CFF.'):say('Composition habituelle (CFF, horaire {0}).',state.year))+' '+say('Le sens et l’ordre peuvent changer.'),load.some(Boolean)?say('L’affluence est prévue par classe, pas par wagon.'):'',silent?(known?say('Toilettes : {0} par rame, dont une accessible ; leur wagon n’est pas publié.',known):say('Toilettes : emplacement non publié pour certains wagons.')):''].filter(Boolean).join(' '));
 }

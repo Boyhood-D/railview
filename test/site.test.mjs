@@ -13,6 +13,7 @@ import {site} from '../scripts/serve.mjs';
 import {encodeTrips,simplify,delta} from '../scripts/web-data.mjs';
 import {companyOf,liveryOf,trainArt} from '../web/art.js';
 import {companies,liveries} from '../web/liveries.js';
+import {words} from '../web/words.js';
 import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
 import {createBorder,inside,mercator} from '../web/geo.js';
 import {changeTime,createPlanner,expect,nextRun,preparePlanner,stepNow} from '../web/journeys.js';
@@ -493,4 +494,28 @@ test('a board shows the direct trains to a place, with their arrival there',()=>
 test('two stations in one question are a journey',()=>{
   const places=['Bern','Lausanne','St. Gallen','Thun','Bern Bümpliz Nord'].map(name=>({name,search:searchable(name)}));
   assert.deepEqual(['lausanne bern','Saint-Gall à Thoune','Berne → st gallen','lausanne','lausanne xyz','bern bern'].map(q=>searchRoute(places,q)),[['Lausanne','Bern'],['St. Gallen','Thun'],['Bern','St. Gallen'],null,null,null]);
+});
+
+test('every text exists in the four languages',()=>{
+  const plain=text=>text.replaceAll('\u00a0',' ').trim(),rows=new Map(words.map(row=>[row[0],row])),marks=text=>[...text.matchAll(/\{(?:de )?(\d)\}/g)].map(([,n])=>n).sort().join();
+  assert.equal(rows.size,words.length,'a text is there twice');
+  for(const row of words){
+    assert.equal(row.length,4,row[0]);assert.equal(row[0],plain(row[0]),'the key has ordinary spaces');
+    for(const text of row){assert.ok(text,row[0]);assert.equal(marks(text),marks(row[0]),row[0]);assert.doesNotMatch(text,/ß| {2}|'/,text);}
+    // French writes a space before these signs, the others do not.
+    for(const text of row.slice(1))assert.doesNotMatch(text,/ [:;?!]|« /,text);
+    for(const n of [1,2,3])assert.equal(/[.…?]$/.test(row[n]),/[.…?]$/.test(row[0]),row[n]);
+  }
+  const used=new Set();
+  for(const name of modules.filter(name=>name!=='lang.js'))for(const [,args] of read('web/'+name).matchAll(/\b(?:say|many)\(((?:'(?:[^'\\]|\\.)*',?)+)/g))for(const [,text] of args.matchAll(/'((?:[^'\\]|\\.)*)'/g))used.add(plain(text.replaceAll('\\u00a0',' ')));
+  assert.ok(used.size>150);
+  for(let hour=0;hour<24;hour++)used.add(greeting(hour));
+  for(const [,text] of read('web/app.js').matchAll(/problem=(?:targets\.length\?''\:)?'([^']+)'/g))used.add(text);
+  const page=html.slice(html.indexOf('<main')).replace(/<div id="intro"[\s\S]*?<p id="status"/,'<p id="status"').replace(/<(svg|time|noscript)[\s\S]*?<\/\1>/g,'');
+  for(const [,,inside,between] of page.matchAll(/ (aria-label|title|placeholder)="([^"]*)"|>([^<>]+)</g)){const text=plain(inside??between);if(/\p{L}/u.test(text))used.add(text);}
+  const same=/^(FR|DE|IT|EN|Français|Deutsch|Italiano|English|S-Bahn|RailView \d.*)$/;
+  assert.deepEqual([...used].filter(text=>!rows.has(text)&&!same.test(text)),[],'without translation');
+  const names=[...Object.values(liveries).map(l=>l.name),...Object.values(companies).map(c=>c.name)];
+  assert.deepEqual(names.filter(name=>/^(Automotrice|Chemins|Rame|Train|Tram|Voitures|Petit)\b|, (train|voitures)|étage/.test(name)&&!/^Tramlink/.test(name)&&!rows.has(name)),[]);
+  const known=new Set([...used,...names]);assert.deepEqual([...rows.keys()].filter(text=>!known.has(text)&&text!=='RailView : carte des trains en Suisse'),[],'no longer used');
 });
