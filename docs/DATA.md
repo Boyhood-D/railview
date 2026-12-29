@@ -30,15 +30,21 @@ The live service is shared by many applications, so each page sends one request 
 - the open train every 45 seconds, and the open station every 50 seconds;
 - the trains of an open journey every 50 seconds, and in **Trajet** and **Favoris** the stations and next trains shown, every 90 to 150 seconds;
 - up to three stations in view when zoomed in, at most every 150 seconds each;
-- in the national view, one station every 10 seconds, up to 15 when zoomed in or behind a train or a station, and two seconds just after opening. The page picks the thirty stations whose boards together name the most running trains. A board has 160 departures, about an hour in the largest stations.
+- in the national view, one station every 10 seconds, up to 15 when zoomed in or behind a train or a station, and two seconds just after opening when the delays of the whole country are missing. The page picks the thirty stations whose boards together name the most running trains. A board has 160 departures, about an hour in the largest stations.
 
 In normal use, that stays well below the limit of about 10,000 requests a day that the service sets for each visitor.
 
 Nothing is sent while the page is hidden. After an error, the page waits from 30 seconds up to 15 minutes; when no answer came at all, two minutes at most, and it asks again as soon as the network returns. A delay is forgotten after eight minutes. A train is matched by its number, station and planned departure time.
 
+## Delays of the whole country
+
+The workflow described below also runs `scripts/delays.mjs`. It reads the official [GTFS Realtime trip updates](https://opentransportdata.swiss/de/cookbook/gtfs-rt/), about 22 MB for all public transport, and keeps the trains: number, day, first departure, and the delay in half minutes at each stop where it changes. The result, `delays.json` on the branch `live`, is about 150 kB, or 30 kB on the way to the page. Its key is the repository secret `APIRT`.
+
+The page reads it at most every five minutes and matches a train by number, day and first departure. A direct answer that is more recent replaces it for eight minutes. The file is ignored 35 minutes after the time written in it. Without it, everything works as before, with the live requests above.
+
 ## Disruptions
 
-`.github/workflows/alerts.yml` reads the official messages about every ten minutes; GitHub can start it later than planned. `scripts/alerts.mjs` keeps those of the companies on the map that are under way or begin within twelve hours, from about 24 MB down to about 50 kB, and the workflow replaces the only file of the branch `live`. That branch has one commit and no history: do not delete it. The key of the service is the repository secret `KEYAPI`; it is only sent to that service, and never written in a file or a page.
+`.github/workflows/alerts.yml` reads the official messages about every five minutes; GitHub can start it later than planned. `scripts/alerts.mjs` keeps those of the companies on the map that are under way or begin within twelve hours, from about 24 MB down to about 50 kB, and the workflow replaces the files of the branch `live`. That branch has one commit and no history: do not delete it. The key of the service is the repository secret `KEYAPI`; it is only sent to that service, and never written in a file or a page.
 
 The page reads the file when a station, a train or a journey is open, at most every ten minutes. A message is matched by company, train number and day, or by station number. A file older than six hours is ignored. When a message names one station and more than twenty trains, such as a lift out of order, it is shown at the station only.
 

@@ -8,6 +8,8 @@ import {after,before,test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {gunzipSync} from 'node:zlib';
 import {compact,stationOf} from '../scripts/alerts.mjs';
+import {compactDelays} from '../scripts/delays.mjs';
+import {apply,matchNation} from '../web/nation.js';
 import {readAlerts,tell} from '../web/alerts.js';
 import {compactServices,editionDays,operatingDays} from '../scripts/compact-services.mjs';
 import {parseRow} from '../scripts/gtfs.mjs';
@@ -571,4 +573,31 @@ test('a train glides to its new place instead of jumping there',()=>{
   slides.clear();slides.note([old],[late],50,1000,3000);assert.equal(slides.moving(3000),false);slides.note([old],[{...old}],50,0,3000);assert.equal(slides.moving(3000),false);
   // Leaving a station between two calculations.
   const waits=train(calls,3,true),leaves=train(calls,6);slides.note([waits],[leaves],113,1,4000);assert.equal(slides.at(leaves,113,4000)[0],1000);
+});
+
+test('the delays of the whole country become expected times, and nothing strange gets in',()=>{
+  const stop=(n,arrival,departure,more)=>({stopId:'ch:1:sloid:'+n+':1:2',...(arrival===null?{}:{arrival:{delay:arrival}}),...(departure===null?{}:{departure:{delay:departure}}),...more});
+  const trip=(more,stops)=>({tripUpdate:{trip:{originalTripId:'ch:1:sjyid:100001:5-001',startTime:'10:00:00',startDate:'20270113',routeId:'91-5-j27-1',scheduleRelationship:'SCHEDULED',...more},stopTimeUpdate:stops}});
+  const file=compactDelays({header:{timestamp:'1799999999'},entity:[trip({},[stop(1,null,-60),stop(2,125,130),stop(3,125,130),stop(4,30,null)]),trip({routeId:'92-5-j27-1'},[stop(1,0,60)]),trip({originalTripId:'87:87_LEX:5:000'},[stop(1,0,60)]),trip({scheduleRelationship:'CANCELED'},[]),{}]});
+  // No early departure, no stop written twice for nothing, trains only.
+  assert.deepEqual(file,{time:1799999999,trains:[[5,'2027-01-13',36000,0,8500001,-2,0,8500002,4,4,8500004,1,1],[5,'2027-01-13',36000,1]]});
+  const stations=[1,2,3,4].map(n=>['S'+n,0,0,'',8500000+n]),calls=[0,36000,36000,1,36300,36360,2,36600,36660,3,36900,36900],row=file.trains[0];
+  const times=apply(calls,stations,row);
+  // The third stop keeps the delay of the second. Half a minute is told as no delay at all.
+  assert.deepEqual(times,[0,35940,36000,1,36420,36480,2,36720,36780,3,36929,36929]);assert.equal(Math.round((times[10]-calls[10])/60),0);
+  // Before the first stop that is named, its delay already counts; without any known stop there is nothing.
+  assert.equal(apply(calls,stations,[5,'',0,0,8500003,4,4])[2],36120);assert.equal(apply(calls,stations,[5,'',0,0,99,4,4]),null);
+  const session={day:'2027-01-13',offset:0,index:{stations},trips:[[7,'R1',5,0,calls,'x']]},key='2027-01-13_5_36000_R1',match=trains=>matchNation({time:1,trains},[session]);
+  assert.equal(match([row])[0].key,key);assert.deepEqual(match([row])[0].calls,times);assert.equal(match([file.trains[1]])[0].cancelled,true);
+  for(const bad of [null,7,[5],[...row,1],[5,'2027-01-13',36060,...row.slice(3)],[5,'2027-01-14',36000,...row.slice(3)],[5,'2027-01-13',36000,0,8500001,9999,9999],[5,'2027-01-13',36000,0,8500001,'<b>',0]])assert.deepEqual(match([bad]),[],String(bad));
+  assert.deepEqual(matchNation(null,[session]),[]);assert.deepEqual(matchNation({time:1,trains:'x'},[session]),[]);
+  // What was asked directly wins while it is more recent.
+  const before=globalThis.document;globalThis.document={hidden:true,addEventListener(){}};let live;
+  try{live=createLive({sessions:()=>[session],wanted:()=>[],onChange(){}});}finally{if(before===undefined)delete globalThis.document;else globalThis.document=before;}
+  const entry=match([row])[0];
+  live.lay([entry],Date.now()-60e3,3600e3);assert.equal(live.values.get(key).ground,true);
+  live.values.set(key,{key,calls,platforms:{S1:'9'},load:2,time:Date.now()});
+  live.lay([entry],Date.now()-30e3,3600e3);assert.equal(live.values.get(key).ground,undefined);
+  live.lay([entry],Date.now()+1,3600e3);assert.deepEqual([live.values.get(key).ground,live.values.get(key).platforms.S1,live.values.get(key).load],[true,'9',2]);
+  live.lay([],Date.now()+2,3600e3);assert.equal(live.values.size,0);
 });

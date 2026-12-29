@@ -8,6 +8,7 @@ import {crowdOf,unitsOf} from './formation.js';
 import {drawCoaches,loads} from './coaches.js';
 import {language,many,say,setLanguage} from './lang.js';
 import {createAlerts,tell} from './alerts.js';
+import {LASTS,createNation,matchNation} from './nation.js';
 import {describe} from './journeys.js';
 import {createPages,dateOf,shortDay} from './pages.js';
 import {createMap} from './map.js';
@@ -52,6 +53,8 @@ const map=createMap({
 const sheet=createSheet({onChange:free=>map.setFree(free)});
 const live=createLive({sessions:()=>sessions,wanted:liveJobs,onChange:()=>refresh()});
 const alerts=createAlerts({onChange:()=>refresh()});
+const nation=createNation({onChange:()=>{lay();refresh();}});
+function lay(){if(sessions.length&&nation.age()<LASTS)live.lay(matchNation(nation.data(),sessions),nation.data().time*1000,LASTS);}
 // A row drawn again under a finger would lose the tap: news waits until the finger is up.
 let pressing=false,waiting=false,postponed=0,later=0;
 function refresh(){
@@ -658,7 +661,7 @@ let arriving=false;
 const soften=(id,change)=>arriving?change():reflow($(id),change);
 function update(recalculate=true){
   if(!network){drawStatus();if(shown('plan'))pages.drawPlan(timeNow());return;}
-  const now=timeNow();
+  const now=timeNow();nation.need();
   for(const session of sessions)session.offset=offsetOf(now.day,session.day);
   if(recalculate){
     trains=calculate(sessions,now,border,live.values);
@@ -698,9 +701,9 @@ function liveJobs(){
   if(close)for(const place of map.placesInView(3))jobs.push({id:'s'+place.number,station:place.number,every:150});
   // The service allows about ten thousand requests a day: one every ten seconds goes round thirty stations in five minutes.
   // The round continues, a little slower, behind a train or a station: a known delay is kept for eight minutes only.
-  // The most useful boards come first and faster, so delays show soon after opening.
+  // The most useful boards come first, and faster when the file of the whole country is missing, so delays show soon after opening.
   if(Date.now()-watchedAt>5*60e3&&trains.length){watched=watchList(trains,timeNow().seconds);watchedAt=Date.now();}
-  if(Date.now()-rotationTime>(rotation<30?1.8e3:10e3+(close?2.5e3:0)+(['train','station'].includes(view.name)?2.5e3:0))){rotationTime=Date.now();rotation++;for(const number of watched)jobs.push({id:'s'+number,station:number,every:300});}
+  if(Date.now()-rotationTime>(rotation<30&&nation.age()>15*60e3?1.8e3:10e3+(close?2.5e3:0)+(['train','station'].includes(view.name)?2.5e3:0))){rotationTime=Date.now();rotation++;for(const number of watched)jobs.push({id:'s'+number,station:number,every:300});}
   return jobs;
 }
 
@@ -756,7 +759,7 @@ async function refreshSessions(now){
     }
     published=current;
     const first=!sessions.length;
-    sessions=ready;sessionKey=key;keepOnly([...used,...pages.files(),...[...longer.values()].flatMap(entry=>[...entry.files])]);
+    sessions=ready;sessionKey=key;lay();keepOnly([...used,...pages.files(),...[...longer.values()].flatMap(entry=>[...entry.files])]);
     places=ranked;byName=new Map(places.map(p=>[p.name,p]));
     map.setPlaces(places);problem=targets.length?'':'Aucun horaire pour cette date';
     // A page the visitor opened while the timetable was loading stays as it is: text, height and place in the list.
