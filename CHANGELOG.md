@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.4
+
+- The small train stops at a real little station: a house with shutters, a platform and a clock that tells the time.
+
 ## 0.17.3
 
 - The small train beside the greeting is long enough for short greetings too: its coaches fade towards the words in every language.
