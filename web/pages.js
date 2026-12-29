@@ -1,7 +1,7 @@
 // The Trajet and Favoris tabs: journeys between two stations, and everything the visitor keeps.
 import {$,button,fill,icon,make,pill,store,stored,text} from './dom.js';
 import {locale,many,say} from './lang.js';
-import {changeTime,expect,nextRun,preparePlanner,stepNow} from './journeys.js';
+import {calendar,changeTime,expect,nextRun,preparePlanner,stepNow,through} from './journeys.js';
 import {curves,popIn} from './motion.js';
 import {carry} from './pointer.js';
 import {clock,countdown,departures,momentOf,offsetOf,targetsFor,timeNow} from './trains.js';
@@ -42,7 +42,7 @@ export function createPages(app){
     names.clear();for(const [k,v] of Object.entries(stored('labels',{})??{}).filter(([k,v])=>isText(k)&&isText(v)).slice(0,LIMIT))names.set(k,label(v));
   }
   load();
-  const route={from:'',to:'',moment:null,mode:'now'},journeys=new Map(),trains=new Map(),answers=new Map(),runs=new Map();
+  const route={from:'',to:'',via:'',moment:null,mode:'now'},journeys=new Map(),trains=new Map(),answers=new Map(),runs=new Map();
   let wanted=5,editing=false,landing=null;
 
   // Timetable of the next twelve hours, kept for the present and for one other moment --------------------------
@@ -66,11 +66,11 @@ export function createPages(app){
   // In a list of questions each new search has its own turn, so the page never stops for all of them together.
   let turn=0,busy=false;
   const rest=()=>{turn||=setTimeout(()=>{turn=0;busy=false;app.refresh();});};
-  function ask(from,to,moment,count,oneByOne=false,arrive=false){
+  function ask(from,to,moment,count,oneByOne=false,arrive=false,via=''){
     // Before an arrival, it is the twelve hours that end there which are read.
     let end=0;if(arrive){const seconds=moment.seconds-AHEAD;end=(seconds<0?seconds+86400:seconds)+AHEAD;moment=momentOf(seconds<0?moment.yesterday:moment.day,end-AHEAD);}
     const entry=plannerFor(moment);
-    const gone=cancelled(),rules=app.rules(),key=[from,to,count,arrive].join('|'),same=[count,rules.margin,rules.changes].join(),time=Date.parse(moment.day)/1000+moment.seconds,stamp=[moment.day,Math.floor(moment.seconds/60),same,...gone].join();
+    const gone=cancelled(),rules=app.rules(),key=[from,to,count,arrive,via].join('|'),same=[count,rules.margin,rules.changes].join(),time=Date.parse(moment.day)/1000+moment.seconds,stamp=[moment.day,Math.floor(moment.seconds/60),same,...gone].join();
     let answer=answers.get(key);
     // While the files of the next hours load, the answer of a moment ago stays.
     const before=answer?.same===same&&Math.abs(time-answer.time)<=180?answer:null;
@@ -81,7 +81,7 @@ export function createPages(app){
     if(answer?.stamp!==stamp||answer.planner!==entry.planner){
       if(oneByOne&&busy){rest();return before??{waiting:true,list:[]};}
       if(oneByOne){busy=true;rest();}
-      answer={stamp,same,time,start,barred,day:moment.day,planner:entry.planner,list:entry.planner[arrive?'before':'search'](from,to,arrive?end:start,{count,cancelled:gone,...rules})};
+      answer={stamp,same,time,start,barred,day:moment.day,planner:entry.planner,list:via?through(entry.planner,from,via,to,arrive?end:start,{arrive,count,cancelled:gone,...rules}):entry.planner[arrive?'before':'search'](from,to,arrive?end:start,{count,cancelled:gone,...rules})};
       answers.delete(key);answers.set(key,answer);
       if(answers.size>60)answers.delete(answers.keys().next().value);
       for(const journey of answer.list)remember(journey);
@@ -118,9 +118,9 @@ export function createPages(app){
   // The evening ends at four in the morning: night trains still count.
   const lateNight=now=>momentOf(now.seconds<4*3600?now.day:now.tomorrow,4*3600);
   const moment=now=>route.mode==='last'?lateNight(now):route.moment??now;
-  let listed=[];
-  function setRoute(from,to){
-    route.from=from;route.to=to;wanted=5;if(route.mode==='last')route.mode='now';
+  let listed=[];const unfolded=new Set();
+  function setRoute(from,to,via=''){
+    route.from=from;route.to=to;route.via=via===from||via===to?'':via;wanted=5;if(route.mode==='last')route.mode='now';
     if(from&&to){recent=unique([{from,to},...recent],routeKey).slice(0,4);store('recent',recent);}
   }
   function choose(end,name){
@@ -128,20 +128,23 @@ export function createPages(app){
       // The same station at both ends would be no journey: the other one is asked for again.
       const other=end==='home'?'work':'home';commute[end]=name;if(commute[other]===name)commute[other]='';store('commute',commute);return;
     }
+    if(end==='via'){if([route.from,route.to].includes(name))app.toast(say('Cette gare est déjà dans le trajet.'));else setRoute(route.from,route.to,name);return;}
     const other=end==='from'?'to':'from';
     // Choosing the station of the other end turns the journey round.
     const swapped=route[other]===name?route[end]:route[other];
-    if(end==='from')setRoute(name,swapped);else setRoute(swapped,name);
+    if(end==='from')setRoute(name,swapped,route.via);else setRoute(swapped,name,route.via);
   }
   function drawPlan(now){
     for(const end of ['from','to']){text($('plan-'+end),route[end]||(end==='from'?say('Choisir le départ'):say('Choisir l’arrivée')));$('plan-'+end).classList.toggle('blank',!route[end]);}
-    const complete=Boolean(route.from&&route.to),kept=routes.some(r=>routeKey(r)===routeKey(route));
+    const complete=Boolean(route.from&&route.to),{via}=route;
+    $('plan-via-button').hidden=!via;text($('plan-via'),via);$('plan-step').hidden=!complete;text($('plan-step'),via?say('Retirer l’étape'):say('Ajouter une étape'));
+    const kept=routes.some(r=>routeKey(r)===routeKey(route));
     popIn($('plan-keep'),complete);mark($('plan-keep'),kept,'route');
     for(const b of document.querySelectorAll('[data-when]'))b.setAttribute('aria-pressed',b.dataset.when===(route.mode==='last'?'now':route.mode));
     app.placeThumbs();
     $('plan-moment').hidden=!route.moment;
     if(route.moment){const name=shortDay(route.moment.day,now.day);text($('plan-date-text'),name[0].toUpperCase()+name.slice(1));text($('plan-time-text'),clock(route.moment.seconds));}
-    const last=route.mode==='last',arrive=last||route.mode==='arrive',count=last?2:wanted,reply=complete?ask(route.from,route.to,moment(now),count,false,arrive):{list:[]};
+    const last=route.mode==='last',arrive=last||route.mode==='arrive',count=last?2:wanted,reply=complete?ask(route.from,route.to,moment(now),count,false,arrive,via):{list:[]};
     // What has already left is of no use to someone who must arrive.
     const answer=arrive?{...reply,list:reply.list.filter(j=>expect(j,app.live()).departure>now.seconds+offsetOf(now.day,j.day))}:reply;listed=answer.list;
     const shown=(route.moment||last)&&answer.list.length?dateOf(answer.list[0].day,answer.list[0].departure):now.day;
@@ -149,7 +152,7 @@ export function createPages(app){
     for(const [i,row] of [...$('journeys').children].entries())row.classList.toggle('ink',!i);
     const {margin,changes}=app.rules(),limits=[changes===0?say('Trajets directs seulement'):changes===1?say('1 changement au maximum'):'',margin&&changes!==0?say('{0} min de plus par changement',margin/60):''].filter(Boolean).join(', ');
     $('plan-rules').hidden=!limits||!complete;text($('plan-rules-text'),limits);
-    $('later').hidden=last||answer.list.length<wanted||wanted>=30;text($('later'),arrive?say('Trajets plus tôt'):say('Trajets suivants'));
+    $('later').hidden=last||answer.list.length<(via?1:wanted)||wanted>=30;text($('later'),arrive?say('Trajets plus tôt'):say('Trajets suivants'));
     $('last-one').hidden=!complete||Boolean(route.moment)||Boolean(answer.waiting)&&!last;text($('last-one'),last?say('Revenir aux prochains trajets'):say('Dernier trajet du soir'));
     $('last-note').hidden=!last||!answer.list.length;
     text($('plan-day'),!answer.list.length?'':last?say('Dernier trajet du soir'):arrive?say('Arrivée avant {0}',clock(route.moment.seconds))+(route.moment.day===now.day?'':', '+shortDay(route.moment.day,now.day)):route.moment?say('Départs {0}',dayName(shown,now.day)):'');$('plan-day').hidden=!$('plan-day').textContent;
@@ -192,6 +195,7 @@ export function createPages(app){
     const journey=journeys.get(id);
     if(!journey)return;
     const e=expect(journey,app.live()),from=now.seconds+offsetOf(now.day,journey.day),wait=e.departure-from;
+    $('calendar').journey=id;$('calendar').hidden=from>=e.departure;
     text($('journey-title'),journey.from+' → '+journey.to);
     mark($('journey-keep'),routes.some(r=>routeKey(r)===routeKey(journey)),'route');
     text($('journey-times'),clock(e.departure)+' → '+clock(e.arrival));
@@ -220,10 +224,16 @@ export function createPages(app){
       }
       const {leg,departure,arrival,board,leave}=train,stops=(leg.end-leg.start)/3-1;
       const stop=(name,time,planned,track)=>make('span','stop',[make('span','at',[...(time>planned?[make('time','old',clock(planned))]:[]),make('time',time>planned?'late':'',clock(time))]),make('strong','',name),make('small','',track.platform?make('span','track'+(track.changed?' late':''),track.changed?say('Voie\u00a0{0}, changée',track.platform):say('Voie\u00a0{0}',track.platform)):'')]);
-      return {signature:[departure,arrival,board.platform,leave.platform,train.cancelled].join(),build:()=>{
+      // The stops on the way, folded until they are asked for.
+      const mark=id+'#'+leg.start,open=unfolded.has(mark),{calls,index,offset}=leg.train,times=train.live?.calls??calls,middle=[];
+      if(open)for(let i=leg.start+3;i<leg.end;i+=3)middle.push([index.stations[calls[i]][0],times[i+2]-offset,times[i+2]-calls[i+2]>=60]);
+      return {signature:[departure,arrival,board.platform,leave.platform,train.cancelled,open,...middle.map(([,time])=>time)].join(),build:()=>{
         const row=button('leg-card '+leg.train.group+'-way'+(train.cancelled?' cancelled':''),[stop(leg.from,departure,leg.departure,board),
-          make('span','ride',[pill(leg.train.line),make('small',train.cancelled?'late':'',train.cancelled?say('Train supprimé'):say('direction {0}',leg.train.destination)+', '+(stops?many('{0} arrêt','{0} arrêts',stops):say('sans arrêt')))]),stop(leg.to,arrival,leg.arrival,leave)],()=>app.open({name:'train',key:leg.key,at:leg.from}));
-        return row;
+          make('span','ride',[pill(leg.train.line),make('small',train.cancelled?'late':'',train.cancelled?say('Train supprimé'):say('direction {0}',leg.train.destination)+', '+(stops?many('{0} arrêt','{0} arrêts',stops):say('sans arrêt')))]),
+          ...(open?[make('span','middle',middle.map(([name,time,late])=>make('span','',[make('time',late?'late':'',clock(time)),name])))]:[]),stop(leg.to,arrival,leg.arrival,leave)],()=>app.open({name:'train',key:leg.key,at:leg.from}));
+        if(!stops)return row;
+        const toggle=button('text-button through',open?say('Masquer les arrêts'):say('Voir les arrêts'),()=>{if(!unfolded.delete(mark))unfolded.add(mark);app.refresh();});
+        toggle.setAttribute('aria-expanded',open);return [row,toggle];
       }};
     });
     // When the plan breaks: how to go on from there.
@@ -349,8 +359,17 @@ export function createPages(app){
   // Controls -------------------------------------------------------------------------------------------------------
   $('plan-from-button').addEventListener('click',()=>app.open({name:'search',pick:'from'}));
   $('plan-to-button').addEventListener('click',()=>app.open({name:'search',pick:'to'}));
+  $('plan-via-button').addEventListener('click',()=>app.open({name:'search',pick:'via'}));
+  $('plan-step').addEventListener('click',()=>{if(route.via){setRoute(route.from,route.to);app.routeChanged();}else app.open({name:'search',pick:'via'});});
+  $('calendar').addEventListener('click',()=>{
+    const journey=journeys.get($('calendar').journey);if(!journey)return;
+    const notes=journey.trains.map(({train,from,to,departure,arrival,start})=>{const track=train.index.stations[train.calls[start]][3];return [clock(departure)+' '+from+(track?', '+say('voie\u00a0{0}',track):''),train.line+' '+say('direction {0}',train.destination),clock(arrival)+' '+to].join('\n');}).join('\n\n')+'\n\n'+say('Horaire prévu : vérifiez les retards avant de partir.');
+    const link=make('a'),url=URL.createObjectURL(new Blob([calendar(journey,{title:journey.from+' → '+journey.to,place:journey.from,notes,address:location.protocol==='https:'?location.href:''})],{type:'text/calendar;charset=utf-8'}));
+    link.href=url;link.download='RailView.ics';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60e3);
+    app.toast(say('Ouvrez le fichier pour l’ajouter à votre calendrier.'));
+  });
   $('plan-swap').addEventListener('click',()=>{
-    setRoute(route.to,route.from);app.routeChanged();
+    setRoute(route.to,route.from,route.via);app.routeChanged();
     // The two names cross.
     if(!app.calm())for(const [id,by] of [['plan-from',62],['plan-to',-62]])$(id).animate([{opacity:.3,transform:`translateY(${by}px)`},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.32,.72,0,1)'});
     $('plan-swap').firstElementChild.animate(app.calm()?[]:[{transform:'rotate(0)'},{transform:'rotate(180deg)'}],{duration:320,easing:'cubic-bezier(.32,.72,0,1)'});});

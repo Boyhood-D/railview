@@ -151,7 +151,7 @@ function callsAt({index,trips},name){
   let names=callsByName.get(trips);
   if(!names){
     callsByName.set(trips,names=new Map());
-    for(const trip of trips)for(let i=0,calls=trip[4];i<calls.length-3;i+=3){
+    for(const trip of trips)for(let i=0,calls=trip[4];i<calls.length;i+=3){
       const station=index.stations[calls[i]][0],list=names.get(station);
       if(list)list.push(trip,i);else names.set(station,[trip,i]);
     }
@@ -164,6 +164,7 @@ export function departures(sessions,now,name,live=new Map(),{limit=40,ahead=5400
     const {day,offset,index}=session,list=callsAt(session,name);
     for(let n=0;n<list.length;n+=2){
       const trip=list[n],i=list[n+1],calls=trip[4];
+      if(i===calls.length-3)continue;
       const [,line,number]=trip,key=keyOf(day,trip),known=live.get(key),time=calls[i+2]-offset,expected=(known?.calls??calls)[i+2]-offset;
       if(expected<now.seconds||time>now.seconds+ahead)continue;
       // A train that comes back to the same station: its next departure counts.
@@ -175,6 +176,22 @@ export function departures(sessions,now,name,live=new Map(),{limit=40,ahead=5400
     }
   }
   return [...found.values()].sort((a,b)=>a.time-b.time||collator.compare(a.line,b.line)).slice(0,limit);
+}
+// The trains that come to a station, with where they come from, in the form of a departure.
+export function arrivals(sessions,now,name,live=new Map(),{limit=40,ahead=5400}={}){
+  const found=new Map();
+  for(const session of sessions){
+    const {day,offset,index}=session,list=callsAt(session,name);
+    for(let n=0;n<list.length;n+=2){
+      const trip=list[n],i=list[n+1],calls=trip[4];
+      if(!i)continue;
+      const [,line,number]=trip,key=keyOf(day,trip),known=live.get(key),time=calls[i+1]-offset,expected=(known?.calls??calls)[i+1]-offset;
+      if(expected<now.seconds||time>now.seconds+ahead||found.has(key))continue;
+      const platform=index.stations[calls[i]][3],told=known?.platforms?.[name];
+      found.set(key,{key,line:line||String(number||'Train'),number,time,expected,live:known,platform:told||platform,changed:Boolean(told&&platform&&told!==platform),destination:index.stations[calls[0]][0]});
+    }
+  }
+  return [...found.values()].sort((a,b)=>a.expected-b.expected||a.time-b.time||collator.compare(a.line,b.line)).slice(0,limit);
 }
 // The departures that go on to a place without a change, each with the stop that was found and its arrival there.
 export function towards(list,query){
