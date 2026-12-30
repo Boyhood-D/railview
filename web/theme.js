@@ -13,7 +13,9 @@
     if(document.startViewTransition&&document.documentElement.dataset.motion!=='reduced')document.startViewTransition(apply).ready.catch(()=>{});else apply();}};
   apply();
   // The other settings: only these values count, whatever the storage holds.
-  const choices={text:['normal','large','larger'],start:['home','plan','favourites'],margin:['0','3','6'],changes:['any','1','0'],awake:['off','on'],chime:['on','off'],opening:['on','off'],motion:['unasked','full','reduced'],lang:['auto','fr','de','it','en']};
+  const access=['0','5','10','15','20','30'],hours=Array.from({length:20},(_,i)=>String(i+4));
+  const choices={outward:access,inward:access,returnHour:['12',...hours.filter(h=>h!=='12')],notice:['2','1','5','10'],platformSound:['off','on'],
+    ...Object.fromEntries(Array.from({length:7},(_,i)=>['weekday'+i,['on','off']])),text:['normal','large','larger'],start:['home','plan','favourites'],margin:['0','3','6'],changes:['any','1','0'],awake:['off','on'],chime:['on','off'],opening:['on','off'],motion:['unasked','full','reduced'],lang:['auto','fr','de','it','en']};
   const settings=Object.fromEntries(Object.entries(choices).map(([name,values])=>[name,values[0]]));
 // What another tab has chosen since counts too, so this one never puts an old choice back.
   const recall=()=>{try{const kept=JSON.parse(localStorage.getItem('railview-settings'));for(const name in choices)if(choices[name].includes(kept?.[name]))settings[name]=kept[name];}catch{}};
@@ -22,7 +24,7 @@
   const size=()=>{const {dataset}=document.documentElement;dataset.text=settings.text;dataset.motion=settings.motion==='reduced'?'reduced':'full';};
   // Until someone chooses, the language is the first one of the device that the page speaks.
   const language=()=>settings.lang!=='auto'?settings.lang:(navigator.languages??[navigator.language]).map(name=>String(name).toLowerCase().replace(/^gsw/,'de').slice(0,2)).find(name=>choices.lang.includes(name))??'en';
-  window.railviewSettings={language,get:name=>settings[name],set(name,value){
+  window.railviewSettings={language,recall(){recall();size();},values:name=>choices[name].slice(),get:name=>settings[name],set(name,value){
     if(!choices[name]?.includes(value))return;
     recall();settings[name]=value;size();
     try{localStorage.setItem('railview-settings',JSON.stringify(settings));}catch{}

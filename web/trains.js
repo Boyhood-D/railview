@@ -8,6 +8,10 @@ export function timeNow(date=new Date()){
   const t=Object.fromEntries(formatter.formatToParts(date).map(v=>[v.type,v.value]));
   return momentOf([t.year,t.month,t.day].join('-'),+t.hour*3600 + +t.minute*60 + +t.second);
 }
+export function validDay(day){
+  const time=Date.parse(day);
+  return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===day;
+}
 export function momentOf(day,seconds){
   const near=days=>new Date(Date.parse(day+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);
   return {day,yesterday:near(-1),tomorrow:near(1),seconds};
@@ -102,7 +106,7 @@ export function calculate(sessions,now,border,live=new Map()){
       while(pos+3<times.length&&times[pos+2]<=seconds)pos+=3;
       const previous=Math.max(0,pos-3),atPlatform=seconds>=times[pos+1];
       const late=known?Math.round((times[pos+1+!pos]-calls[pos+1+!pos])/60):0;
-      const train={key,id,day,offset,owner,late,line:line||String(number||'Train'),number,calls,times,index,pos,live:known,atPlatform,
+      const train={key,id,day,offset,owner,late,line:line||String(number||'Train'),number,calls,times,index,pos,live:known?.delay===null&&!known.cancelled?undefined:known,atPlatform,
         from:stations[calls[previous]],to:stations[calls[pos]],
         way:pos?path?.(calls[previous],calls[pos]):path?.(calls[0],calls[3]),
         start:times[previous+2],end:Math.max(times[previous+2]+1,times[pos+1])};
@@ -170,7 +174,7 @@ export function departures(sessions,now,name,live=new Map(),{limit=40,ahead=5400
       // A train that comes back to the same station: its next departure counts.
       if(found.has(key))continue;
       const platform=index.stations[calls[i]][3];
-      found.set(key,{key,line:line||String(number||'Train'),number,time,expected,live:known,platform:known?.platforms?.[name]||platform,
+      found.set(key,{key,line:line||String(number||'Train'),number,time,expected,live:known?.delay===null&&!known.cancelled?undefined:known,platform:known?.platforms?.[name]||platform,
         changed:Boolean(known?.platforms?.[name]&&platform&&known.platforms[name]!==platform),
         destination:index.stations[calls.at(-3)][0],calls,index,day,offset,at:i});
     }
@@ -189,7 +193,7 @@ export function arrivals(sessions,now,name,live=new Map(),{limit=40,ahead=5400}=
       const [,line,number]=trip,key=keyOf(day,trip),known=live.get(key),time=calls[i+1]-offset,expected=(known?.calls??calls)[i+1]-offset;
       if(expected<now.seconds||time>now.seconds+ahead||found.has(key))continue;
       const platform=index.stations[calls[i]][3],told=known?.platforms?.[name];
-      found.set(key,{key,line:line||String(number||'Train'),number,time,expected,live:known,platform:told||platform,changed:Boolean(told&&platform&&told!==platform),destination:index.stations[calls[0]][0]});
+      found.set(key,{key,line:line||String(number||'Train'),number,time,expected,live:known?.delay===null&&!known.cancelled?undefined:known,platform:told||platform,changed:Boolean(told&&platform&&told!==platform),destination:index.stations[calls[0]][0]});
     }
   }
   return [...found.values()].sort((a,b)=>a.expected-b.expected||a.time-b.time||collator.compare(a.line,b.line)).slice(0,limit);

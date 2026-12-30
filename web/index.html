@@ -127,6 +127,7 @@
         </div>
         <h2 id="plan-day" hidden></h2>
         <button id="plan-rules" class="text-button rules" hidden><span id="plan-rules-text"></span><span class="sr">. Modifier dans les paramètres</span></button>
+        <button id="previous" class="quiet" hidden>Trajets précédents</button>
         <ul id="journeys" class="rows journeys"></ul>
         <p id="last-note" class="note" hidden>En train seulement, sans bus ni tram, avec une arrivée avant 4 h. Vérifiez avant de partir.</p>
         <button id="later" class="quiet" hidden>Trajets suivants</button>
@@ -177,11 +178,12 @@
           <div class="switches"><button role="switch" aria-checked="true" data-switch="opening"><span>Animation d’ouverture</span><i></i></button><button id="reduce" role="switch" aria-checked="false"><span>Réduire les animations</span><i></i></button></div></div>
         <h3>Mon trajet du quotidien</h3>
         <div class="ends daily"><button id="commute-home-button"><span>Domicile</span><strong id="commute-home" class="blank">Choisir une gare</strong></button><button id="commute-work-button"><span>Travail</span><strong id="commute-work" class="blank">Choisir une gare</strong></button></div>
+        <div id="daily-options" class="group" hidden></div>
         <button id="commute-forget" class="text-button" hidden>Effacer</button>
-        <p class="note first">Le prochain départ s’affiche sur la page d’accueil : l’aller jusqu’à midi, le retour ensuite.</p>
+        <p class="note first">Le prochain départ s’affiche sur la page d’accueil les jours choisis.</p>
         <h3>Trajets</h3>
         <div class="group"><div class="setting"><h4>Temps pour changer de train</h4><div class="segments" role="group" aria-label="Temps pour changer de train" data-setting="margin"><button data-value="0">Normal</button><button data-value="3">+3 min</button><button data-value="6">+6 min</button></div></div><div class="setting"><h4>Changements dans un trajet</h4><div class="segments" role="group" aria-label="Changements dans un trajet" data-setting="changes"><button data-value="any">Sans limite</button><button data-value="1">1 au plus</button><button data-value="0">Direct</button></div></div>
-          <div class="switches"><button id="awake" role="switch" aria-checked="false" data-switch="awake"><span>Garder l’écran allumé pendant le suivi d’un train</span><i></i></button><button role="switch" aria-checked="true" data-switch="chime"><span>Son avant de descendre</span><i></i></button></div></div>
+          <div class="switches"><button id="awake" role="switch" aria-checked="false" data-switch="awake"><span>Garder l’écran allumé pendant le suivi d’un train</span><i></i></button><button role="switch" aria-checked="true" data-switch="chime"><span>Son avant de descendre</span><i></i></button><div id="notice-option"></div><button role="switch" aria-checked="false" data-switch="platformSound"><span>Son en cas de changement de voie</span><i></i></button></div></div>
         <div class="zoom-row"><button id="option-zoom-out">Éloigner</button><button id="option-zoom-in">Rapprocher</button></div>
         <p class="note">Site personnel et indépendant, sans lien avec la Confédération, les CFF ou une autre compagnie.</p>
         <p class="note">Voies : Office fédéral des transports. Frontières et images : swisstopo. Horaires et affluence : Plateforme open data mobilité suisse. Retards : opentransportdata.swiss et transport.opendata.ch. Perturbations et composition du jour : opentransportdata.swiss. Composition habituelle : CFF (data.sbb.ch).</p>
@@ -190,7 +192,7 @@
         <p class="note">Sans compte, sans publicité et sans traceur. Votre position, vos favoris, vos trajets récents et vos réglages restent sur votre appareil. Pour connaître les retards, l’application demande à transport.opendata.ch les gares et les trains affichés, dont vos favoris quand vous les ouvrez ; si vous utilisez votre position, c’est la gare la plus proche. Les perturbations sont lues dans un fichier commun sur GitHub, sans dire ce que vous regardez. Les images satellite viennent de swisstopo.</p>
         <button id="erase" class="quiet danger">Effacer mes données</button>
         <p class="note">Retire de cet appareil les favoris, les trajets récents et les réglages.</p>
-        <p class="note version">RailView 0.25.1, <time datetime="2026-12-30">30 décembre 2026</time></p>
+        <p class="note version">RailView 0.26.0, <time datetime="2026-12-30">30 décembre 2026</time></p>
       </section>
     </div>
     <i id="shade" class="shade-foot"></i>
