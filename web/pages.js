@@ -15,6 +15,14 @@ const label=value=>typeof value==='string'?value.slice(0,30):'';
 const list=(key,check,read,data)=>{const value=data?data[key]:stored(key,[]);return Array.isArray(value)?value.filter(v=>v&&check(v)).map(read).slice(0,LIMIT):[];};
 const unique=(values,keyOf)=>[...new Map(values.map(v=>[keyOf(v),v])).values()];
 const isRoute=r=>isText(r.from)&&isText(r.to)&&r.from!==r.to,routeKey=r=>r.from+'|'+r.to+(r.via?'|'+r.via:''),trainKey=t=>[t.line,t.number,t.at].join('|');
+export function homeStations(favourites,visited,choice,places){
+  const recent=Array.isArray(visited)?visited.slice(0,5):[];
+  const names=[...new Set([...favourites,...recent,'Zürich HB','Bern','Genève','Lausanne','Basel SBB'])].filter(name=>places.has(name)).slice(0,5);
+  return {names,station:places.has(choice)?choice:names[0]};
+}
+export function homeRoutes(recent,routes,place){
+  return unique([...recent,...routes],routeKey).filter(r=>place(r.from)&&place(r.to)&&(!r.via||place(r.via))).slice(0,3);
+}
 const changesOf=n=>many('{0} changement','{0} changements',n),soonest=wait=>wait<60?say('part maintenant'):say('dans {0}',countdown(wait));
 const lasting=seconds=>seconds<3600?Math.round(seconds/60)+'\u00a0min':Math.floor(seconds/3600)+'\u00a0h\u00a0'+String(Math.round(seconds/60)%60).padStart(2,'0');
 const dayName=(day,today)=>{
@@ -418,7 +426,7 @@ export function createPages(app){
     return {signature:given+rows.map(([d,row])=>d.key+row.signature).join('/')+loading,build:()=>[button('card-head',[make('i','sign'),make('span','text',[make('strong','',given||name),...(given?[make('small','',name)]:[])]),icon('M9 6l6 6-6 6')],()=>app.open({name:'station',station:name})),
       ...(rows.length?rows.map(([,row])=>row.build()):[make('p','quiet-note',loading?say('Chargement des horaires…'):say('Aucun départ prévu dans les prochaines heures.'))])]};
   }
-  const titleOf=({from,to,via})=>from+' → '+to+(via?', via '+via:'');
+  const titleOf=({from,to,via})=>from+' → '+to+(via?', '+say('via {0}',via):'');
   function routeCard(r,index,now){
     const title=titleOf(r);
     if(editing)return {signature:'edit'+index+'/'+routes.length,build:()=>editRow(title,r.label,index,routes.length,routes,v=>{r.label=v;})};
@@ -589,6 +597,14 @@ export function createPages(app){
       const now=timeNow();if(!day||!known(day)||day<now.day&&offsetOf(now.day,day)+now.seconds-h*3600-m*60>4*3600)return;
       route.mode=letter==='A'?'arrive':'leave';route.moment=momentOf(day,h*3600+m*60);write(route.moment);bound();
     },
+    drawHomeRoutes(){
+      const items=homeRoutes(recent,routes,app.place);
+      $('home-resume').hidden=!items.length;$('home-plan').hidden=Boolean(items.length);
+      $('home-daily').hidden=Boolean(commute.home&&commute.work);
+      fill($('home-routes'),items,routeKey,r=>({signature:titleOf(r),build:()=>button('',make('span','text',make('strong','',titleOf(r))),()=>{
+        setRoute(r.from,r.to,r.via);route.mode='now';route.moment=null;app.open({name:'plan'});
+      })}));
+    },
     route:()=>route,stations:()=>stations,isStation:name=>stations.includes(name),
     toggleStation(name){return toggle(stations,name,v=>v,name);},
     savedAt:(train,at)=>saved.some(t=>trainKey(t)===trainKey({...train,at})),
@@ -622,7 +638,6 @@ export function createPages(app){
     jobs(view,now){
       const jobs=[],soon=(train,time,every)=>{const wait=time-now.seconds-offsetOf(now.day,train.day);if(train.number&&wait<2*3600&&train.calls.at(-1)-offsetOf(now.day,train.day)>now.seconds)jobs.push({id:'t'+train.key,train,every});};
       const board=(name,every)=>{const place=app.place(name);if(place?.number)jobs.push({id:'s'+place.number,station:place.number,every,past:12});};
-      if(view.name==='home'){const id=daily(now)&&$('commute').journey,first=journeys.get(id)?.trains[0];if(first)soon(first.train,first.train.calls[first.start+2],90);}
       if(view.name==='journey')for(const leg of (view.journey??journeys.get(view.key))?.trains??[])soon(leg.train,leg.train.calls[leg.start+2],50);
       if(view.name==='plan'&&!tiles.active()&&route.from&&route.to){
         if(!route.moment)board(route.from,90);

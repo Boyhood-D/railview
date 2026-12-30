@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.28.0
+
+- **A fuller start page** on a computer, and on a phone once the panel is raised: the next departures of a station of your choice, recent and favourite journeys to take up again, and the official traffic messages. The resting panel on a phone stays as simple as before.
+- The small train no longer covers the greeting, in any language.
+
 ## 0.27.0
 
 ### Interface

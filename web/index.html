@@ -62,6 +62,20 @@
         <div id="commute-block" class="rows" hidden><button id="commute"><span class="text"><strong id="commute-title"></strong><small id="commute-text"></small></span><span class="due"><b id="commute-wait"></b><small id="commute-time"></small></span></button></div>
         <div id="delayed-block" hidden><h2>Trains en retard</h2><ul id="delayed" class="rows"></ul><button id="delayed-all" class="text-button" aria-expanded="false" hidden>Tout voir</button><p id="delayed-note" class="note"></p></div>
         <div id="motion-offer" class="offer" hidden><p>Votre appareil demande moins d’animations. Voulez-vous les réduire ici aussi ?</p><button id="motion-less" class="text-button">Les réduire</button><button id="motion-keep" class="text-button">Non merci</button></div>
+        <div id="home-extra" hidden>
+          <div id="home-board" hidden>
+            <h2><span>Prochains départs</span><button id="home-station"></button></h2>
+            <ul id="home-chips" aria-label="Choisir une gare"></ul>
+            <ul id="home-departures" class="rows departures"></ul>
+            <button id="home-all" class="text-button">Voir tous les départs</button>
+          </div>
+          <div id="home-resume" hidden><h2>Reprendre un trajet</h2><ul id="home-routes" class="rows"></ul></div>
+          <button id="home-plan" class="quiet">Préparer un trajet</button>
+          <button id="home-daily" class="quiet flat">Ajouter mon trajet du quotidien</button>
+          <div id="home-traffic" hidden><h2>Infos trafic</h2><ul id="home-alerts" class="alerts"></ul>
+            <button id="home-more" class="text-button" aria-controls="home-alerts" aria-expanded="false">Voir plus</button>
+          </div>
+        </div>
         <div id="filters-block"><h2 id="filters-title">Afficher sur la carte</h2><div id="filters" class="segments" role="group" aria-label="Trains affichés"></div><button id="all-lines" class="quiet flat" hidden>Montrer tous les trains</button></div>
         <p class="note">Positions calculées avec les horaires et les retards connus. Vérifiez votre train auprès de votre compagnie avant de partir.</p>
       </section>
@@ -200,7 +214,7 @@
         <p class="note">Sans compte, sans publicité et sans traceur. Votre position, vos favoris, vos trajets récents et vos réglages restent sur votre appareil. Pour connaître les retards, l’application demande à transport.opendata.ch les gares et les trains affichés, dont vos favoris quand vous les ouvrez ; si vous utilisez votre position, c’est la gare la plus proche. Les perturbations sont lues dans un fichier commun sur GitHub, sans dire ce que vous regardez. Les images satellite viennent de swisstopo.</p>
         <button id="erase" class="quiet danger">Effacer mes données</button>
         <p class="note">Retire de cet appareil les favoris, les trajets récents et les réglages.</p>
-        <p class="note version">RailView 0.27.0, <time datetime="2026-12-30">30 décembre 2026</time></p>
+        <p class="note version">RailView 0.28.0, <time datetime="2026-12-30">30 décembre 2026</time></p>
       </section>
     </div>
     <i id="shade" class="shade-foot"></i>

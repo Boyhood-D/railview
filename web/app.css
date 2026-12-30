@@ -87,7 +87,7 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 .greeting{flex:none;margin:0;overflow:clip;container-type:inline-size;font-weight:700;line-height:1.08}.greeting>span{display:block;letter-spacing:-.04em;padding:4px 16px 16px;font-size:min(2rem,(100cqi - 124px)/7.3)}.greeting span span{display:block}@media(max-height:500px){.greeting{display:none}}
 /* A small train stands at its station beside the words; its coaches fade towards them. Only the clock of the station moves, once a minute. */
 .greeting .ask{display:flex;align-items:flex-end;white-space:nowrap}
-.greeting .little{position:relative;flex:1;min-width:84px;max-width:104px;padding-top:.5em;margin:-.8em 0 .1em 8px;overflow:hidden;-webkit-mask:linear-gradient(90deg,#0000,#000 24%,#000 93%,#0000);mask:linear-gradient(90deg,#0000,#000 24%,#000 93%,#0000)}
+.greeting .little{position:relative;flex:1;min-width:0;max-width:104px;font-size:.65em;height:1.6em;padding-top:.48em;margin-left:auto;border-left:8px solid transparent;overflow:hidden;-webkit-mask:linear-gradient(90deg,#0000,#000 24%,#000 93%,#0000);mask:linear-gradient(90deg,#0000,#000 24%,#000 93%,#0000)}
 .little svg{position:relative;z-index:1;display:block;float:right;height:.72em;width:auto;margin:0 10% -.5px 0;stroke:none;fill:#000}
 .little .wire{fill:none;stroke:var(--art-line);stroke-width:1.3}.little .edge{fill:none;stroke:var(--art-edge);stroke-width:.8}
 .little i{position:relative;display:block;clear:both;height:5px;background:linear-gradient(var(--art-line) 2px,#0000 2px),repeating-linear-gradient(90deg,var(--art-line) 0 5px,#0000 5px 12px)}
@@ -135,6 +135,18 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 .rows time{font-weight:700;font-variant-numeric:tabular-nums}.rows .due{text-align:right;flex:none}.rows .due time+time{margin-left:6px}.rows time.old{text-decoration:line-through;color:var(--muted);font-weight:400;font-size:.86rem}.rows .due small{font-variant-numeric:tabular-nums}.rows .due time{white-space:nowrap}
 .due b{display:block;font-size:1.06rem;font-weight:700;letter-spacing:-.012em;font-variant-numeric:tabular-nums;white-space:nowrap}.due small time{font-weight:500}.due small time.old{font-size:inherit}.due small time+time{margin-left:5px;font-weight:700}
 .track{display:inline-block;padding:0 7px;margin-right:6px;border-radius:7px;background:var(--fill);color:var(--text);font-size:.82rem;font-weight:600;line-height:1.5;letter-spacing:0;font-variant-numeric:tabular-nums}.track:empty{display:none}.track.late{background:color-mix(in srgb,var(--late) 13%,transparent)}
+#home-board h2{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;margin-bottom:4px}
+#home-station{min-width:44px;min-height:44px;text-align:left;overflow-wrap:anywhere;font-weight:inherit;text-decoration:underline;text-underline-offset:4px}
+#home-chips{display:flex;overflow-x:auto;gap:6px;padding:3px 0 10px;scrollbar-width:thin}
+#home-chips button{min-height:44px;min-width:44px;padding:0 14px;white-space:nowrap;border-radius:24px;background:var(--group);font-size:.88rem;font-weight:600}
+#home-chips [aria-pressed=true]{background:var(--fill);box-shadow:inset 0 0 0 1px var(--muted)}
+#home-extra .quiet{padding:8px 14px;overflow-wrap:anywhere}
+#home-routes strong{white-space:normal;overflow-wrap:anywhere}
+#home-extra .text-button{display:block;margin:4px auto}
+#home-departures .due{max-width:43%;overflow-wrap:anywhere}
+#home-departures .due b{white-space:normal}
+#home-departures .due time{display:inline-block}
+#home-departures .track{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 /* The first departure is the one people came for. */
 /* The next departure has the full colour of its train, like the card it opens. */
 #departures{container-type:inline-size}#departures li:first-child{padding:0}#departures li:first-child button{--good:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;min-height:104px;padding:12px 16px;border-radius:26px;color:#fff;background:linear-gradient(160deg,color-mix(in srgb,var(--deep) 90%,#fff),var(--deep) 55%)}#departures li:first-child small.late{color:inherit!important}#departures li:first-child time.late,#departures li:first-child .track.late{display:inline-block;background:var(--panel);border-radius:7px;padding:2px 4px}#departures li:first-child .pill{justify-self:start}#departures li:first-child .text{grid-area:2/1}#departures li:first-child .due{grid-area:1/2/3;max-width:46cqi;overflow-wrap:anywhere}#departures li:first-child .due b{white-space:normal}#departures li:first-child .text strong{white-space:normal;overflow-wrap:break-word;line-height:1.12;font-size:1.25rem;font-weight:700;letter-spacing:-.022em}#departures li:first-child .due b{font-size:min(1.5rem,8.3cqi);line-height:1;letter-spacing:-.04em}#departures li:first-child :is(.due b,small,time){color:inherit}#departures li:first-child small{font-size:.875rem;margin-top:4px}#departures li:first-child .track{font-size:.92rem;color:inherit;background:rgba(0,0,0,.18)}#departures li:first-child .pill{min-width:54px;min-height:27px;font-size:.96rem;border-radius:10px;background:#fff;color:var(--deep)}
