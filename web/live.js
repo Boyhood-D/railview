@@ -104,11 +104,14 @@ export function createLive({sessions,wanted,onChange}){
     if(asked.size>400)for(const [id,time] of asked)if(Date.now()-time>3600e3)asked.delete(id);
     if(job.train){
       const {trips}=await ask('trip?number='+job.train.number+'&date='+job.train.day);
+      // A new timetable clears pending requests along with the old train numbers.
+      if(!asked.has(job.id))return;
       store(matchTrip(trips??[],job.train));
     }else{
       const from=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zurich',dateStyle:'short',timeStyle:'short'}).format(Date.now()-(job.past??25)*60e3);
       const {stationboard}=await ask('stationboard?id='+job.station+'&limit=160&datetime='+encodeURIComponent(from)
         +fields('stationboard/name','stationboard/number','stationboard/stop/departure','stationboard/stop/delay','stationboard/stop/platform','stationboard/stop/prognosis/platform','stationboard/stop/prognosis/capacity2nd'));
+      if(!asked.has(job.id))return;
       for(const entry of matchBoard(stationboard??[],sessions(),job.station))store(entry);
     }
   }

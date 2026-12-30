@@ -2,7 +2,8 @@
 import {mercator} from './geo.js';
 
 const cache=new Map();
-let manifest,asking=null,failedNetwork=null;
+let manifest,asking=null;
+const failed=new Map();
 async function request(path,cacheMode){
   const response=await fetch('data/'+path,{cache:cacheMode,signal:AbortSignal.timeout(120000)});
   if(!response.ok)throw Object.assign(Error('Data request failed'),{status:response.status});
@@ -32,14 +33,19 @@ export async function loadFile(name){
   const {files}=await loadManifest(),path=files[name];
   if(!path)throw Error('Unknown data file '+name);
   if(!cache.has(path)){
-    const promise=request(path,path===failedNetwork?'reload':'default').then(response=>
-      new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()).then(value=>name==='network'?decodeNetwork(value):value);
+    const promise=request(path,failed.get(name)===path?'reload':'default').then(response=>
+      new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()).then(value=>{
+        if(name.startsWith('trips-'))checkColumns(value);
+        const result=name==='network'?decodeNetwork(value):value;
+        failed.delete(name);
+        return result;
+      });
     cache.set(path,promise);
     promise.catch(()=>{
       if(cache.get(path)!==promise)return;
       cache.delete(path);
-      // A failed startup must also bypass the offline copy on the next try.
-      if(name==='network')failedNetwork=path;
+      // A damaged offline copy would otherwise fail on every retry.
+      failed.set(name,path);
     });
   }
   try{return await cache.get(path);}
@@ -71,8 +77,12 @@ export function decodeNetwork({b,l,r}){
   if(!Array.isArray(b)||!b.length||!Array.isArray(l)||!Array.isArray(r))throw Error('Invalid network');
   return {border:b.map(decode),lakes:l.map(decode),rails:r.map(decode)};
 }
+function checkColumns({columns}){
+  if(!Array.isArray(columns)||columns.length<7||!columns.slice(0,7).every(c=>Array.isArray(c)&&c.length===columns[0].length))throw Error('Invalid trip columns');
+}
 // Rebuilds [id, line, number, service, calls, company] for the accepted services and numbers; calls repeats station, arrival, departure.
 export function decodeTrips({lines,routes,rhythms,columns},accept=()=>true){
+  checkColumns({columns});
   const [ids,lineIds,numbers,services,routeIds,starts,rhythmIds]=columns,rows=[];
   let id=0;
   for(let n=0;n<ids.length;n++){

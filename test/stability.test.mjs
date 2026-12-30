@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gzipSync} from 'node:zlib';
-import {decodeNetwork,loadFile} from '../web/data.js';
+import {decodeNetwork,decodeTrips,loadFile} from '../web/data.js';
 import {createBorder} from '../web/geo.js';
 import {createGround} from '../web/ground.js';
 import {preparePlanner} from '../web/journeys.js';
@@ -15,11 +15,17 @@ test('bad coordinates never reach the band loop',()=>{
   for(const y of [-Infinity,1e30,NaN])assert.throws(()=>createBorder([[0,y,1,0]]));
 });
 
+test('a truncated service column cannot silently hide trips',()=>{
+  const columns=[[1],[0],[12],[],[0],[3600],[0]];
+  assert.throws(()=>decodeTrips({columns},service=>service===1),/Invalid trip columns/);
+});
+
 test('startup retries invalid manifests and compressed networks',async t=>{
   const modes=[];
   t.mock.method(globalThis,'fetch',async (url,options)=>{
     modes.push(options.cache);
-    if(url.endsWith('.json'))return Response.json(modes.length===1?{}:{files:{network:'map.gz'},editions:[]});
+    if(url.endsWith('.json'))return Response.json(modes.length===1?{}:{files:{network:'map.gz','trips-1':'part.gz'},editions:[]});
+    if(url.endsWith('part.gz'))return new Response(gzipSync(JSON.stringify({columns:modes.length===5?[]:Array.from({length:7},()=>[])})));
     return new Response(gzipSync(JSON.stringify(modes.length===3?{l:[],r:[]}:{b:[[0,0,1,1]],l:[],r:[]})));
   });
   await assert.rejects(loadFile('network'));
@@ -28,6 +34,9 @@ test('startup retries invalid manifests and compressed networks',async t=>{
   assert.equal(network.border.length,1);
   assert.equal(await loadFile('network'),network);
   assert.deepEqual(modes,['no-cache','no-cache','default','reload']);
+  await assert.rejects(loadFile('trips-1'));
+  await loadFile('trips-1');
+  assert.deepEqual(modes.slice(-2),['default','reload']);
 });
 
 test('an evicted planner stops before starting or resuming work',async()=>{

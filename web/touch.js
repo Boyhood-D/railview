@@ -98,9 +98,10 @@ export function createTiles(app,lists,go){
     painting=0;
     if(!visible||!active||document.hidden||drag)return;
     const colour=getComputedStyle(grid).getPropertyValue('--rail').trim(),ratio=Math.min(devicePixelRatio,2);
-    for(const tile of buttons){
-      if(!tile.station)continue;
-      const width=tile.clientWidth,height=tile.clientHeight,place=app.place(tile.station);
+    // Measure all tiles before inserting any canvas.
+    const sizes=buttons.filter(tile=>tile.station).map(tile=>[tile,tile.clientWidth,tile.clientHeight]);
+    for(const [tile,width,height] of sizes){
+      const place=app.place(tile.station);
       if(!width||!height||!place)continue;
       const key=[tile.station,colour,width,height,ratio].join('|');
       let canvas=cache.get(key);

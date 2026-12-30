@@ -88,7 +88,7 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 .clock-slot{flex:none;height:0;margin:0 16px;container-type:inline-size;position:relative;z-index:5;pointer-events:none}
 #home-clock{position:absolute;right:0;top:4px;width:3.55em;text-align:right;white-space:nowrap;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;font-size:min(28px,7.2cqi);line-height:1.08}
 /* A fixed box: a new second is laid out alone, never the page around it. */
-#home-second{display:inline-block;vertical-align:top;width:2ch;margin:.14em 0 0 .22em;font-size:.52em;font-weight:500;opacity:.8;height:1.1em;line-height:1.1;contain:strict}
+#home-second{display:inline-block;vertical-align:top;width:2ch;margin:.14em 0 0 .22em;font-size:.52em;font-weight:500;height:1.1em;line-height:1.1;contain:strict}
 #home-date{display:block;font-size:.5em;font-weight:500;margin-top:.24em}
 .greeting{flex:none;container-type:inline-size;padding:4px 16px 16px;white-space:nowrap;line-height:1.08}
 .greeting p{font-weight:700;letter-spacing:-.04em;font-size:min(2rem,8cqi)}
@@ -192,7 +192,7 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 .tile-slot{position:relative;display:grid;grid-template-columns:minmax(0,1fr)}
 .tile-slot>button:first-child{padding-right:40px}
 .tile-slot>button:first-child svg{position:absolute;right:12px;bottom:10px;width:15px;height:15px;pointer-events:none}
-.tile.tile-remove{position:absolute;top:0;right:0;display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;background:transparent;box-shadow:none}
+.tile.tile-remove{position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0 0 4px 4px;background:transparent;box-shadow:none}
 .tile-remove svg{width:20px;height:20px}
 .carried+.tile-remove{visibility:hidden}
 .tile.tile-add{background:transparent;border:1px dashed var(--art-edge);box-shadow:none;color:var(--muted);text-align:center}
