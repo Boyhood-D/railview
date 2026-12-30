@@ -16,7 +16,7 @@ import {createPages,dateOf,shortDay} from './pages.js';
 import {createMap} from './map.js';
 import {levels} from './ground.js';
 import {strain} from './strain.js';
-import {answerTouch,calm,count,curves,dropPage,glide,keepPage,leavePage,measureName,popIn,reflow,sayName,slideThumb,vanish} from './motion.js';
+import {answerTouch,calm,count,curves,dropPage,glide,keepPage,leavePage,measureName,popIn,pour,reflow,sayName,settle,slideThumb,vanish} from './motion.js';
 import {answerMouse} from './pointer.js';
 import {createSheet} from './sheet.js';
 import {companyOf,liveryOf,trainArt} from './art.js';
@@ -670,17 +670,23 @@ function choose(title,train,wanted,then){
   const {calls,index}=train,times=live.values.get(train.key)?.calls??calls,list=[];
   for(let i=0;i<calls.length;i+=3)if(wanted(i,times))list.push(i);
   text($('choose-title'),title);$('choose-list').rows?.clear();$('choose-list').replaceChildren();
-  fill($('choose-list'),list,i=>i,i=>({signature:'',build:()=>button('',[make('i','sign'),make('span','text',make('strong','',index.stations[calls[i]][0])),make('time','',clock(times[i+(i?1:2)]))],()=>{$('choose').close();then(i);})}));
+  fill($('choose-list'),list,i=>i,i=>({signature:'',build:()=>button('',[make('i','sign'),make('span','text',make('strong','',index.stations[calls[i]][0])),make('time','',clock(times[i+(i?1:2)]))],event=>{const row=event.currentTarget,box=boxOf(row);$('choose').close();then(i,box);})}));
   $('choose').showModal();
 }
-function waitFor(train,at){waitingFor={key:train.key,at};drawWaiting(timeNow());$('waiting').showModal();keepAwake();}
-$('waiting').addEventListener('close',()=>{waitingFor=null;keepAwake();});
-$('wait-close').addEventListener('click',()=>$('waiting').close());$('choose-close').addEventListener('click',()=>$('choose').close());
+// The screen comes out of what was touched, and returns to the button of the page when it is still in sight.
+const boxOf=element=>{const {left,top,right,bottom,width}=element.getBoundingClientRect(),radius=Math.min(parseFloat(getComputedStyle(element).borderTopLeftRadius)||14,(bottom-top)/2);return width&&bottom>0&&top<innerHeight?{left,top,right,bottom,radius,text:element.textContent}:null;};
+const ended=closed=>{if(closed&&$('waiting').open)$('waiting').close();};
+function colour(box){const words=$('wait-tint').firstChild;if(!box)return;words.textContent=box.text;words.style.cssText=`left:${box.left}px;top:${box.top}px;width:${box.right-box.left}px;height:${box.bottom-box.top}px`;}
+function waitFor(train,at,box){waitingFor={key:train.key,at};drawWaiting(timeNow());$('waiting').showModal();keepAwake();colour(box);pour($('waiting'),$('wait-tint'),box).then(ended);}
+function stopWaiting(){const box=boxOf($('wait-here'));colour(box);pour($('waiting'),$('wait-tint'),box,true).then(ended);}
+$('waiting').addEventListener('close',()=>{settle($('waiting'),$('wait-tint'));waitingFor=null;keepAwake();});
+$('waiting').addEventListener('cancel',event=>{event.preventDefault();stopWaiting();});
+$('wait-close').addEventListener('click',stopWaiting);$('choose-close').addEventListener('click',()=>$('choose').close());
 $('choose').addEventListener('click',({target})=>{if(target===$('choose'))$('choose').close();});
 $('wait-here').addEventListener('click',()=>{
   const train=findTrip(view.key);if(!train)return;
   const seconds=clockOf(train,timeNow()),ahead=(i,times)=>i<train.calls.length-3&&times[i+2]>seconds,at=boardOf(train),known=train.index.stations[train.calls[at]][0]===view.at;
-  if(known&&ahead(at,live.values.get(train.key)?.calls??train.calls))waitFor(train,at);else choose(say('Où attendez-vous ?'),train,ahead,at=>waitFor(train,at));
+  if(known&&ahead(at,live.values.get(train.key)?.calls??train.calls))waitFor(train,at,boxOf($('wait-here')));else choose(say('Où attendez-vous ?'),train,ahead,(at,box)=>waitFor(train,at,box));
 });
 const far=metres=>new Intl.NumberFormat(locale(),{maximumFractionDigits:metres<10000?1:0}).format(metres/1000)+'\u00a0km';
 function drawWaiting(now){
