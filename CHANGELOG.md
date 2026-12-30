@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.1
+
+- “Modifier” in Au doigt can now remove a tile with its cross, with an undo, and add one back with “Ajouter une gare”, up to eight.
+- A chosen set of tiles stays exactly as it was left: nothing is added to fill the gaps. “Rétablir” still returns to the automatic choice.
+
 ## 0.25.0
 
 - **“Au doigt”** in Trajet: draw a line from one station to another and the journeys appear. The tiles are the daily stations and the favourites first, with their own names and the railway lines around them; “Ma position” and “Autre gare” work as either end.

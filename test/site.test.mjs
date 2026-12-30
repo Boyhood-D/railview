@@ -41,15 +41,23 @@ test('journey tiles keep commute and favourite order, skip unknown stations and 
   assert.deepEqual(tileStations(empty,()=>false),[]);
 });
 
-test('custom tiles keep valid unique names and fill only the remaining places',()=>{
+test('custom tiles keep up to eight valid unique names without filling gaps',()=>{
   const lists={commute:{},stations:['Thun'],recent:[],routes:[]};
   const names=tileStations(lists,name=>name!=='Missing',[42,{},'Bern','Missing','Bern','Zug']);
-  assert.deepEqual(names,['Bern','Zug','Thun','Zürich HB','Genève','Lausanne','Basel SBB','Luzern']);
+  assert.deepEqual(names,['Bern','Zug']);
+  assert.deepEqual(tileStations(lists,()=>true,[]),[]);
+  assert.deepEqual(tileStations(lists,()=>false,['Missing']),[]);
+  const full=tileStations(lists,()=>true);
+  assert.deepEqual(tileStations(lists,()=>true,[...full,'Chur']),full);
+  assert.equal(replaceTile(full,8,'Chur'),full);
   lists.stations=['Chur'];
   assert.deepEqual(tileStations(lists,()=>true,names),names);
   assert.deepEqual(tileStations(lists,()=>true,'Bern'),tileStations(lists,()=>true));
-  assert.deepEqual(replaceTile(names,0,'Thun').slice(0,3),['Thun','Zug','Bern']);
-  assert.deepEqual(replaceTile(names,1,'Chur').slice(0,3),['Bern','Chur','Thun']);
+  assert.deepEqual(replaceTile([],0,'Bern'),['Bern']);
+  assert.deepEqual(replaceTile(names,2,'Thun'),['Bern','Zug','Thun']);
+  assert.equal(replaceTile(names,2,'Bern'),names);
+  assert.deepEqual(replaceTile(names,0,'Zug'),['Zug','Bern']);
+  assert.deepEqual(replaceTile(names,1,'Chur'),['Bern','Chur']);
   assert.equal(replaceTile(names,0,'Bern'),names);
 });
 

@@ -226,7 +226,7 @@ function show(target,direction=1,words=''){
     // At once, not in the next frame: a phone only opens its keyboard during the tap.
     if(backToField||(target.name==='search'&&target.pick)){backToField=false;$('search').focus({preventScroll:true});}
     else if(target.name==='plan'&&before.pick&&pages.tiles.active()){
-      if(before.pick==='tile')$('tile-stations').children[before.at]?.focus();
+      if(before.pick==='tile')$('tile-stations').querySelectorAll('.tile-slot > button:first-child,.tile-add')[before.at]?.focus();
       else $('tile-other').focus({preventScroll:true});
     }
     else if(target.name==='plan'&&['from','to','via'].includes(before.pick))$(before.pick==='via'?'plan-step':'plan-'+before.pick+'-button').focus({preventScroll:true});
