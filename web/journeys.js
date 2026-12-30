@@ -251,17 +251,18 @@ export function calendar({id,day,departure,arrival},{title,place,notes,address='
 
 export const journeyMinutes=seconds=>Math.round(seconds/60);
 
-// The fastest is the one that arrives first, not a shorter train an hour later.
-// Within five minutes, the shorter one wins: nobody leaves half an hour early for that.
-// With a time to arrive by, all are in time: the shortest wins, then the last to leave.
+// The fastest arrives early without a long ride: arriving a minute later must save more than three on board.
+// So a shorter train an hour later never wins, and nobody leaves half an hour early to gain five minutes.
+// With a time to arrive by, all are in time: leaving late takes the place of arriving early.
 export function fastest(list,arriveBy=false){
-  const open=list.filter(j=>!j.e.problem&&j.wait>=0).map(({id,wait,e})=>{
-    const minutes=journeyMinutes(e.arrival-e.departure);
-    return {id,first:arriveBy?minutes:wait/60+minutes,then:arriveBy?-wait:minutes};
-  });
-  if(open.length<2)return null;
-  const limit=Math.min(...open.map(j=>j.first))+5;
-  return open.filter(j=>j.first<=limit).reduce((a,b)=>b.then<a.then||b.then===a.then&&b.first<a.first?b:a).id;
+  let best=null,open=0;
+  for(const {id,wait,e} of list){
+    if(e.problem||wait<0)continue;
+    open++;
+    const ride=e.arrival-e.departure,cost=(arriveBy?-wait:wait+ride)+ride/3;
+    if(!best||cost<best.cost)best={id,cost};
+  }
+  return open>1?best.id:null;
 }
 
 // The same journey with what is known live: expected times, platforms, and changes that no longer work.

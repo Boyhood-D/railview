@@ -12,18 +12,21 @@ test('the first to arrive is the fastest, even if a later train is shorter',()=>
 test('a later train that overtakes wins',()=>{
   assert.equal(fastest([journey('slow',5,150),journey('quick',35,80),journey('next',65,80)]),'quick');
 });
-test('when two arrive almost together, the shorter one wins',()=>{
-  assert.equal(fastest([journey('early',5,120),journey('late',35,93),journey('next',65,93)]),'late');
-  assert.equal(fastest([journey('early',5,120),journey('late',35,96),journey('next',65,96)]),'early');
+test('a much shorter ride makes up for a few minutes, not for many',()=>{
+  // Bern to Olten: 47 minutes on board, or 26 and there six minutes later.
+  assert.equal(fastest([journey('19:07',0,47),journey('19:34',27,26)]),'19:34');
+  // Zurich to Bern: 1 h 18, or 56 minutes and there four minutes later.
+  assert.equal(fastest([journey('19:06',0,78),journey('19:32',26,56)]),'19:32');
+  assert.equal(fastest([journey('early',5,100),journey('late',60,65)]),'early');
 });
 test('a delay can change the winner',()=>{
   const list=delay=>[journey('a',9,60+delay),journey('b',20,60)];
   assert.equal(fastest(list(0)),'a');
   assert.equal(fastest(list(25)),'b');
 });
-test('with a time to arrive by, the shortest wins, then the last to leave',()=>{
-  assert.equal(fastest([journey('a',10,60),journey('b',40,62),journey('c',50,90)],true),'b');
-  assert.equal(fastest([journey('a',10,60),journey('b',40,80)],true),'a');
+test('with a time to arrive by, leaving late and riding little win',()=>{
+  assert.equal(fastest([journey('a',10,60),journey('b',40,62),journey('c',50,95)],true),'b');
+  assert.equal(fastest([journey('a',10,60),journey('b',70,60)],true),'b');
 });
 test('a journey that cannot be taken never wins, and one alone is not marked',()=>{
   assert.equal(fastest([journey('gone',-1,30),journey('off',5,30,'cancelled'),journey('a',9,60),journey('b',20,70)]),'a');
