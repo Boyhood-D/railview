@@ -21,6 +21,8 @@ export function make(tag,className,content){
 }
 // The row under the finger stays as it is until the tap is over, so a refresh never swallows it.
 let pressed=null;
+// A row that was carried is let go before its new place is drawn: its buttons must know that place.
+export const letGo=()=>{pressed=null;};
 if(globalThis.document){
   addEventListener('pointerdown',({target,button})=>{if(!button)pressed=target;},true);
   for(const type of ['click','pointercancel','contextmenu'])addEventListener(type,()=>{pressed=null;},true);

@@ -70,6 +70,8 @@ function refresh(){
 addEventListener('pointerdown',({button})=>{if(!button)pressing=true;},{capture:true,passive:true});
 // A context menu can keep the end of the press for itself.
 for(const type of ['pointerup','pointercancel','contextmenu'])addEventListener(type,()=>setTimeout(()=>{pressing=false;if(waiting){waiting=false;update();}}),{capture:true,passive:true});
+// A mouse let go in another window never says so here.
+addEventListener('blur',()=>{pressing=false;if(waiting){waiting=false;refresh();}});
 const settings=window.railviewSettings;
 const pages=createPages({problem:()=>problem,rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,alerts,drawAlerts,sessions:()=>sessions,longSessions,place:name=>byName.get(name),editions:()=>editions,
   loadSessions:(targets,used)=>loadSessions(targets,used),loadNumber,openRules(){
@@ -963,7 +965,8 @@ async function start(){
   const edge=createBorder(decoded.border);await breath();
   problem='';network=decoded;border=edge;map.setNetwork(network);drawStatus();
   const first=tick();openPage(first);
-  await first;setInterval(tick,3000);
+  // The clock starts whatever the first drawing did.
+  try{await first;}finally{setInterval(tick,3000);}
   keepOffline();
 }
 // The whole site is copied to the device once the page is open, and again after each publication.

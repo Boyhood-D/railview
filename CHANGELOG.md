@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.24.2
+
+Stability and speed, nothing new on the screen.
+
+- The next departures of a station are chosen by the time they really leave: a late train no longer hides one that leaves before it.
+- After a favourite was dragged, its buttons could act on the one that had taken its place for up to three seconds.
+- Memory stays level on a page that is open for a long time: old timetables, trains and questions are let go.
+- Journeys with a stop on the way are found faster when trains are cancelled.
+- Satellite pictures that failed without a connection come back with it, and the page keeps updating after the mouse was let go in another window or a drawing failed.
+
 ## 0.24.1
 
 - “Où est mon train ?” pours out of its button like a drop, melts into the colour of the train and fills the screen; closing it sends it back into the button.

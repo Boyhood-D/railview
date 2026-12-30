@@ -685,3 +685,11 @@ test('the screen that pours out of a button starts as the button and ends beyond
   assert.deepEqual([Math.min(...xs(first)),Math.max(...xs(first)),Math.min(...ys(first)),Math.max(...ys(first))],[20,190,600,650]);
   assert.ok(Math.min(...xs(last))<-40&&Math.max(...xs(last))>430&&Math.min(...ys(last))<-40&&Math.max(...ys(last))>884);
 });
+
+test('a late train does not take the place of one that leaves before it',()=>{
+  const index={stations:[['A',0,0,''],['B',0,0,'']],services:[]},trip=(id,time)=>[id,'S1',id,0,[0,time,time,1,time+600,time+600],''];
+  const sessions=[{day:'2027-01-13',offset:0,index,trips:[trip(1,100),trip(2,200),trip(3,300)]}],now=momentOf('2027-01-13',50);
+  const [first]=departures(sessions,now,'A'),live=new Map([[first.key,{calls:[0,900,900,1,1500,1500]}]]);
+  assert.deepEqual(departures(sessions,now,'A',live,{limit:2}).map(d=>d.number),[2,3]);
+  assert.deepEqual(departures(sessions,now,'A',live).map(d=>d.number),[2,3,1]);
+});

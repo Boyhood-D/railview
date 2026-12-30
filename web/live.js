@@ -88,6 +88,7 @@ export function createLive({sessions,wanted,onChange}){
   }
   async function run(job){
     asked.set(job.id,Date.now());
+    if(asked.size>400)for(const [id,time] of asked)if(Date.now()-time>3600e3)asked.delete(id);
     if(job.train){
       const {trips}=await ask('trip?number='+job.train.number+'&date='+job.train.day);
       store(matchTrip(trips??[],job.train));
@@ -105,15 +106,19 @@ export function createLive({sessions,wanted,onChange}){
     for(const [key,value] of values)if(value.ground?!ground.has(key):Date.now()-value.time>FRESH){changed=true;const below=ground.get(key);if(below)values.set(key,below);else values.delete(key);}
     if(changed)onChange();
     if(busy||document.hidden||!navigator.onLine||Date.now()<next){schedule();return;}
-    const job=wanted().find(({id,every})=>Date.now()-(asked.get(id)??0)>=every*1000);
-    if(!job){schedule();return;}
-    busy=true;
-    try{await run(job);failures=0;next=Date.now()+PAUSE;onChange();}
+    // Whatever goes wrong in the page, the next question comes.
+    let job;
+    try{job=wanted().find(({id,every})=>Date.now()-(asked.get(id)??0)>=every*1000);}finally{if(!job)schedule();}
+    if(!job)return;
+    busy=true;let told=false;
+    try{await run(job);failures=0;next=Date.now()+PAUSE;told=true;}
     catch(error){
       // Without any answer the network is the likely cause: the pause stays short, and ends when the network returns.
       failures++;silent=!error.answered;
       next=Date.now()+Math.max((error.wait??0)*1000,Math.min(silent?2*60e3:15*60e3,30e3*2**(failures-1))*(.8+Math.random()*.4));
     }finally{busy=false;schedule();}
+    // A problem while drawing is not one of the network: it must not make the pauses longer.
+    if(told)onChange();
   }
   function schedule(){clearTimeout(wait);if(!document.hidden)wait=setTimeout(step,Math.max(PAUSE,Math.min(60e3,next-Date.now())));}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)step();});

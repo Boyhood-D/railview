@@ -567,7 +567,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     clearTimeout(sizing);sizing=setTimeout(()=>{sizing=0;if(area.clientWidth!==width||area.clientHeight!==height)resize();},120);
   }).observe(area);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();});
-  addEventListener('online',()=>{if(satellite)renew();});
+  addEventListener('online',()=>{if(satellite){ground.retry();renew();}});
 
   return {
     // The opening is over: the trains already known appear in their wave, once the country is in place.
