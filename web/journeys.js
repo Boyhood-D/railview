@@ -1,6 +1,6 @@
 // Finds journeys between two stations: every ride of the day in order of time, read once forwards for the earliest
 // arrival and once backwards for the latest departure that still makes it. No page access here.
-import {groupOf,keyOf,runs,timeNow} from './trains.js';
+import {displayedDelay,groupOf,keyOf,runs,timeNow} from './trains.js';
 
 const NEVER=0x3fffffff,RIDES=7,AHEAD=12*3600,PATIENCE=20*60;
 // Minutes needed to change trains. The large stations take longer than the usual three.
@@ -40,9 +40,9 @@ export function createPlanner(sessions,day){
   return step.value;
 }
 // The same in several pieces, so the page goes on between them.
-export async function preparePlanner(sessions,day){
+export async function preparePlanner(sessions,day,current=()=>true){
   const work=plan(sessions,day);
-  for(;;){const {done,value}=work.next();if(done)return value;await new Promise(next=>setTimeout(next));}
+  while(current()){const {done,value}=work.next();if(done)return value;await new Promise(next=>setTimeout(next));}
 }
 function* plan(sessions,day){
   const ids=new Map(),places=[],owners=[],lists=[[],[],[],[],[]];
@@ -273,7 +273,7 @@ export function expect(journey,live){
   return {trains,problem,stuck,tight:trains.some(t=>t.tight),known:trains.some(t=>t.live),arrivalKnown:Boolean(last.live?.calls&&last.live.delay!==null&&!last.cancelled),
     initial:journey.legs[0].walk?journey.legs[0]:null,
     departure:journey.departure+first.departure-first.leg.departure,arrival:journey.arrival+last.arrival-last.leg.arrival,
-    late:Math.round((last.arrival-last.leg.arrival)/60),lateStart:Math.round((first.departure-first.leg.departure)/60)};
+    late:displayedDelay(last.leg.arrival,last.arrival),lateStart:displayedDelay(first.leg.departure,first.departure)};
 }
 
 // Access and the first walk cover the same approach to the train.

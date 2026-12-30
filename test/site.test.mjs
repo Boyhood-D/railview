@@ -98,6 +98,8 @@ test('both themes define the same colours with enough contrast',()=>{
   const contrast=(a,b)=>{const [x,y]=[luminance(a),luminance(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05);};
   for(const [theme,t] of [['light',light],['dark',dark]]){
     for(const ink of ['text','muted','good','late'])for(const ground of ['panel','raised'])assert.ok(contrast(t[ink],t[ground])>=4.5,theme+' '+ink+' on '+ground+': '+contrast(t[ink],t[ground]).toFixed(2));
+    assert.ok(contrast(t.text,t.selected)>=4.5,theme+' selection');
+    if(theme==='dark')assert.ok(contrast(t.muted,t.selected)>=3,'outline of selected controls');
     for(const group of ['long','regional','suburban'])assert.ok(contrast(t[group],t.casing)>=4.5&&contrast(t[group],t.land)>=4.5&&contrast(t[group],t.water)>=3,theme+' '+group);
     assert.ok(contrast(t['on-action'],t.action)>=4.5&&contrast(t.text,t.halo)>=4.5&&contrast(t.muted,t.halo)>=4.5&&contrast(t.muted,t.outside)>=4.5,theme);
   }
@@ -116,6 +118,7 @@ test('the standalone page contains everything it needs',()=>{
     assert.deepEqual(Object.keys(embedded).sort(),readdirSync(join(root,'web/data')).sort());
     for(const [name,content] of Object.entries(embedded))
       assert.ok(Buffer.from(content,'base64').equals(readFileSync(join(root,'web/data',name))),name);
+    for(const name of ['pour','preparePlanner'])assert.ok(new RegExp('const [{][^}]*\\b'+name+'\\b[^}]*[}]=\\(').test(page),name);
     const script=join(directory,'page.mjs');
     writeFileSync(script,page.match(/<script type="module">([\s\S]*)<\/script>/)[1]);
     execFileSync(process.execPath,['--check',script]);
@@ -319,7 +322,9 @@ test('a complete day can be shown: trains on rails, stations, departures and liv
   // Another way to the same place, after the given station.
   const others=alternatives(sessions,now,'Lausanne','Genève','none',new Map());
   assert.ok(others.length===3&&others.every(d=>d.expected>=now.seconds));
-  const complete=matchTrip([{passList:passList.slice(0,1)},{passList,cancelled:false}],train);
+  for(const cancelled of ['false','true',0,1,null])assert.equal(matchTrip([{passList,cancelled}],train),null);
+  const complete=matchTrip([{passList:passList.slice(0,1)},{passList,cancelled:'false'},{passList,cancelled:false}],train);
+  assert.equal(complete.cancelled,false);
   assert.equal(complete.calls[1]-train.calls[1],0);assert.equal(complete.calls.at(-1)-train.calls.at(-1),120);
   assert.equal(calculate(sessions,now,border,new Map([[train.key,{...complete,cancelled:true}]])).some(t=>t.key===train.key),false);
 });
@@ -728,9 +733,14 @@ test('a shared arrival is read again, and nothing else',()=>{
 });
 
 test('the screen that pours out of a button starts as the button and ends beyond the edges',async()=>{
-  const {drop}=await import('../web/motion.js'),numbers=x=>drop({left:20,top:600,right:190,bottom:650,radius:25},390,844,x).match(/-?[\d.]+/g).map(Number),first=numbers(0),last=numbers(1);
-  // The browser can only draw between two outlines that have the same parts.
-  for(let i=0;i<=24;i++){const list=numbers(i/24);assert.equal(list.length,first.length);assert.ok(list.every(Number.isFinite));}
+  const {drop}=await import('../web/motion.js'),numbers=x=>drop({left:20,top:600,right:190,bottom:650},390,844,x),first=numbers(0),last=numbers(1);
+  let previous=first;
+  for(let i=1;i<=24;i++){
+    const list=numbers(i/24);
+    assert.equal(list.length,4);assert.ok(list.every(Number.isFinite));
+    assert.ok(list[0]<=previous[0]&&list[1]<=previous[1]&&list[2]>=previous[2]&&list[3]>=previous[3]);
+    previous=list;
+  }
   const xs=list=>list.filter((_,i)=>i%2===0),ys=list=>list.filter((_,i)=>i%2===1);
   assert.deepEqual([Math.min(...xs(first)),Math.max(...xs(first)),Math.min(...ys(first)),Math.max(...ys(first))],[20,190,600,650]);
   assert.ok(Math.min(...xs(last))<-40&&Math.max(...xs(last))>430&&Math.min(...ys(last))<-40&&Math.max(...ys(last))>884);

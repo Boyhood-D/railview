@@ -36,12 +36,13 @@ export function boundsOf(line){
   return box;
 }
 
-export function createGround(){
+export function createGround(restore){
   const world=document.getElementById('world'),tiles=document.getElementById('tiles'),images=new Map();
   const sheet=(canvas,margin)=>({canvas,ctx:canvas.getContext('2d'),margin,scale:1,view:null});
   let front=sheet(document.getElementById('still'),MARGIN),back=sheet(document.createElement('canvas'),MARGIN);
   // The whole country, kept under the sheets: a fast zoom out shows it at the edges until the next sheet is ready.
   const under=sheet(document.createElement('canvas'),0);
+  for(const {canvas} of [front,back,under])canvas.addEventListener('contextrestored',restore);
   world.insertBefore(under.canvas,front.canvas);world.append(back.canvas);
   // The same for the satellite: a few light pictures of the whole country stay below the others.
   const floor=document.createElement('div');floor.className='tiles';world.prepend(floor);
@@ -66,6 +67,7 @@ export function createGround(){
     if(shadow)return shadow;
     const boxes=network.border.map(boundsOf),west=Math.min(...boxes.map(b=>b[0])),east=Math.max(...boxes.map(b=>b[2])),south=Math.min(...boxes.map(b=>b[1])),north=Math.max(...boxes.map(b=>b[3]));
     const s=700/(east-west),near=700/((east-west)*home.k/1e6),pad=70*near,canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+    canvas.addEventListener('contextrestored',()=>{if(shadow?.canvas===canvas){shadow=null;restore();}});
     canvas.width=700+2*pad;canvas.height=(north-south)*s+2*pad;
     ctx.shadowColor=colors.shade;ctx.shadowBlur=26*near;ctx.shadowOffsetY=12*near;ctx.beginPath();
     for(const ring of network.border)for(let i=0;i<ring.length;i+=8)ctx[i?'lineTo':'moveTo'](pad+(ring[i]-west)*s,pad+(north-ring[i+1])*s);

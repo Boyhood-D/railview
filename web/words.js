@@ -1,6 +1,14 @@
 // Every text of the page: French, German as written in Switzerland, Italian, English. The French one is the key.
 // {0}, {1}… stand for names and numbers; {de 0} is "de" joined to a French name.
 export const words=[
+  ['Horaires actualisés pour {0} arrivée sur {1}.','Aktualisierte Zeiten für {0} von {1} Ankünften.','Orari aggiornati per {0} arrivo su {1}.','Updated times for {0} of {1} arrivals.'],
+  ['Horaires actualisés pour {0} arrivées sur {1}.','Aktualisierte Zeiten für {0} von {1} Ankünften.','Orari aggiornati per {0} arrivi su {1}.','Updated times for {0} of {1} arrivals.'],
+  ['Alerte activée · {0}','Alarm aktiv · {0}','Avviso attivo · {0}','Alert on · {0}'],
+  ['Reliez deux gares','Zwei Bahnhöfe verbinden','Collega due stazioni','Connect two stations'],
+  ['Destinations récentes','Letzte Ziele','Destinazioni recenti','Recent destinations'],
+  ['Départ suivant','Nächste Abfahrt','Prossima partenza','Next departure'],
+  ['Réessayer','Erneut versuchen','Riprova','Try again'],
+  ['Dernière mise à jour à {0}','Zuletzt aktualisiert um {0}','Ultimo aggiornamento alle {0}','Last updated at {0}'],
   ['Lundi','Montag','Lunedì','Monday'],
   ['Mardi','Dienstag','Martedì','Tuesday'],
   ['Mercredi','Mittwoch','Mercoledì','Wednesday'],
@@ -169,8 +177,8 @@ export const words=[
   ['Retirer cette gare des favoris','Bahnhof aus den Favoriten entfernen','Rimuovi questa stazione dai preferiti','Remove this station from favourites'],
   ['Vers quelle gare ?','Zu welchem Bahnhof?','Verso quale stazione?','To which station?'],
   ['Montrer les trains directs vers une gare','Direkte Züge zu einem Bahnhof anzeigen','Mostra i treni diretti verso una stazione','Show direct trains to a station'],
-  ['Retards en direct pour {0} départ sur {1}.','Live-Daten für {0} von {1} Abfahrten.','Dati in diretta per {0} partenza su {1}.','Live data for {0} of {1} departures.'],
-  ['Retards en direct pour {0} départs sur {1}.','Live-Daten für {0} von {1} Abfahrten.','Dati in diretta per {0} partenze su {1}.','Live data for {0} of {1} departures.'],
+  ['Horaires actualisés pour {0} départ sur {1}.','Aktualisierte Zeiten für {0} von {1} Abfahrten.','Orari aggiornati per {0} partenza su {1}.','Updated times for {0} of {1} departures.'],
+  ['Horaires actualisés pour {0} départs sur {1}.','Aktualisierte Zeiten für {0} von {1} Abfahrten.','Orari aggiornati per {0} partenze su {1}.','Updated times for {0} of {1} departures.'],
   ['Aucun départ prévu dans les prochaines heures.','Keine Abfahrten in den nächsten Stunden.','Nessuna partenza prevista nelle prossime ore.','No departures in the next few hours.'],
   ['Aucun train direct vers « {0} » prochainement. L’onglet Trajet trouve aussi les changements.','Demnächst kein direkter Zug nach «{0}». Unter «Reise» finden Sie auch Verbindungen mit Umsteigen.','Nessun treno diretto verso «{0}» a breve. La scheda Viaggio trova anche i collegamenti con cambio.','No direct train to “{0}” soon. The Journey tab also finds connections with changes.'],
   ['{0} à {1}','{0} um {1}','{0} alle {1}','{0} at {1}'],
@@ -297,7 +305,6 @@ export const words=[
   ['1 changement au maximum','Höchstens 1 Umstieg','Al massimo 1 cambio','1 change at most'],
   ['{0} min de plus par changement','{0} min mehr pro Umstieg','{0} min in più per cambio','{0} extra min per change'],
   ['. Modifier dans les paramètres','. In den Einstellungen ändern','. Modifica nelle impostazioni','. Edit in settings'],
-  ['Trajets récents','Letzte Suchen','Viaggi recenti','Recent journeys'],
   ['Effacer','Löschen','Cancella','Clear'],
   ['Trajets récents effacés.','Letzte Suchen gelöscht.','Viaggi recenti cancellati.','Recent journeys cleared.'],
   ['depuis {0}','von {0}','da {0}','from {0}'],

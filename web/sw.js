@@ -35,6 +35,8 @@ self.addEventListener('fetch',event=>{
   const {request}=event,url=request.url.split('#')[0];
   if(request.method!=='GET'||!inside(url))return;
   if(request.mode==='navigate'){if(url.split('?')[0]===HOME||url===HOME+'index.html')event.respondWith(fresh(request,HOME));}
-  else if(fixed(url))event.respondWith(stored(url).then(copy=>copy??fetch(request)));
+  else if(fixed(url)){
+    if(request.cache!=='reload')event.respondWith(stored(url).then(copy=>copy??fetch(request)));
+  }
   else event.respondWith(fresh(request,url));
 });
