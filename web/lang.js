@@ -12,6 +12,11 @@ export function say(sentence,...values){
   const found=at?table.get(sentence.replaceAll('\u00a0',' '))??sentence:sentence;
   return values.length?found.replace(/\{(de )?(\d)\}/g,(_,de,n)=>de?fromPlace(values[n]):values[n]):found;
 }
+export function journeyLimits(margin,changes){
+  const time=margin==='0'?'':'+'+say('{0} min',margin);
+  const limit=changes==='any'?'':changes==='0'?say('Direct'):say('1 au plus');
+  return [time,limit].filter(Boolean).join(', ')||say('Standard');
+}
 // One thing or several: French counts zero with one, the others with several.
 export const many=(one,several,n,...more)=>say((at?n===1:n<2)?one:several,n,...more);
 
