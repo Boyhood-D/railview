@@ -5,7 +5,7 @@ import {say} from './lang.js';
 
 export function tileStations({commute,stations,recent,routes},place,saved){
   const ends=[...recent,...routes].flatMap(r=>[r.from,r.to]);
-  const choices=[...(Array.isArray(saved)?saved:[]),commute.home,commute.work,...stations,...ends,'Zürich HB','Bern','Genève','Lausanne','Basel SBB','Luzern','Winterthur','Olten'];
+  const choices=Array.isArray(saved)?saved:[commute.home,commute.work,...stations,...ends,'Zürich HB','Bern','Genève','Lausanne','Basel SBB','Luzern','Winterthur','Olten'];
   const result=[];
   for(const name of new Set(choices))if(typeof name==='string'&&name&&place(name)){
     result.push(name);if(result.length===8)break;
@@ -14,6 +14,7 @@ export function tileStations({commute,stations,recent,routes},place,saved){
 }
 
 export function replaceTile(names,index,name){
+  if(index===names.length)return index<8&&!names.includes(name)?[...names,name]:names;
   if(!names[index]||names[index]===name)return names;
   const next=names.slice(),other=names.indexOf(name);
   if(other>=0)next[other]=names[index];
@@ -46,17 +47,30 @@ export function createTiles(app,lists,go){
   const edit=$('tile-edit'),reset=$('tile-reset');
   const read=()=>stored('tiles',null);
   let editing=false,saved=read();
+  function save(value){
+    saved=value;
+    if(Array.isArray(saved))store('tiles',saved);
+    else try{localStorage.removeItem('railview-tiles');}catch{}
+  }
   function replace(index,name){
     const names=tileStations(lists(),app.place,saved),next=replaceTile(names,index,name);
-    if(next!==names){saved=next;store('tiles',saved);}
+    if(next!==names)save(next);
+    else if(index===names.length&&names.includes(name))app.toast(say('Cette gare a déjà sa case.'));
+  }
+  function remove(tile){
+    if(drag)return;
+    // Undo must restore automatic selection even if favourites change later.
+    const previous=saved,index=buttons.indexOf(tile);
+    save(buttons.filter(b=>b!==tile).map(b=>b.station));
+    draw();
+    (buttons[index]?.nextElementSibling??stations.lastElementChild).focus();
+    app.toast(say('{0} : case retirée.',tile.station),()=>{save(previous);app.refresh();});
   }
   edit.addEventListener('click',()=>{mode(true,!editing);draw();});
   reset.addEventListener('click',()=>{
-    const previous=tileStations(lists(),app.place,saved);
-    saved=null;try{localStorage.removeItem('railview-tiles');}catch{}draw();edit.focus();
-    app.toast(say('Sélection automatique rétablie.'),()=>{
-      saved=previous;store('tiles',saved);app.refresh();
-    });
+    const previous=saved;
+    save(null);draw();edit.focus();
+    app.toast(say('Sélection automatique rétablie.'),()=>{save(previous);app.refresh();});
   });
   const cache=new Map();
   let painting=0,network;
@@ -68,7 +82,8 @@ export function createTiles(app,lists,go){
     painting=0;
     if(!visible||!active||document.hidden||drag)return;
     const colour=getComputedStyle(grid).getPropertyValue('--rail').trim(),ratio=Math.min(devicePixelRatio,2);
-    for(const tile of stations.children){
+    for(const tile of buttons){
+      if(!tile.station)continue;
       const width=tile.clientWidth,height=tile.clientHeight,place=app.place(tile.station);
       if(!width||!height||!place)continue;
       const key=[tile.station,colour,width,height,ratio].join('|');
@@ -101,19 +116,35 @@ export function createTiles(app,lists,go){
     const data=lists(),rows=tileStations(data,app.place,saved).map(name=>[name,data.stations.includes(name)&&data.names.get(name)]);
     near.hidden=other.hidden=editing;
     edit.setAttribute('aria-pressed',editing);text(edit,editing?say('Terminé'):say('Modifier'));
-    reset.hidden=!editing||!Array.isArray(saved)||!saved.some(name=>typeof name==='string'&&app.place(name));
+    reset.hidden=!editing||!Array.isArray(saved);
     const key=JSON.stringify([rows,editing&&say('Remplacer {0}')]);
     if(key!==signature){
       signature=key;resize.disconnect();
-      stations.replaceChildren(...rows.map(([name,label])=>{
+      buttons=rows.map(([name,label])=>{
         const tile=make('button','tile',label?[make('small','',name),make('strong','',label)]:make('strong','',name));
         if(editing){
           tile.setAttribute('aria-label',say('Remplacer {0}',label?label+' ('+name+')':name));
           tile.append(icon('M4 16L16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4'));
         }
         tile.station=name;resize.observe(tile);return tile;
-      }));
-      buttons=[...stations.children];if(!editing)buttons.push(near,other);
+      });
+      if(editing){
+        stations.replaceChildren(...buttons.map(tile=>{
+          // The sheet ignores touches on .tile, including the separate cross.
+          const cross=make('button','tile tile-remove',icon('M6 6l12 12M18 6L6 18'));
+          cross.setAttribute('aria-label',say('Retirer {0}',tile.station));
+          cross.addEventListener('click',()=>remove(tile));
+          return make('div','tile-slot',[tile,cross]);
+        }));
+        if(buttons.length<8){
+          const add=make('button','tile tile-add',say('Ajouter une gare'));
+          add.addEventListener('click',()=>{if(!drag)app.open({name:'search',pick:'tile',at:buttons.length});});
+          stations.append(add);
+        }
+      }else{
+        stations.replaceChildren(...buttons);
+        buttons.push(near,other);
+      }
       if(selection&&!buttons.includes(selection.tile)){
         const tile=buttons.find(b=>b.station===selection.name);
         selection=tile?{tile,name:tile.station}:null;
@@ -202,7 +233,7 @@ export function createTiles(app,lists,go){
   }
   grid.addEventListener('pointerdown',event=>{
     const tile=event.target.closest('.tile');
-    if(!tile||drag||event.button||!event.isPrimary)return;
+    if(!buttons.includes(tile)||drag||event.button||!event.isPrimary)return;
     const {pointerId:id,clientX:left,clientY:top}=event;
     request++;tile.setPointerCapture(id);drag={tile,id,left,top,origin:tile.getBoundingClientRect()};mark(tile);
   });
@@ -226,7 +257,7 @@ export function createTiles(app,lists,go){
   // The click after a stroke is passed over; those of the keyboard and of a screen reader have no count.
   grid.addEventListener('click',event=>{
     const tile=event.target.closest('.tile');
-    if(tile&&!(event.detail&&stroke)&&!drag&&active&&visible)tap(tile);
+    if(buttons.includes(tile)&&!(event.detail&&stroke)&&!drag&&active&&visible)tap(tile);
   });
   for(const type of ['lostpointercapture','pointercancel'])grid.addEventListener(type,event=>{if(event.pointerId===drag?.id)cancel();});
   addEventListener('blur',cancel);
