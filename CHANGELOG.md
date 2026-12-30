@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.27.0
+
+### Interface
+
+- More of what matters on every screen: two departures of a station and three journeys or more at first sight, nothing cut behind the bar, steadier sizes and spacing, a clearer dark mode, more room for the map on a computer.
+- After a search, the form of Trajet folds into one line; a touch opens it again. The time, the stopover and the settings stay at hand.
+- Clearer states while loading, without a network or without a result, with “Réessayer” or the next departures. An alert that is on says so and can be cancelled. The same time is no longer shown twice, once crossed out.
+
+### Motion
+
+- Pages open from the row that was touched and return to it, tabs slide in the direction of travel, minutes and platforms roll when they change, tiles swap softly, a message can be swiped away. Everything is shorter, can be interrupted, and follows “Réduire les animations”.
+
+### Stability and security
+
+- A damaged file no longer blocks the start, the map comes back after the phone wakes up, abandoned searches stop at once, long lists are no longer measured when nothing changed, and dates kept in memory are limited.
+- A page on its way out no longer answers. The site may only contact the exact addresses it needs, and the actions of the repository are checked for updates every week.
+
 ## 0.26.0
 
 ### New

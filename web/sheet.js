@@ -1,39 +1,40 @@
 // The panel: a sheet that is dragged between three heights on a phone, a fixed column elsewhere.
-import {calm} from './motion.js';
+import {calm,curves,motionTimes} from './motion.js';
 import {say} from './lang.js';
 
 const $=id=>document.getElementById(id);
 export function createSheet({onChange}){
   const panel=$('panel'),grip=$('grip'),scroller=$('scroller'),credits=$('credits'),back=$('back'),shade=$('shade'),tools=document.querySelector('.tools');
   const isSheet=()=>getComputedStyle(grip).display!=='none';
-  let stop='peek',offset=innerHeight,drag=null,moving=0,speed=0,top=0,low=222,places={full:0,half:0,peek:0};
+  let stop='peek',offset=innerHeight,drag=null,moving=0,top=0,low=222,minimum=0,places={full:0,half:0,peek:0};
   const height=()=>panel.offsetHeight-40;
   function offsets(){
     const full=height(),screen=innerHeight,safe=parseFloat(getComputedStyle(panel).scrollPaddingBottom)||0,letters=parseFloat(getComputedStyle(document.documentElement).fontSize)/16,peek=Math.min(low*letters+safe,screen*(low>208?.64:.5));
-    return places={full:0,half:Math.max(0,full-Math.max(peek+60,Math.round(screen*(screen<620?.68:.54)))),peek:full-peek};
+    return places={full:0,half:Math.max(0,full-Math.max(minimum+safe,peek+60,Math.round(screen*(screen<620?.68:.54)))),peek:full-peek};
   }
   function place(value){
     offset=value;panel.style.transform=`translateY(${value}px)`;
     credits.style.transform=`translateY(${top+value-20}px)`;
     // Low, the panel is a card that floats over the map. On its way up it widens to the edges of the screen.
-    const open=Math.max(0,Math.min(1,1-value/places.half)),gap=8*(1-open),round=34*(1-open),end=40+value+gap;
+    const open=Math.max(0,Math.min(1,1-value/Math.max(1,places.half))),gap=8*(1-open),round=34*(1-open),end=40+value+gap;
     back.style.inset=`0 ${gap}px ${end}px`;back.style.borderBottomLeftRadius=back.style.borderBottomRightRadius=round+'px';
     shade.style.inset=`auto ${gap}px ${end}px`;shade.style.borderRadius=`0 0 ${round}px ${round}px`;
     scroller.style.clipPath=open===1?'':`inset(0 ${gap}px ${end}px round 0 0 ${round}px ${round}px)`;
     // The buttons of the map leave before the panel covers them.
     tools.style.opacity=Math.max(0,1-open*2.2);tools.style.visibility=open>.46?'hidden':'';
   }
-  // A spring can be caught and thrown again at any moment: it starts from the current place and speed.
+  // Let the browser sample the same curve as the controls. The lower edge stays anchored.
   function halt(){cancelAnimationFrame(moving);moving=0;}
-  function spring(target,bounce){
+  function settle(target){
     halt();
-    const pull=(2*Math.PI/.36)**2,drag=2*(bounce?.8:1)*Math.sqrt(pull);
-    let last=performance.now();
+    if(document.hidden||calm.matches||target===offset){place(target);return;}
+    const start=offset,clock=new Animation(new KeyframeEffect(null,[],{duration:motionTimes.sheet,easing:curves.move,fill:'both'}));
+    const since=performance.now();
     const step=time=>{
-      let left=Math.min(.05,Math.max(0,(time-last)/1000));last=time;
-      for(;left>0;left-=.004){const dt=Math.min(.004,left);speed+=(pull*(target-offset)-drag*speed)*dt;offset+=speed*dt;}
-      if(Math.abs(target-offset)<.4&&Math.abs(speed)<12){speed=0;moving=0;place(target);return;}
-      place(offset);moving=requestAnimationFrame(step);
+      clock.currentTime=Math.max(0,time-since);
+      if(clock.currentTime>=motionTimes.sheet||calm.matches){clock.cancel();moving=0;place(target);return;}
+      place(start+(target-start)*clock.effect.getComputedTiming().progress);
+      moving=requestAnimationFrame(step);
     };
     moving=requestAnimationFrame(step);
   }
@@ -45,18 +46,19 @@ export function createSheet({onChange}){
   }
   const label=()=>grip.setAttribute('aria-label',stop==='full'?say('Réduire le panneau'):say('Agrandir le panneau'));
   // `height` is what the lowest position shows above the tabs.
-  function set(next,{velocity,instant=false,height=low}={}){
-    stop=next;low=height;
+  function set(next,{instant=false,height=low,room=minimum}={}){
+    stop=next;low=height;minimum=room;
     if(!isSheet()){halt();panel.style.transform=credits.style.transform=credits.style.opacity=back.style.cssText=shade.style.cssText=tools.style.cssText=scroller.style.clipPath='';panel.classList.remove('full','dragging');scroller.style.removeProperty('--below');tell();return;}
     top=panel.offsetTop;panel.classList.remove('dragging');panel.classList.toggle('full',next==='full');
     const target=offsets()[next];
+    // A half sheet that fills the screen must also allow scrolling.
+    if(next==='half'&&!target){set('full',{instant});return;}
     scroller.style.setProperty('--below',(next==='full'?0:target)+'px');
     if(next!=='full'&&scroller.scrollTop)scroller.scrollTo({top:0,behavior:instant||calm.matches?'auto':'smooth'});
     credits.style.opacity=next==='full'?0:'';
     grip.setAttribute('aria-expanded',next!=='peek');
     label();
-    if(velocity!==undefined)speed=velocity;
-    if(instant||calm.matches){halt();speed=0;place(target);}else spring(target,velocity!==undefined);
+    if(instant){halt();place(target);}else settle(target);
     tell();
   }
   function begin(x,y,time,free){drag={x,y,start:offset,free,caught:Boolean(moving),moved:false,trail:[[y,time]]};halt();}
@@ -81,7 +83,7 @@ export function createSheet({onChange}){
     const last=drag;drag=null;
     const [y0,t0]=last.trail[0],[y1,t1]=last.trail.at(-1),thrown=time-t1>80?0:(y1-y0)/Math.max(16,t1-t0);
     const aim=offset+thrown*190,all=offsets();
-    set(Object.keys(all).reduce((best,name)=>Math.abs(all[name]-aim)<Math.abs(all[best]-aim)?name:best,'peek'),{velocity:thrown*1000});
+    set(Object.keys(all).reduce((best,name)=>Math.abs(all[name]-aim)<Math.abs(all[best]-aim)?name:best,'peek'));
     return true;
   }
   panel.addEventListener('touchstart',event=>{
@@ -119,5 +121,11 @@ export function createSheet({onChange}){
   for(const type of ['focusin','focusout'])app.addEventListener(type,()=>requestAnimationFrame(fitKeyboard));
   addEventListener('resize',()=>set(stop,{instant:true}));
   set('peek');
-  return {set,label,stop:()=>isSheet()?stop:'side'};
+  // Measure once after navigation, before the entrance transforms.
+  function reveal(element){
+    if(!isSheet()||!element?.offsetHeight)return;
+    const room=Math.ceil(element.getBoundingClientRect().bottom-panel.getBoundingClientRect().top)+8;
+    if(room>minimum)set(stop,{room});
+  }
+  return {set,label,reveal,stop:()=>isSheet()?stop:'side'};
 }

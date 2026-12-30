@@ -4,7 +4,8 @@ import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 const [directory,output]=process.argv.slice(2);
 if(!output)throw Error('Usage: node scripts/bundle-web.mjs web RailView.html');
-const load=file=>readFileSync(join(directory,file),'utf8');
+// Match the browser's newline handling before stripping imports and hashing inline blocks.
+const load=file=>readFileSync(join(directory,file),'utf8').replaceAll('\r\n','\n');
 function swap(text,from,to){
   if(text.split(from).length!==2)throw Error('Expected exactly once: '+from);
   return text.replace(from,()=>to);
@@ -14,6 +15,8 @@ const order=[],seen=new Set();
 (function visit(file){
   if(seen.has(file))return;
   seen.add(file);
+  // The modules end up in one script, where a renamed import would point to nothing.
+  if(/^import \{[^}]* as /m.test(load(file)))throw new Error(file+': renamed imports are not supported');
   for(const [,name] of load(file).matchAll(/^import .* from '\.\/([^']+)';$/gm))visit(name);
   order.push(file);
 })('app.js');
@@ -22,7 +25,7 @@ const joined=order.map(file=>{
   const body=load(file).replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
   // These files keep private helpers with the same short names.
   if(!scoped.includes(file)||file==='app.js')return body;
-  const names=[...load(file).matchAll(/^export (?:const|function) (\w+)/gm)].map(match=>match[1]);
+  const names=[...load(file).matchAll(/^export (?:const|(?:async )?function) (\w+)/gm)].map(match=>match[1]);
   return 'const {'+names+'}=(()=>{\n'+body+'return {'+names+'};\n})();';
 }).join('\n');
 const files=Object.fromEntries(readdirSync(join(directory,'data')).map(name=>[name,readFileSync(join(directory,'data',name)).toString('base64')]));

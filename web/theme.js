@@ -5,12 +5,18 @@
   function apply(){
     const choice=(window.railviewTheme?.read??read)(),theme=choice==='auto'?system.matches?'dark':'light':choice;
     document.documentElement.dataset.theme=theme;
-    document.querySelector('meta[name=theme-color]').content=theme==='dark'?'#090d11':'#e0e7eb';
+    document.querySelector('meta[name=theme-color]').content=theme==='dark'?'#11161a':'#e0e7eb';
     dispatchEvent(new Event('themechange'));
   }
   system.addEventListener('change',apply);
-  window.railviewTheme={read,choose(choice){try{localStorage.setItem('railview-theme',choice);}catch{}window.railviewTheme.read=()=>choice;
-    if(document.startViewTransition&&document.documentElement.dataset.motion!=='reduced')document.startViewTransition(apply).ready.catch(()=>{});else apply();}};
+  function transition(change){
+    if(document.hidden||document.documentElement.dataset.motion==='reduced'||!document.startViewTransition||!window.CSS?.supports?.('selector(::view-transition-new(root))'))return change();
+    let applied=false;
+    const once=()=>{if(!applied){applied=true;change();}};
+    try{document.startViewTransition(once).ready.catch(once);}catch{once();}
+  }
+  window.railviewTheme={read,transition,choose(choice){try{localStorage.setItem('railview-theme',choice);}catch{}window.railviewTheme.read=()=>choice;
+    transition(apply);}};
   apply();
   // The other settings: only these values count, whatever the storage holds.
   const access=['0','5','10','15','20','30'],hours=Array.from({length:20},(_,i)=>String(i+4));

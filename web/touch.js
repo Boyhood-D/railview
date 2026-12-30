@@ -1,5 +1,6 @@
 // The two ends of a journey can be joined or chosen one at a time.
 import {$,icon,make,store,stored,text} from './dom.js';
+import {glide,onScreen} from './motion.js';
 import {boundsOf} from './ground.js';
 import {say} from './lang.js';
 
@@ -107,7 +108,13 @@ export function createTiles(app,lists,go){
       tile.classList.toggle('arrival',tile===end);
     }
   }
-  function draw(){
+  // Match stations across the rebuild, including a tile still under the finger.
+  function positions(){
+    const boxes=new Map();
+    if(editing&&!app.calm()&&!document.hidden)for(const tile of buttons)if(tile.station&&onScreen(tile))boxes.set(tile.station,tile.getBoundingClientRect());
+    return boxes;
+  }
+  function draw(previous){
     grid.hidden=!active;$('schedule').hidden=active;
     for(const b of ways)b.setAttribute('aria-pressed',(b.dataset.way==='tiles')===active);
     if(!active)return false;
@@ -119,6 +126,7 @@ export function createTiles(app,lists,go){
     reset.hidden=!editing||!Array.isArray(saved);
     const key=JSON.stringify([rows,editing&&say('Remplacer {0}')]);
     if(key!==signature){
+      const boxes=previous??positions();
       signature=key;resize.disconnect();
       buttons=rows.map(([name,label])=>{
         const tile=make('button','tile',label?[make('small','',name),make('strong','',label)]:make('strong','',name));
@@ -149,6 +157,14 @@ export function createTiles(app,lists,go){
         const tile=buttons.find(b=>b.station===selection.name);
         selection=tile?{tile,name:tile.station}:null;
       }
+      const moves=[];
+      for(const tile of buttons){
+        const from=boxes.get(tile.station);
+        if(!from||!onScreen(tile))continue;
+        const {left,top}=tile.getBoundingClientRect(),x=from.left-left,y=from.top-top;
+        if(Math.abs(x)+Math.abs(y)>.5)moves.push([tile.parentElement,x,y]);
+      }
+      for(const [slot,x,y] of moves)glide(slot,{transform:`translate(${x}px,${y}px)`});
       mark();queue();
     }
     for(const tile of [near,other]){
@@ -246,9 +262,10 @@ export function createTiles(app,lists,go){
   grid.addEventListener('pointerup',event=>{
     if(event.pointerId!==drag?.id)return;
     const {tile,moved}=drag,end=hit(event.clientX,event.clientY);
+    const previous=editing&&end&&end!==tile?positions():null;
     cancel();stroke=Boolean(moved)||end!==tile;
     if(editing){
-      if(end&&end!==tile){replace(buttons.indexOf(tile),end.station);draw();}
+      if(end&&end!==tile){replace(buttons.indexOf(tile),end.station);draw(previous);}
       return;
     }
     if(end&&end!==tile)resolve(selection?.tile===tile?selection:{tile,name:tile.station},{tile:end,name:end.station});

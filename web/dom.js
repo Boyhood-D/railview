@@ -1,6 +1,6 @@
 // Small helpers to build the page without any HTML text.
 import {groupOf} from './trains.js';
-import {calm} from './motion.js';
+import {beforeRows,calm,arrive,onScreen,curves,motionTimes,animate,count} from './motion.js';
 
 export const $=id=>document.getElementById(id);
 export const stored=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('railview-'+key))??fallback;}catch{return fallback;}};
@@ -28,37 +28,64 @@ if(globalThis.document){
   for(const type of ['click','pointercancel','contextmenu'])addEventListener(type,()=>{pressed=null;},true);
   addEventListener('pointerup',()=>setTimeout(()=>{pressed=null;}),true);
 }
-// The first rows of a page arrive as a wave: each follows the one before a little sooner; the bar of a journey draws itself from its departure.
+// Rows after the third arrive together.
 export function enter(rows){
-  if(calm.matches)return;
-  [...rows].slice(0,8).forEach((row,i)=>{
-    if(row.wave?.playState==='running')return;
-    const delay=Math.round(190*(1-.78**i)),easing='cubic-bezier(.23,1,.32,1)';
-    row.wave=row.animate([{opacity:0,transform:`translateY(${16-i}px)`},{opacity:1,transform:'none'}],{duration:400,delay,easing,fill:'backwards'});
-    row.querySelector('.shape')?.animate([{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],{duration:620,delay:delay+90,easing,fill:'backwards'});
-  });
+  if(calm.matches||document.hidden)return;
+  let order=0;
+  for(const row of rows){
+    if(row.getBoundingClientRect().top>=innerHeight)break;
+    if(!onScreen(row)){if(order)break;continue;}
+    if(row.wave?.playState!=='running')row.wave=arrive(row,order++);
+  }
+}
+function changes(row,fresh){
+  // Optional tracks and delays must not shift the pairing of the clocks.
+  for(const fields of ['.due b','.delay','.track','time:not(.old)','.at>span.late','.journey>small,.due>small:not(:has(time))']){
+    const old=row.querySelectorAll(fields);
+    fresh.querySelectorAll(fields).forEach((field,i)=>{
+      const was=old[i];
+      if(was?.textContent===field.textContent||!field.textContent||!onScreen(field))return;
+      if(was&&!field.childElementCount&&/\d/.test(was.textContent)&&/\d/.test(field.textContent)){
+        count(field,field.textContent,false,was.textContent);return;
+      }
+      const start=was?.fade?.playState==='running'?was.fade.effect.getComputedTiming().progress??0:.2;
+      field.fade=animate(field,[{opacity:start},{opacity:1}],{duration:motionTimes.value,easing:curves.out});
+    });
+  }
 }
 // Rows are reused by key, so a tap, the focus and the scroll position survive a refresh.
 export function fill(list,items,keyOf,draw){
   const rows=list.rows??=new Map(),first=!rows.size,keys=new Set(items.map(keyOf));
-  for(const [key,row] of rows)if(!keys.has(key)){row.remove();rows.delete(key);}
+  for(const [key,row] of rows)if(!keys.has(key)){beforeRows(list);row.remove();rows.delete(key);}
+  const updates=[];
   let cursor=list.firstChild;
   for(const item of items){
     const key=keyOf(item),{signature,build}=draw(item);
     let row=rows.get(key);
     if(!row||(row.signature!==signature&&!(pressed&&row.contains(pressed)))){
+      beforeRows(list);
       const fresh=make('li','',build());fresh.signature=signature;fresh.rowKey=key;
       const focused=row?.contains(document.activeElement)?[...row.querySelectorAll('button')].indexOf(document.activeElement):-1;
       if(row){
         // An entrance under way goes on in the new row.
         const entrance=row.wave?.playState==='running'?row.wave:null;
         if(cursor===row)cursor=fresh;row.replaceWith(fresh);
-        if(entrance)(fresh.wave=fresh.animate(entrance.effect.getKeyframes(),entrance.effect.getTiming())).currentTime=entrance.currentTime;
+        if(!calm.matches&&!document.hidden)updates.push([row,fresh,entrance]);
       }
       rows.set(key,row=fresh);
       if(focused>=0){const buttons=fresh.querySelectorAll('button');const near=buttons[focused]?.disabled?buttons[focused?focused-1:1]:buttons[focused];(near??buttons[0])?.focus({preventScroll:true});}
     }
-    if(row===cursor)cursor=cursor.nextSibling;else list.insertBefore(row,cursor);
+    if(row===cursor)cursor=cursor.nextSibling;else{
+      beforeRows(list);
+      const focus=row.contains(document.activeElement)?document.activeElement:null;
+      list.insertBefore(row,cursor);
+      focus?.focus({preventScroll:true});
+    }
+  }
+  // Read geometry only after the list has its final order.
+  for(const [row,fresh,entrance] of updates)if(onScreen(fresh)){
+    changes(row,fresh);
+    if(entrance)(fresh.wave=animate(fresh,entrance.effect.getKeyframes(),entrance.effect.getTiming())).currentTime=entrance.currentTime;
   }
   // Journeys are found after the page is open.
   if(first&&items.length&&list.classList.contains('journeys'))enter(list.children);

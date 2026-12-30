@@ -13,7 +13,7 @@ const CENTRE=[8225000,mercator(46815000)];
 
 export function createMap({onSelectTrain,onSelectStation,onMove}){
   let width=1,height=1,ratio=1,camera={x:CENTRE[0],y:CENTRE[1],k:80},fitted=80,relabel=true,labelled=0,rested=true,zoom=null,before=null,spot=null,walls=null;
-  const ground=createGround();
+  const ground=createGround(renew);
   let network=null,places=[],trains=[],shown=[],labels=[],colors={},satellite=false;
   let selected=null,station=null,route=null,routeStart=0,follow=false,filter='all',hovered=null,pointed=null,badges=[],flight=null,sent=null,born=0,open=false,marked=false,rings=0,settle=0,frame=0,timer=0;
   let free={left:0,top:0,right:0,bottom:0},moved=false,clockBase=[0,0],homeY=CENTRE[1],land=null;
@@ -566,6 +566,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(!sizing)resize();
     clearTimeout(sizing);sizing=setTimeout(()=>{sizing=0;if(area.clientWidth!==width||area.clientHeight!==height)resize();},120);
   }).observe(area);
+  moving.addEventListener('contextrestored',renew);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();});
   addEventListener('online',()=>{if(satellite){ground.retry();renew();}});
 

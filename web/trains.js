@@ -30,6 +30,11 @@ export function clock(value){
   const minutes=((Math.floor(value/60)%1440)+1440)%1440;
   return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
 }
+// Use the same minute boundaries as clock, including across midnight.
+export function displayedDelay(planned,expected){
+  const minutes=Math.floor(expected/60)-Math.floor(planned/60);
+  return minutes%1440?minutes:0;
+}
 export function countdown(seconds){
   const minutes=Math.floor(seconds/60);
   if(minutes<1)return say('maintenant');
@@ -43,6 +48,13 @@ export function runs(services,id,day){
   const [first,last,mask,exceptions]=services[id],override=exceptions[ruled.compact];
   if(override!==undefined)return override===1;
   return day>=first&&day<=last&&Boolean(mask&ruled.bit);
+}
+export function servicesOn(index,day){
+  const days=index.days??=new Map(),today=days.get(day)??index.services.map((_,id)=>runs(index.services,id,day));
+  // Keep nearby days for the map and the two most recent searches.
+  days.delete(day);days.set(day,today);
+  if(days.size>6)days.delete(days.keys().next().value);
+  return today;
 }
 const longDistance=new Set(['IC','IR','EC','ICE','RJX','RJ','TGV','NJ','EN','GEX','BEX','GPX','PE']);
 export function groupOf(line){

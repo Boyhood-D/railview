@@ -8,10 +8,13 @@ export function createBorder(rings){
   const bands=new Map();
   for(const ring of rings)for(let i=0;i<ring.length;i+=2){
     const j=(i+2)%ring.length,a=ring[i],b=ring[i+1],c=ring[j],d=ring[j+1];
+    // Keep the index within the projected world even for malformed rings.
+    if(![a,b,c,d].every(v=>Number.isFinite(v)&&Math.abs(v)<=180e6))throw Error('Invalid border');
     if(b===d)continue;
-    for(let k=Math.floor(Math.min(b,d)/BAND);k<=Math.floor(Math.max(b,d)/BAND);k++){
+    const first=Math.floor(Math.min(b,d)/BAND),last=Math.floor(Math.max(b,d)/BAND),edge=[a,b,c,d];
+    for(let k=first;k<=last;k++){
       if(!bands.has(k))bands.set(k,[]);
-      bands.get(k).push([a,b,c,d]);
+      bands.get(k).push(edge);
     }
   }
   return bands;

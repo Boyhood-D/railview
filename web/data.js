@@ -2,22 +2,29 @@
 import {mercator} from './geo.js';
 
 const cache=new Map();
-let manifest,asking=null;
+let manifest,asking=null,failedNetwork=null;
 async function request(path,cacheMode){
   const response=await fetch('data/'+path,{cache:cacheMode,signal:AbortSignal.timeout(120000)});
   if(!response.ok)throw Object.assign(Error('Data request failed'),{status:response.status});
   return response;
 }
+async function readManifest(){
+  const value=await (await request('manifest.json','no-cache')).json();
+  const {files,editions}=value??{};
+  if(typeof files?.network!=='string'||!files.network.trim()||!Array.isArray(editions)||
+    !editions.every(e=>e?.year&&typeof e.first==='string'&&typeof e.last==='string'&&Array.isArray(e.buckets)))throw Error('Invalid manifest');
+  return value;
+}
 export async function loadManifest(fresh=false){
   // Asked for by several parts of the page at once, the list is read once.
-  if(!manifest||fresh)manifest=await (asking??=request('manifest.json','no-cache').then(response=>response.json()).finally(()=>{asking=null;}));
+  if(!manifest||fresh)manifest=await (asking??=readManifest().finally(()=>{asking=null;}));
   return manifest;
 }
 // Whether the site was published again. The same list keeps the same object: whoever holds it knows that nothing changed.
 export async function renewManifest(){
   try{
-    const latest=await (await request('manifest.json','no-cache')).json();
-    if(!latest.files||JSON.stringify(latest)===JSON.stringify(manifest))return false;
+    const latest=await readManifest();
+    if(JSON.stringify(latest)===JSON.stringify(manifest))return false;
     manifest=latest;return true;
   }catch{return false;}
 }
@@ -25,10 +32,15 @@ export async function loadFile(name){
   const {files}=await loadManifest(),path=files[name];
   if(!path)throw Error('Unknown data file '+name);
   if(!cache.has(path)){
-    const promise=request(path,'default').then(response=>
-      new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json());
+    const promise=request(path,path===failedNetwork?'reload':'default').then(response=>
+      new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()).then(value=>name==='network'?decodeNetwork(value):value);
     cache.set(path,promise);
-    promise.catch(()=>cache.delete(path));
+    promise.catch(()=>{
+      if(cache.get(path)!==promise)return;
+      cache.delete(path);
+      // A failed startup must also bypass the offline copy on the next try.
+      if(name==='network')failedNetwork=path;
+    });
   }
   try{return await cache.get(path);}
   catch(error){
@@ -47,10 +59,16 @@ export function undelta(line){
 }
 export function decodeNetwork({b,l,r}){
   const decode=line=>{
+    if(!Array.isArray(line)||line.length<4||line.length%2||!line.every(Number.isSafeInteger))throw Error('Invalid line');
     undelta(line);
-    for(let i=1;i<line.length;i+=2)line[i]=mercator(line[i]);
+    for(let i=1;i<line.length;i+=2){
+      if(Math.abs(line[i-1])>180e6||Math.abs(line[i])>=90e6)throw Error('Invalid coordinates');
+      line[i]=mercator(line[i]);
+      if(!Number.isFinite(line[i])||Math.abs(line[i])>180e6)throw Error('Outside Web Mercator');
+    }
     return Float64Array.from(line);
   };
+  if(!Array.isArray(b)||!b.length||!Array.isArray(l)||!Array.isArray(r))throw Error('Invalid network');
   return {border:b.map(decode),lakes:l.map(decode),rails:r.map(decode)};
 }
 // Rebuilds [id, line, number, service, calls, company] for the accepted services and numbers; calls repeats station, arrival, departure.

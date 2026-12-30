@@ -53,12 +53,13 @@ export function matchTrip(trips,train){
   for(let i=0;i<calls.length;i+=3)stops.push([index.stations[calls[i]][4],calls[i+1],calls[i+2]]);
   for(const found of Array.isArray(trips)?trips:[]){
     const {passList,cancelled}=found??{};
+    if(cancelled!==undefined&&typeof cancelled!=='boolean')continue;
     const passes=(Array.isArray(passList)?passList:[]).filter(p=>p?.station&&typeof (p.departure??p.arrival)==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(p.departure??p.arrival)).map(p=>({number:Number(p.station.id),time:secondsOf(p.departure??p.arrival,day),delay:minutes(p.delay),platform:track(p.prognosis?.platform||p.platform)}));
     const matched=stops.map(([number,arrival,departure])=>passes.find(p=>p.number===number&&(p.time===departure||p.time===arrival)));
     if(matched.filter(Boolean).length*2<=stops.length)continue;
     const delays=matched.map(p=>p?.delay??null),platforms={};
     matched.forEach((p,i)=>{if(p?.platform)platforms[index.stations[calls[3*i]][0]]=p.platform;});
-    return {key:train.key,cancelled:Boolean(cancelled),delay:delays.find(d=>d!=null)??null,calls:shift(calls,delays),platforms,complete:true};
+    return {key:train.key,cancelled:cancelled===true,delay:delays.find(d=>d!=null)??null,calls:shift(calls,delays),platforms,complete:true};
   }
   return null;
 }
