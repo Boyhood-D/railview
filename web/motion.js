@@ -139,6 +139,42 @@ export function celebrate(button,tab){
   tab?.animate([{transform:'none'},{transform:'translateY(-5px) scale(1.18)',offset:.4},{transform:'none'}],{duration:460,delay:360,easing:'ease-out'});
 }
 
+// A screen that pours out of the button that opens it, and back into it. Each edge leaves at its own pace, and four curves without
+// a fold join them, so the button swells into a drop, then fills the screen. The outline is worked out once; the browser draws between its steps.
+export function drop({left,top,right,bottom,radius},width,height,x){
+  const edge=(from,to,begin,length)=>{const t=Math.max(0,Math.min(1,(x-begin)/length));return from+(to-from)*(1-(1-t)**2.6);},wide=60+width*.08,high=60+height*.08;
+  const l=edge(left,-wide,.04,.66),r=edge(right,width+wide,.04,.66),t=edge(top,-high,0,.96),b=edge(bottom,height+high,0,.74);
+  // How square a corner is: as round as the button, then as a drop, and nearly square at the end, when it is out of sight.
+  const swell=Math.sin(Math.PI*Math.min(1,x*1.25))**.7,full=Math.max(0,(x-.4)/.6),square=side=>{const start=1-.45*Math.min(1,2*radius/side);return start+(.6-start)*(x<.4?swell:1)+(1-.6)*full;},h=square(right-left),v=square(bottom-top);
+  // The widest places stay near the button for a while: the drop is heavier there.
+  const mx=(l+r)/2,rest=(top+bottom)/2,my=(t+b)/2+(rest-(t+b)/2)*.45*swell,n=value=>value.toFixed(1),turn=(...points)=>'C'+points.map(n).join(' ');
+  return `path("M${n(mx)} ${n(t)} ${turn(mx+(r-mx)*h,t,r,my-(my-t)*v,r,my)} ${turn(r,my+(b-my)*v,mx+(r-mx)*h,b,mx,b)} ${turn(mx-(mx-l)*h,b,l,my+(b-my)*v,l,my)} ${turn(l,my-(my-t)*v,mx-(mx-l)*h,t,mx,t)} Z")`;
+}
+// `from` is the box of the button. Resolves to true when the screen ended in its button, to false when it is in place.
+// Turned round on its way, it goes back from where it is.
+const pouring=new WeakMap();
+export async function pour(screen,tint,from,back=false){
+  let state=pouring.get(screen);
+  if(state){if(state.back!==back){state.back=back;state.rate*=-1;for(const move of state.moves)move.updatePlaybackRate(state.rate*1.4);}}
+  else{
+    const moves=[];
+    if(!from||calm.matches||document.documentElement.dataset.glass==='plain')moves.push(screen.animate([{opacity:0},{opacity:1}],{duration:170,direction:back?'reverse':'normal',easing:'ease-out',fill:'both'}));
+    else{
+      const steps=Array.from({length:25},(_,i)=>({clipPath:drop(from,innerWidth,innerHeight,i/24)})),timing={duration:back?480:800,direction:back?'reverse':'normal',fill:'both'};
+      tint.hidden=false;
+      moves.push(screen.animate(steps,timing),tint.animate([{opacity:1},{opacity:0,offset:.24},{opacity:0}],timing));
+      // What there is to read comes once there is room for it, one part after the other.
+      [...screen.children].filter(part=>part!==tint).forEach((part,i)=>moves.push(back?part.animate([{opacity:1},{opacity:0}],{duration:130,easing:'ease-out',fill:'both'})
+        :part.animate([{opacity:0,transform:'translateY(26px) scale(.94)'},{opacity:1,offset:.5},{opacity:1,transform:'none'}],{duration:560,delay:230+i*60,easing:curves.spring,fill:'both'})));
+    }
+    pouring.set(screen,state={moves,back,rate:1});
+  }
+  await Promise.all(state.moves.map(move=>move.finished.catch(()=>{})));
+  if(pouring.get(screen)===state&&!state.back)settle(screen,tint);
+  return state.back;
+}
+export function settle(screen,tint){for(const move of pouring.get(screen)?.moves??[])move.cancel();pouring.delete(screen);tint.hidden=true;}
+
 // A figure turns like on a station board: only the digits that change move, up when it grows, down when it falls.
 // The text of the page is the new value at once; the old digit is only drawn.
 const amount=value=>Number(value.replace(/\D/g,''));

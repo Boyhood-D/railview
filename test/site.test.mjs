@@ -676,3 +676,12 @@ test('a shared arrival is read again, and nothing else',()=>{
   assert.deepEqual([journey.from,journey.to,journey.changes,journey.arrival,journey.legs.map(leg=>leg.walk?'walk':leg.from+leg.to)],['A','B',1,4000-86400,['AC','walk','DB']]);
   assert.equal(compose(readArrival(one),[{...first,calls:first.calls.slice(0,6)}],day),null);assert.equal(compose(readArrival(one),[null],day),null);
 });
+
+test('the screen that pours out of a button starts as the button and ends beyond the edges',async()=>{
+  const {drop}=await import('../web/motion.js'),numbers=x=>drop({left:20,top:600,right:190,bottom:650,radius:25},390,844,x).match(/-?[\d.]+/g).map(Number),first=numbers(0),last=numbers(1);
+  // The browser can only draw between two outlines that have the same parts.
+  for(let i=0;i<=24;i++){const list=numbers(i/24);assert.equal(list.length,first.length);assert.ok(list.every(Number.isFinite));}
+  const xs=list=>list.filter((_,i)=>i%2===0),ys=list=>list.filter((_,i)=>i%2===1);
+  assert.deepEqual([Math.min(...xs(first)),Math.max(...xs(first)),Math.min(...ys(first)),Math.max(...ys(first))],[20,190,600,650]);
+  assert.ok(Math.min(...xs(last))<-40&&Math.max(...xs(last))>430&&Math.min(...ys(last))<-40&&Math.max(...ys(last))>884);
+});

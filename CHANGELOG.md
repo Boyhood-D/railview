@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.24.1
+
+- “Où est mon train ?” pours out of its button like a drop, melts into the colour of the train and fills the screen; closing it sends it back into the button.
+
 ## 0.24.0
 
 - **“Où est mon train ?”** on the page of a train: one large screen for the platform, with the time left, the platform and its sectors, the distance and the stops before yours. The screen stays on.
