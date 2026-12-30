@@ -19,6 +19,7 @@ import {site} from '../scripts/serve.mjs';
 import {encodeTrips,simplify,delta} from '../scripts/web-data.mjs';
 import {companyOf,liveryOf,trainArt,windowsOf} from '../web/art.js';
 import {companies,liveries} from '../web/liveries.js';
+import {replaceTile,tileAt,tileStations} from '../web/touch.js';
 import {words} from '../web/words.js';
 import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
 import {createBorder,inside,mercator} from '../web/geo.js';
@@ -31,6 +32,32 @@ import {pathIndex,sample} from '../web/paths.js';
 import {createSlides} from '../web/slides.js';
 import {approach,compose,readArrival,sectorsOf} from '../web/waiting.js';
 import {alternatives,arrivals,calculate,clock,countdown,createStations,departures,greeting,groupOf,rankStations,runs,momentOf,offsetOf,searchRoute,searchable,searchStations,searchTrains,targetsFor,timeNow,towards,watchList} from '../web/trains.js';
+
+test('journey tiles keep commute and favourite order, skip unknown stations and fill eight places',()=>{
+  const lists={commute:{home:'Thun',work:'Bern'},stations:['Bern','Zug','Missing','Aarau'],recent:[{from:'Zug',to:'Chur'}],routes:[{from:'Biel/Bienne',to:'Thun',via:'Olten'}]};
+  assert.deepEqual(tileStations(lists,name=>name!=='Missing'),['Thun','Bern','Zug','Aarau','Chur','Biel/Bienne','Zürich HB','Genève']);
+  const empty={commute:{},stations:[],recent:[],routes:[]};
+  assert.deepEqual(tileStations(empty,()=>true),['Zürich HB','Bern','Genève','Lausanne','Basel SBB','Luzern','Winterthur','Olten']);
+  assert.deepEqual(tileStations(empty,()=>false),[]);
+});
+
+test('custom tiles keep valid unique names and fill only the remaining places',()=>{
+  const lists={commute:{},stations:['Thun'],recent:[],routes:[]};
+  const names=tileStations(lists,name=>name!=='Missing',[42,{},'Bern','Missing','Bern','Zug']);
+  assert.deepEqual(names,['Bern','Zug','Thun','Zürich HB','Genève','Lausanne','Basel SBB','Luzern']);
+  lists.stations=['Chur'];
+  assert.deepEqual(tileStations(lists,()=>true,names),names);
+  assert.deepEqual(tileStations(lists,()=>true,'Bern'),tileStations(lists,()=>true));
+  assert.deepEqual(replaceTile(names,0,'Thun').slice(0,3),['Thun','Zug','Bern']);
+  assert.deepEqual(replaceTile(names,1,'Chur').slice(0,3),['Bern','Chur','Thun']);
+  assert.equal(replaceTile(names,0,'Bern'),names);
+});
+
+test('a stroke must finish inside a tile, excluding the gap and outside edges',()=>{
+  const boxes=[{left:10,top:20,right:110,bottom:90},{left:118,top:20,right:218,bottom:90}];
+  assert.equal(tileAt(boxes,10,20),0);assert.equal(tileAt(boxes,160,45),1);
+  for(const [x,y] of [[110,40],[114,40],[20,90],[9,40],[180,19],[218,80]])assert.equal(tileAt(boxes,x,y),-1);
+});
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=file=>readFileSync(join(root,file),'utf8');

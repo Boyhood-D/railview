@@ -2,6 +2,10 @@
 // {0}, {1}… stand for names and numbers; {de 0} is "de" joined to a French name.
 export const words=[
   // Page and map
+  ['Horaire','Fahrplan','Orario','Timetable'],
+  ['Au doigt','Mit dem Finger','Con il dito','Draw a route'],
+  ['Ma position','Mein Standort','La mia posizione','My location'],
+  ['Autre gare','Anderer Bahnhof','Altra stazione','Other station'],
   ['RailView : carte des trains en Suisse','RailView: Zugkarte der Schweiz','RailView: mappa dei treni in Svizzera','RailView: live map of trains in Switzerland'],
   ['RailView Suisse','RailView Schweiz','RailView Svizzera','RailView Switzerland'],
   ['Carte des trains. Flèches pour déplacer, plus et moins pour zoomer.','Zugkarte. Pfeiltasten zum Verschieben, Plus und Minus zum Zoomen.','Mappa dei treni. Frecce per spostare, più e meno per lo zoom.','Train map. Arrow keys to move, plus and minus to zoom.'],
@@ -319,6 +323,9 @@ export const words=[
   ['Carte','Karte','Mappa','Map'],
   ['Favoris','Favoriten','Preferiti','Favourites'],
   ['Modifier','Bearbeiten','Modifica','Edit'],
+  ['Rétablir','Zurücksetzen','Ripristina','Reset'],
+  ['Remplacer {0}','{0} ersetzen','Sostituisci {0}','Replace {0}'],
+  ['Sélection automatique rétablie.','Automatische Auswahl wiederhergestellt.','Selezione automatica ripristinata.','Automatic selection restored.'],
   ['Terminé','Fertig','Fine','Done'],
   ['Gardez ici vos gares, vos trajets et vos trains. Touchez l’étoile sur leur page pour les ajouter.','Hier bleiben Ihre Bahnhöfe, Reisen und Züge griffbereit. Tippen Sie auf der jeweiligen Seite auf den Stern, um sie hinzuzufügen.','Conservate qui le vostre stazioni, i vostri viaggi e i vostri treni. Toccate la stella sulla loro pagina per aggiungerli.','Keep your stations, journeys and trains here. Tap the star on their page to add them.'],
   ['Préparer un trajet','Reise planen','Prepara un viaggio','Plan a journey'],

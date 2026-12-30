@@ -73,7 +73,7 @@ for(const type of ['pointerup','pointercancel','contextmenu'])addEventListener(t
 // A mouse let go in another window never says so here.
 addEventListener('blur',()=>{pressing=false;if(waiting){waiting=false;refresh();}});
 const settings=window.railviewSettings;
-const pages=createPages({problem:()=>problem,rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,alerts,drawAlerts,sessions:()=>sessions,longSessions,place:name=>byName.get(name),editions:()=>editions,
+const pages=createPages({locate,rails:()=>network?.rails,problem:()=>problem,rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,alerts,drawAlerts,sessions:()=>sessions,longSessions,place:name=>byName.get(name),editions:()=>editions,
   loadSessions:(targets,used)=>loadSessions(targets,used),loadNumber,openRules(){
     open({name:'options'});view.rules=true;if(sheet.stop()!=='side')sheet.set('full');
     document.querySelector('[data-setting=changes]').closest('.setting').scrollIntoView({block:'center'});
@@ -171,6 +171,7 @@ function show(target,direction=1,words=''){
   const settle=()=>{for(const name of details){const place=left&&name===view.name?$('detail-scroller'):$('scroller'),section=$(name);if(section.parentElement!==place)place.append(section);}};
   if(leaving&&target.name!==before.name)closing=setTimeout(()=>{leaving.hidden=true;settle();},calm.matches?0:240);else settle();
   for(const [name,id] of Object.entries(sections))if($(id)!==leaving||name===target.name)$(id).hidden=!shown(name)&&!$(id).classList.contains('gone');
+  pages.tiles.visit(main(),first);
   if(!shown('train'))park();
   if(tabs.includes(main().name))tab=main().name;
   for(const b of document.querySelectorAll('[data-tab]')){if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
@@ -182,7 +183,7 @@ function show(target,direction=1,words=''){
   if(!field&&!finding&&!calm.matches)vanish($('finder'),$('finder').getBoundingClientRect(),$('panel'));
   welcome(main().name==='home',finding&&!field);
   $('finder').hidden=!finding;
-  $('search').placeholder=main().pick==='from'?say('Gare de départ'):main().pick==='to'?say('Gare d’arrivée'):main().pick==='via'?say('Gare de passage'):main().pick==='home'?say('Gare de mon domicile'):main().pick==='work'?say('Gare de mon travail'):say('Une gare ou un train');
+  $('search').placeholder=main().pick==='tile'?say('Choisir une gare'):main().pick==='from'?say('Gare de départ'):main().pick==='to'?say('Gare d’arrivée'):main().pick==='via'?say('Gare de passage'):main().pick==='home'?say('Gare de mon domicile'):main().pick==='work'?say('Gare de mon travail'):say('Une gare ou un train');
   if(typing&&$('leave-search').hidden&&!calm.matches){glide($('leave-search'),{opacity:0,transform:'scale(.6)'},{duration:420,easing:curves.spring});document.querySelector('.search').animate([{marginLeft:'-52px'},{marginLeft:0}],{duration:380,easing:curves.move});}
   $('leave-search').hidden=!typing;
   if(field&&!$('finder').hidden)glide($('finder'),{opacity:0,transform:'translateY(-10px)'});
@@ -224,6 +225,10 @@ function show(target,direction=1,words=''){
     if(direction>0&&['station','train','journey'].includes(target.name))enter(section.querySelectorAll('.rows>li,.stops>li,.legs>li'));
     // At once, not in the next frame: a phone only opens its keyboard during the tap.
     if(backToField||(target.name==='search'&&target.pick)){backToField=false;$('search').focus({preventScroll:true});}
+    else if(target.name==='plan'&&before.pick&&pages.tiles.active()){
+      if(before.pick==='tile')$('tile-stations').children[before.at]?.focus();
+      else $('tile-other').focus({preventScroll:true});
+    }
     else if(target.name==='plan'&&['from','to','via'].includes(before.pick))$(before.pick==='via'?'plan-step':'plan-'+before.pick+'-button').focus({preventScroll:true});
     else{
       const last=direction<0?visits[depth]:null,row=rowOf(last)??(direction<0&&before.name==='options'?$(before.rules&&!$('plan-rules').hidden?'plan-rules':'open-options'):null);
@@ -335,7 +340,10 @@ function trainRow(train){
 }
 // The start is chosen: when the end is still missing, its search follows at once.
 function picked(name){
-  const {pick}=main();pages.choose(pick,name);
+  const {pick}=main();
+  if(pick==='tile'){pages.tiles.replace(main().at,name);$('search').blur();leave();return;}
+  if(pages.tiles.picked(name)){$('search').blur();leave();return;}
+  pages.choose(pick,name);
   if(pick==='from'&&!pages.route().to){open({name:'search',pick:'to'},{replace:true});$('search').value='';$('search').focus({preventScroll:true});soften('results',drawResults);return;}
   $('search').blur();leave();
 }
@@ -818,7 +826,10 @@ function update(recalculate=true){
   if(shown('station'))soften('station',()=>drawStation(now));
   if(shown('train'))soften('train',()=>drawTrain(now));
   if(editions.length||problem){
-    if(shown('plan'))soften('plan',()=>pages.drawPlan(now));
+    if(shown('plan')){
+      if(pages.tiles.active())pages.drawPlan(now);
+      else soften('schedule',()=>pages.drawPlan(now));
+    }
     if(editions.length&&shown('favourites'))soften('favourites',()=>pages.drawFavourites(now));
     if(editions.length&&shown('journey'))soften('journey',()=>pages.drawJourney(now,shown('journey').key));
   }
@@ -1089,7 +1100,7 @@ $('favourite').addEventListener('click',()=>{
 $('keep-train').addEventListener('click',()=>{const train=findTrip(view.key);if(train&&pages.toggleTrain(train,boarding(train)))pages.pop($('keep-train'));update(false);});
 $('journey-keep').addEventListener('click',()=>{const journey=pages.journey(shown('journey').key);if(journey&&pages.toggleRoute(journey))pages.pop($('journey-keep'));update(false);});
 // A second tap on the open tab returns to the top of its page; it lowers the panel over the map, and raises the others.
-for(const b of document.querySelectorAll('[data-tab]'))b.addEventListener('click',()=>{if(view.name===b.dataset.tab){$('scroller').scrollTop=0;if(sheet.stop()!=='side')sheet.set(view.name==='home'?'peek':'full');}else open({name:b.dataset.tab});});
+for(const b of document.querySelectorAll('[data-tab]'))b.addEventListener('click',()=>{if(view.name===b.dataset.tab){$('scroller').scrollTop=0;if(sheet.stop()!=='side')sheet.set(view.name==='home'?'peek':'full');}else{if(b.dataset.tab==='plan')pages.tiles.restore();open({name:b.dataset.tab});}});
 // Following a train gives the map the whole screen: the panel keeps the next stop in sight.
 $('follow').addEventListener('click',()=>{map.setFollow(!followed);if(followed&&sheet.stop()!=='side')sheet.set('peek');});
 $('open-options').addEventListener('click',()=>view.name==='options'?back():open({name:'options'}));
@@ -1129,7 +1140,7 @@ let erasing=0;
 // Another open tab still holds the old lists: it starts again too, so they do not come back.
 addEventListener('storage',({key,newValue})=>{if(key==='railview-erased'&&newValue)location.reload();
   // What another tab keeps or removes counts here too, so that neither tab undoes the other.
-  else if(/^railview-(favourites|routes|trains|labels|recent|commute)$/.test(key)){pages.reload();if(view.name==='home'&&sheet.stop()==='peek')sheet.set('peek',{height:restOf()});refresh();}
+  else if(/^railview-(favourites|routes|trains|labels|recent|commute|tiles)$/.test(key)){pages.reload();if(view.name==='home'&&sheet.stop()==='peek')sheet.set('peek',{height:restOf()});refresh();}
 });
 addEventListener('pageshow',({persisted})=>{if(persisted)pages.reload();});
 $('erase').addEventListener('click',()=>{
@@ -1164,6 +1175,7 @@ function locate(found){
 $('locate').addEventListener('click',()=>{const from=view;locate(nearest=>{if(view===from)open({name:'station',station:nearest.name});});});
 $('here').addEventListener('click',()=>{const from=view;locate(nearest=>{if(view===from)picked(nearest.name);});});
 addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&pages.tiles.escape()){event.preventDefault();return;}
   // In a field that holds something, Escape only empties it.
   if(event.key==='Escape'&&event.target===$('toward')&&$('toward').value)return;
   if(document.querySelector('dialog[open]'))return;
