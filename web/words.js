@@ -1,6 +1,13 @@
 // Every text of the page: French, German as written in Switzerland, Italian, English. The French one is the key.
 // {0}, {1}… stand for names and numbers; {de 0} is "de" joined to a French name.
 export const words=[
+  ['Ouvrir la gare de {0}','Bahnhof {0} öffnen','Apri la stazione di {0}','Open {0} station'],
+  ['via {0}','via {0}','via {0}','via {0}'],
+  ['Prochains départs','Nächste Abfahrten','Prossime partenze','Next departures'],
+  ['Reprendre un trajet','Reise erneut suchen','Riprendi un viaggio','Repeat a journey'],
+  ['Ajouter mon trajet du quotidien','Pendelstrecke hinzufügen','Aggiungi il mio tragitto quotidiano','Add my commute'],
+  ['Infos trafic','Verkehrsmeldungen','Informazioni sul traffico','Traffic updates'],
+  ['Voir plus','Mehr anzeigen','Mostra di più','Show more'],
   ['Horaires actualisés pour {0} arrivée sur {1}.','Aktualisierte Zeiten für {0} von {1} Ankünften.','Orari aggiornati per {0} arrivo su {1}.','Updated times for {0} of {1} arrivals.'],
   ['Horaires actualisés pour {0} arrivées sur {1}.','Aktualisierte Zeiten für {0} von {1} Ankünften.','Orari aggiornati per {0} arrivi su {1}.','Updated times for {0} of {1} arrivals.'],
   ['Alerte activée · {0}','Alarm aktiv · {0}','Avviso attivo · {0}','Alert on · {0}'],

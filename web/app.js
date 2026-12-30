@@ -12,7 +12,7 @@ import {createAlerts,tell} from './alerts.js';
 import {LASTS,createNation,matchNation} from './nation.js';
 import {describe,platformChange} from './journeys.js';
 import {approach,compose,readArrival,sectorsOf} from './waiting.js';
-import {createPages,dateOf,shortDay} from './pages.js';
+import {createPages,dateOf,homeStations,shortDay} from './pages.js';
 import {createMap} from './map.js';
 import {levels} from './ground.js';
 import {strain} from './strain.js';
@@ -54,7 +54,11 @@ const map=createMap({
     if(comes&&view.name!=='journey'&&$('centre').hidden&&!opening())sayName($('recentre'));
   }
 });
-const sheet=createSheet({onChange:free=>map.setFree(free)});
+const sheet=createSheet({onChange:free=>{
+  map.setFree(free);
+  // The grip can change the stop without navigating to a new page.
+  queueMicrotask(()=>{if(shown('home')&&$('home-extra').hidden!==(sheet.stop()==='peek'))drawExtra();});
+}});
 const live=createLive({sessions:()=>sessions,wanted:liveJobs,onChange:()=>refresh()});
 const alerts=createAlerts({onChange:()=>refresh()});
 const nation=createNation({onChange:()=>{lay();refresh();}});
@@ -161,6 +165,10 @@ const restOf=()=>pages.daily(timeNow())?296:222;
 const tabs=['home','plan','favourites'],sections={home:'home',plan:'plan',favourites:'favourites',journey:'journey',search:'results',station:'station',train:'train',meet:'meet',options:'options'};
 function show(target,direction=1,words=''){
   const before=view,opened=tab,first=main(),split=Boolean(left);
+  if(target.name==='station'&&target!==before&&byName.has(target.station)){
+    const previous=stored('visited',[]);
+    store('visited',[...new Set([target.station,...(Array.isArray(previous)?previous:[])])].filter(name=>byName.has(name)).slice(0,5));
+  }
   view=target;left=wide.matches&&details.includes(target.name)?target.under??{name:tabs.includes(tab)?tab:'home',steps:1}:null;
   // A list that stays where it is keeps its place and is not drawn as new.
   const kept=same(first,main())&&(left||split),origin=!left&&!split&&direction>0&&['train','station','journey'].includes(target.name)?placeOf(tapped):null;
@@ -367,7 +375,49 @@ function welcome(on){
   greets=on;element.hidden=!on;
   if(on)glide(element,{opacity:0,transform:'translateY(-10px)'});
 }
-// The start page says three things: a welcome that leads to the search, how many trains run, how many are late. The late trains open on demand, here and on the map.
+let expandedTraffic=false,enteredHome=false;
+function drawExtra(){
+  const extra=$('home-extra');
+  extra.hidden=sheet.stop()==='peek';
+  if(extra.hidden||document.hidden||!shown('home'))return;
+  const {station,names}=homeStations(pages.stations(),stored('visited',[]),stored('board',''),byName);
+  const now=timeNow(),take=(from,ahead)=>departures(from,now,station,live.values,{limit:Infinity,ahead}).filter(d=>!d.live?.cancelled).slice(0,4);
+  let list=station?take(sessions):[];
+  if(station&&sessions.length&&list.length<4)list=take(longSessions(now).sessions,21600);
+  $('home-board').hidden=!list.length;
+  if(list.length){
+    text($('home-station'),station);
+    $('home-station').setAttribute('aria-label',say('Ouvrir la gare de {0}',station));
+    fill($('home-chips'),names,name=>name,name=>({signature:'',build:()=>button('',name,()=>{
+      store('board',name);drawExtra();
+    })}));
+    for(const row of $('home-chips').children)row.firstChild.setAttribute('aria-pressed',row.rowKey===station);
+    fill($('home-departures'),list,d=>station+'|'+d.key,d=>departureRow(d,now,station));
+  }
+  pages.drawHomeRoutes();
+  const active=alerts.current();
+  if(active.length<=3)expandedTraffic=false;
+  $('home-traffic').hidden=!active.length;
+  $('home-more').hidden=active.length<=3;
+  $('home-more').setAttribute('aria-expanded',expandedTraffic);
+  text($('home-more'),expandedTraffic?say('Réduire'):say('Voir plus'));
+  drawAlerts('home-alerts',active,expandedTraffic?active.length:3);
+  if(!enteredHome){enteredHome=true;if(!calm.matches)glide(extra,{opacity:0},{duration:160});}
+}
+for(const id of ['home-station','home-all'])$(id).addEventListener('click',()=>{
+  // A previous visit may have left the board on arrivals or filtered by destination.
+  board.name='';
+  open({name:'station',station:$('home-station').textContent});
+});
+$('home-more').addEventListener('click',()=>{expandedTraffic=!expandedTraffic;drawExtra();});
+$('home-plan').addEventListener('click',()=>{pages.tiles.restore();open({name:'plan'});});
+$('home-daily').addEventListener('click',()=>{
+  open({name:'options'});sheet.set('full');
+  requestAnimationFrame(()=>{
+    const field=$(pages.commute().home?'commute-work-button':'commute-home-button');
+    field.scrollIntoView({block:'center'});field.focus({preventScroll:true});
+  });
+});
 let lateOpen=false,allLate=false,told=-1,settledAt=Infinity;
 function drawHome(){
   // The clock of the small station tells the time: it is only touched when the minute changes.
@@ -378,6 +428,7 @@ function drawHome(){
   $('filters').hidden=Boolean(onlyLine);$('all-lines').hidden=!onlyLine;text($('filters-title'),onlyLine?say('Seulement {0} sur la carte',onlyLine):say('Afficher sur la carte'));
   // The map and its trains come first: the daily journey is prepared once the page has settled.
   const date=new Date();pages.drawCommute({...timeNow(date),epoch:Math.floor(+date/1000)*1000},sessions.length>0&&!opening()&&performance.now()>settledAt);
+  drawExtra();
   roll($('total'),sessions.length?visible:null);
   text($('summary-text'),!sessions.length?'':many('train en circulation','trains en circulation',visible)+(onlyLine?' ('+onlyLine+')':''));
   const delayed=trains.filter(t=>t.late>=3&&onMap(t)).sort((a,b)=>b.late-a.late);
@@ -437,10 +488,10 @@ function longSessions(now){
 // Official disruptions of the open page, each one once. A long text opens with a tap.
 function drawAlerts(id,found,most=3){
   alerts.need();
-  const items=[...new Map(found.map(item=>[item.alert.title?.[1]??item.alert.id,item])).values()].slice(0,most);
+  const items=[...new Map(found.map(item=>[item.alert.title?.[1]||item.alert.id,item])).values()].slice(0,most);
   fill($(id),items.length?[...items,{time:alerts.time()}]:[],({alert,time})=>alert?.id??'time',({alert,line='',time})=>{
     if(!alert)return {signature:time,build:()=>make('p','alert-time',say('Informations officielles de {0}',clock(timeNow(new Date(time*1000)).seconds)))};
-    return {signature:line,build:()=>{
+    return {signature:[line,language(),...alert.text].join(),build:()=>{
       const [first,rest]=tell(alert),head=[make('i','alert-sign','!'),make('span','',[...(line?[pill(line),' ']:[]),first])];
       if(!rest)return make('div','alert',head);
       const more=make('details','alert',make('summary','',head));more.append(make('p','',rest));return more;
@@ -878,7 +929,8 @@ const pathOf=train=>sessions.find(s=>s.day===train.day)?.path;
 let rotation=0,rotationTime=0,watched=[],watchedAt=0,hiddenAt=0;
 function liveJobs(){
   const jobs=[];
-  if(!sessions.length)return jobs;
+  // The home map and board share the national delay file, even when zoomed in.
+  if(!sessions.length||view.name==='home')return jobs;
   if(view.name==='train'){const train=findTrip(view.key);if(train?.number)jobs.push({id:'t'+train.key,train,every:45});}
   if(shown('station')){const place=byName.get(shown('station').station);if(place?.number)jobs.push({id:'s'+place.number,station:place.number,every:50,past:12});}
   if(view.name==='meet')jobs.push(...pages.jobs({name:'journey',journey:pages.journey(view.key)},timeNow()));
@@ -1216,6 +1268,9 @@ function recallSettings(){
 }
 addEventListener('storage',({key,newValue})=>{if(key==='railview-erased'&&newValue)location.reload();
   // What another tab keeps or removes counts here too, so that neither tab undoes the other.
+  else if(key==='railview-visited'||key==='railview-board'){
+    if(shown('home')&&sheet.stop()!=='peek'&&!document.hidden)drawExtra();
+  }
   else if(/^railview-(settings|saved|favourites|routes|trains|labels|recent|commute|tiles)$/.test(key)){
     if(key==='railview-settings')recallSettings();else pages.reload(key);
     if(shown('options'))drawOptions();

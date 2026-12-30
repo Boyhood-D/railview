@@ -6,14 +6,27 @@ const FILE='https://raw.githubusercontent.com/Boyhood-D/railview/live/alerts.jso
 const four=value=>Array.isArray(value)&&value.length===4&&value.every(text=>typeof text==='string'&&text.length<1000);
 // Nothing from the network is trusted: what does not have the expected form is left out.
 export function readAlerts(data){
-  const trains=new Map(),stations=new Map(),add=(map,key,alert)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(alert);};
+  const all=[],trains=new Map(),stations=new Map(),add=(map,key,alert)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(alert);};
   for(const item of Array.isArray(data?.alerts)?data.alerts.slice(0,1000):[]){
     if(!item||!four(item.text)||item.title!==null&&!four(item.title)||!Number.isFinite(item.start)||!Number.isFinite(item.end))continue;
     const alert={id:item.start+'/'+(item.title?.[0]??'')+item.text[0].slice(0,80),title:item.title,text:item.text,start:item.start,end:item.end};
-    for(const key of Array.isArray(item.trains)?item.trains:[])if(typeof key==='string')add(trains,key,alert);
-    for(const number of Array.isArray(item.stations)?item.stations:[])if(Number.isInteger(number))add(stations,number,alert);
+    let reach=0;
+    for(const key of Array.isArray(item.trains)?item.trains:[])if(typeof key==='string'){add(trains,key,alert);reach++;}
+    for(const number of Array.isArray(item.stations)?item.stations:[])if(Number.isInteger(number)){add(stations,number,alert);reach++;}
+    if(reach)all.push({alert,reach,works:item.works===true});
   }
-  return {time:Number.isFinite(data?.time)?data.time:0,trains,stations};
+  // The feed has no severity field. Prefer unplanned disruptions with wider impact.
+  all.sort((a,b)=>a.works-b.works||b.reach-a.reach||b.alert.start-a.alert.start);
+  return {all,time:Number.isFinite(data?.time)?data.time:0,trains,stations};
+}
+export function currentAlerts(known,seconds){
+  if(!known||seconds-known.time>OLD)return [];
+  const seen=new Set();
+  return known.all.filter(({alert})=>{
+    const key=alert.title?.[1]||alert.id;
+    if(alert.start>seconds||seconds>=alert.end||seen.has(key))return false;
+    seen.add(key);return true;
+  });
 }
 // What is told first, and the rest: a text without a title begins with its first sentence.
 export function tell({title,text},at=['fr','de','it','en'].indexOf(language())){
@@ -37,5 +50,5 @@ export function createAlerts({onChange}){
   }
   // Under way, or within two hours. An old file is worse than none.
   const now=(map,key)=>{const seconds=Date.now()/1000;return !known||seconds-known.time>OLD?[]:(known[map].get(key)??[]).filter(a=>a.end>seconds&&a.start<seconds+7200);};
-  return {need,time:()=>known?.time??0,train:({owner,number,day})=>now('trains',[owner,number,day].join(':')),station:number=>now('stations',number)};
+  return {need,current:()=>currentAlerts(known,Date.now()/1000),time:()=>known?.time??0,train:({owner,number,day})=>now('trains',[owner,number,day].join(':')),station:number=>now('stations',number)};
 }
