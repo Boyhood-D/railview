@@ -251,12 +251,17 @@ export function calendar({id,day,departure,arrival},{title,place,notes,address='
 
 export const journeyMinutes=seconds=>Math.round(seconds/60);
 
-// A minute or two gained is not worth a later train: such journeys count as equal, and the first to leave wins.
-export function fastest(list){
-  const open=list.filter(j=>!j.e.problem&&j.wait>=0).map(({id,wait,e})=>({id,wait,minutes:journeyMinutes(e.arrival-e.departure)}));
-  const lengths=open.map(j=>j.minutes),limit=Math.min(...lengths)+2;
-  if(open.length<2||Math.max(...lengths)<=limit)return null;
-  return open.filter(j=>j.minutes<=limit).reduce((a,b)=>b.wait<a.wait?b:a).id;
+// The fastest is the one that arrives first, not a shorter train an hour later.
+// Within five minutes, the shorter one wins: nobody leaves half an hour early for that.
+// With a time to arrive by, all are in time: the shortest wins, then the last to leave.
+export function fastest(list,arriveBy=false){
+  const open=list.filter(j=>!j.e.problem&&j.wait>=0).map(({id,wait,e})=>{
+    const minutes=journeyMinutes(e.arrival-e.departure);
+    return {id,first:arriveBy?minutes:wait/60+minutes,then:arriveBy?-wait:minutes};
+  });
+  if(open.length<2)return null;
+  const limit=Math.min(...open.map(j=>j.first))+5;
+  return open.filter(j=>j.first<=limit).reduce((a,b)=>b.then<a.then||b.then===a.then&&b.first<a.first?b:a).id;
 }
 
 // The same journey with what is known live: expected times, platforms, and changes that no longer work.

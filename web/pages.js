@@ -275,11 +275,12 @@ export function createPages(app){
     const drawn=[];
     fill(rows,all,j=>j.id,j=>{
       const row=journeyRow(j,now,shown);
-      drawn.push({id:j.id,wait:row.wait,e:row.e});
+      // Journeys before the chosen time are only there to look at.
+      if(!route.moment||ids.has(j.id))drawn.push({id:j.id,wait:row.wait,e:row.e});
       return row;
     });
     // Reused rows can gain or lose the lead without a timetable change.
-    const winner=rows.rows.get(fastest(drawn))??null;
+    const winner=rows.rows.get(fastest(drawn,arrive))??null;
     if(rows.leader!==winner){
       rows.leader?.querySelector('.fastest')?.remove();
       winner?.querySelector('.lines').append(make('span','fastest'));

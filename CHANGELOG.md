@@ -2,7 +2,7 @@
 
 ## 0.31.0
 
-- **The fastest journey** is marked under its duration in the results. Within two minutes of each other, the first to leave is the one marked. It follows the delays, and leaves out journeys that cannot be taken.
+- **The fastest journey** is marked under its duration in the results: the one that arrives first, or the shorter one when two arrive within five minutes. With a time to arrive by, the shortest is marked. It follows the delays, and leaves out journeys that cannot be taken.
 
 ## 0.30.0
 
