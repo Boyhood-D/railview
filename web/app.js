@@ -183,7 +183,7 @@ function show(target,direction=1,words=''){
   if(!field&&!finding&&!calm.matches)vanish($('finder'),$('finder').getBoundingClientRect(),$('panel'));
   welcome(main().name==='home',finding&&!field);
   $('finder').hidden=!finding;
-  $('search').placeholder=main().pick==='from'?say('Gare de départ'):main().pick==='to'?say('Gare d’arrivée'):main().pick==='via'?say('Gare de passage'):main().pick==='home'?say('Gare de mon domicile'):main().pick==='work'?say('Gare de mon travail'):say('Une gare ou un train');
+  $('search').placeholder=main().pick==='tile'?say('Choisir une gare'):main().pick==='from'?say('Gare de départ'):main().pick==='to'?say('Gare d’arrivée'):main().pick==='via'?say('Gare de passage'):main().pick==='home'?say('Gare de mon domicile'):main().pick==='work'?say('Gare de mon travail'):say('Une gare ou un train');
   if(typing&&$('leave-search').hidden&&!calm.matches){glide($('leave-search'),{opacity:0,transform:'scale(.6)'},{duration:420,easing:curves.spring});document.querySelector('.search').animate([{marginLeft:'-52px'},{marginLeft:0}],{duration:380,easing:curves.move});}
   $('leave-search').hidden=!typing;
   if(field&&!$('finder').hidden)glide($('finder'),{opacity:0,transform:'translateY(-10px)'});
@@ -225,7 +225,10 @@ function show(target,direction=1,words=''){
     if(direction>0&&['station','train','journey'].includes(target.name))enter(section.querySelectorAll('.rows>li,.stops>li,.legs>li'));
     // At once, not in the next frame: a phone only opens its keyboard during the tap.
     if(backToField||(target.name==='search'&&target.pick)){backToField=false;$('search').focus({preventScroll:true});}
-    else if(target.name==='plan'&&before.pick&&pages.tiles.active())$('tile-other').focus({preventScroll:true});
+    else if(target.name==='plan'&&before.pick&&pages.tiles.active()){
+      if(before.pick==='tile')$('tile-stations').children[before.at]?.focus();
+      else $('tile-other').focus({preventScroll:true});
+    }
     else if(target.name==='plan'&&['from','to','via'].includes(before.pick))$(before.pick==='via'?'plan-step':'plan-'+before.pick+'-button').focus({preventScroll:true});
     else{
       const last=direction<0?visits[depth]:null,row=rowOf(last)??(direction<0&&before.name==='options'?$(before.rules&&!$('plan-rules').hidden?'plan-rules':'open-options'):null);
@@ -338,6 +341,7 @@ function trainRow(train){
 // The start is chosen: when the end is still missing, its search follows at once.
 function picked(name){
   const {pick}=main();
+  if(pick==='tile'){pages.tiles.replace(main().at,name);$('search').blur();leave();return;}
   if(pages.tiles.picked(name)){$('search').blur();leave();return;}
   pages.choose(pick,name);
   if(pick==='from'&&!pages.route().to){open({name:'search',pick:'to'},{replace:true});$('search').value='';$('search').focus({preventScroll:true});soften('results',drawResults);return;}
@@ -1136,7 +1140,7 @@ let erasing=0;
 // Another open tab still holds the old lists: it starts again too, so they do not come back.
 addEventListener('storage',({key,newValue})=>{if(key==='railview-erased'&&newValue)location.reload();
   // What another tab keeps or removes counts here too, so that neither tab undoes the other.
-  else if(/^railview-(favourites|routes|trains|labels|recent|commute)$/.test(key)){pages.reload();if(view.name==='home'&&sheet.stop()==='peek')sheet.set('peek',{height:restOf()});refresh();}
+  else if(/^railview-(favourites|routes|trains|labels|recent|commute|tiles)$/.test(key)){pages.reload();if(view.name==='home'&&sheet.stop()==='peek')sheet.set('peek',{height:restOf()});refresh();}
 });
 addEventListener('pageshow',({persisted})=>{if(persisted)pages.reload();});
 $('erase').addEventListener('click',()=>{

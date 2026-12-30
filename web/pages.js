@@ -459,7 +459,7 @@ export function createPages(app){
     },
     leave(){editing=false;},
     // Another tab has changed the lists.
-    reload(){editing=false;load();},
+    reload(){editing=false;load();tiles.reload();},
     // Files the open pages still need, so that they stay in memory.
     files:()=>[...planners.values(),...runs.values()].flatMap(entry=>[...entry.files]),
     // The site was published again: numbers of the old files mean nothing in the new ones.

@@ -19,7 +19,7 @@ import {site} from '../scripts/serve.mjs';
 import {encodeTrips,simplify,delta} from '../scripts/web-data.mjs';
 import {companyOf,liveryOf,trainArt,windowsOf} from '../web/art.js';
 import {companies,liveries} from '../web/liveries.js';
-import {tileAt,tileStations} from '../web/touch.js';
+import {replaceTile,tileAt,tileStations} from '../web/touch.js';
 import {words} from '../web/words.js';
 import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
 import {createBorder,inside,mercator} from '../web/geo.js';
@@ -39,6 +39,18 @@ test('journey tiles keep commute and favourite order, skip unknown stations and 
   const empty={commute:{},stations:[],recent:[],routes:[]};
   assert.deepEqual(tileStations(empty,()=>true),['Zürich HB','Bern','Genève','Lausanne','Basel SBB','Luzern','Winterthur','Olten']);
   assert.deepEqual(tileStations(empty,()=>false),[]);
+});
+
+test('custom tiles keep valid unique names and fill only the remaining places',()=>{
+  const lists={commute:{},stations:['Thun'],recent:[],routes:[]};
+  const names=tileStations(lists,name=>name!=='Missing',[42,{},'Bern','Missing','Bern','Zug']);
+  assert.deepEqual(names,['Bern','Zug','Thun','Zürich HB','Genève','Lausanne','Basel SBB','Luzern']);
+  lists.stations=['Chur'];
+  assert.deepEqual(tileStations(lists,()=>true,names),names);
+  assert.deepEqual(tileStations(lists,()=>true,'Bern'),tileStations(lists,()=>true));
+  assert.deepEqual(replaceTile(names,0,'Thun').slice(0,3),['Thun','Zug','Bern']);
+  assert.deepEqual(replaceTile(names,1,'Chur').slice(0,3),['Bern','Chur','Thun']);
+  assert.equal(replaceTile(names,0,'Bern'),names);
 });
 
 test('a stroke must finish inside a tile, excluding the gap and outside edges',()=>{
