@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.0
+
+- **“Au doigt”** in Trajet: draw a line from one station to another and the journeys appear. The tiles are the daily stations and the favourites first, with their own names and the railway lines around them; “Ma position” and “Autre gare” work as either end.
+- Without drawing, touching one station and then the other does the same, also with a keyboard or a screen reader.
+
 ## 0.24.3
 
 - A favourite journey keeps its stop on the way, and shows it below its name.

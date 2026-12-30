@@ -2,6 +2,10 @@
 // {0}, {1}… stand for names and numbers; {de 0} is "de" joined to a French name.
 export const words=[
   // Page and map
+  ['Horaire','Fahrplan','Orario','Timetable'],
+  ['Au doigt','Mit dem Finger','Con il dito','Draw a route'],
+  ['Ma position','Mein Standort','La mia posizione','My location'],
+  ['Autre gare','Anderer Bahnhof','Altra stazione','Other station'],
   ['RailView : carte des trains en Suisse','RailView: Zugkarte der Schweiz','RailView: mappa dei treni in Svizzera','RailView: live map of trains in Switzerland'],
   ['RailView Suisse','RailView Schweiz','RailView Svizzera','RailView Switzerland'],
   ['Carte des trains. Flèches pour déplacer, plus et moins pour zoomer.','Zugkarte. Pfeiltasten zum Verschieben, Plus und Minus zum Zoomen.','Mappa dei treni. Frecce per spostare, più e meno per lo zoom.','Train map. Arrow keys to move, plus and minus to zoom.'],

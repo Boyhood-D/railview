@@ -3,6 +3,7 @@ import {$,button,fill,icon,letGo,make,pill,store,stored,text} from './dom.js';
 import {locale,many,say} from './lang.js';
 import {calendar,changeTime,expect,nextRun,preparePlanner,stepNow,through} from './journeys.js';
 import {celebrate,curves,popIn} from './motion.js';
+import {createTiles} from './touch.js';
 import {carry} from './pointer.js';
 import {clock,countdown,departures,momentOf,offsetOf,targetsFor,timeNow} from './trains.js';
 
@@ -122,7 +123,11 @@ export function createPages(app){
   const lateNight=now=>momentOf(now.seconds<4*3600?now.day:now.tomorrow,4*3600);
   const moment=now=>route.mode==='last'?lateNight(now):route.moment??now;
   let listed=[];const unfolded=new Set();
+  const tiles=createTiles(app,()=>({commute,stations,recent,routes,names}),(from,to)=>{
+    route.mode='now';route.moment=null;setRoute(from,to);app.routeChanged();
+  });
   function setRoute(from,to,via=''){
+    if(from&&to)tiles.schedule();
     route.from=from;route.to=to;route.via=via===from||via===to?'':via;wanted=5;if(route.mode==='last')route.mode='now';
     if(from&&to){recent=unique([{from,to},...recent],routeKey).slice(0,4);store('recent',recent);}
   }
@@ -138,6 +143,7 @@ export function createPages(app){
     if(end==='from')setRoute(name,swapped,route.via);else setRoute(swapped,name,route.via);
   }
   function drawPlan(now){
+    if(tiles.draw())return;
     for(const end of ['from','to']){text($('plan-'+end),route[end]||(end==='from'?say('Choisir le départ'):say('Choisir l’arrivée')));$('plan-'+end).classList.toggle('blank',!route[end]);}
     const complete=Boolean(route.from&&route.to),{via}=route;
     $('plan-via-button').hidden=!via;text($('plan-via'),via);$('plan-step').hidden=!complete;text($('plan-step'),via?say('Retirer l’étape'):say('Ajouter une étape'));
@@ -421,7 +427,7 @@ export function createPages(app){
   }
 
   return {
-    choose,setRoute,toggleRoute,pop,
+    tiles,choose,setRoute,toggleRoute,pop,
     // The chosen hour as an address keeps it: D for a departure, A for an arrival. A journey keeps its own departure.
     whenOf(id=null){
       const write=(letter,day,seconds)=>letter+dateOf(day,seconds)+'T'+clock(seconds);
@@ -465,7 +471,7 @@ export function createPages(app){
       const board=(name,every)=>{const place=app.place(name);if(place?.number)jobs.push({id:'s'+place.number,station:place.number,every,past:12});};
       if(view.name==='home'){const id=daily(now)&&$('commute').journey,first=journeys.get(id)?.trains[0];if(first)soon(first.train,first.train.calls[first.start+2],90);}
       if(view.name==='journey')for(const leg of (view.journey??journeys.get(view.key))?.trains??[])soon(leg.train,leg.train.calls[leg.start+2],50);
-      if(view.name==='plan'&&route.from&&route.to){
+      if(view.name==='plan'&&!tiles.active()&&route.from&&route.to){
         if(!route.moment)board(route.from,90);
         for(const journey of listed.slice(0,3))for(const leg of journey.trains)soon(leg.train,leg.train.calls[leg.start+2],150);
       }
