@@ -1,6 +1,7 @@
 // Every text of the page: French, German as written in Switzerland, Italian, English. The French one is the key.
 // {0}, {1}… stand for names and numbers; {de 0} is "de" joined to a French name.
 export const words=[
+  ['Le plus rapide','Am schnellsten','Il più veloce','Fastest'],
   ['Ouvrir la gare de {0}','Bahnhof {0} öffnen','Apri la stazione di {0}','Open {0} station'],
   ['via {0}','via {0}','via {0}','via {0}'],
   ['Prochains départs','Nächste Abfahrten','Prossime partenze','Next departures'],

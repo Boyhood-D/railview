@@ -1,7 +1,7 @@
 // The Trajet and Favoris tabs: journeys between two stations, and everything the visitor keeps.
 import {$,button,fill,icon,letGo,make,pill,store,stored,text} from './dom.js';
 import {locale,many,say} from './lang.js';
-import {calendar,instant,changeTime,expect,leaveIn,outward,nextRun,preparePlanner,stepNow,through} from './journeys.js';
+import {calendar,instant,changeTime,expect,fastest,journeyMinutes,leaveIn,outward,nextRun,preparePlanner,stepNow,through} from './journeys.js';
 import {celebrate,glide,popIn,value} from './motion.js';
 import {createTiles} from './touch.js';
 import {carry} from './pointer.js';
@@ -24,7 +24,10 @@ export function homeRoutes(recent,routes,place){
   return unique([...recent,...routes],routeKey).filter(r=>place(r.from)&&place(r.to)&&(!r.via||place(r.via))).slice(0,3);
 }
 const changesOf=n=>many('{0} changement','{0} changements',n),soonest=wait=>wait<60?say('part maintenant'):say('dans {0}',countdown(wait));
-const lasting=seconds=>seconds<3600?Math.round(seconds/60)+'\u00a0min':Math.floor(seconds/3600)+'\u00a0h\u00a0'+String(Math.round(seconds/60)%60).padStart(2,'0');
+function lasting(seconds){
+  const minutes=journeyMinutes(seconds);
+  return seconds<3600?minutes+'\u00a0min':Math.floor(minutes/60)+'\u00a0h\u00a0'+String(minutes%60).padStart(2,'0');
+}
 const dayName=(day,today)=>{
   const days=today?(Date.parse(day)-Date.parse(today))/86400000:null;
   return days===0?say('aujourd’hui'):days===1?say('demain'):new Intl.DateTimeFormat(locale(),{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(Date.parse(day));
@@ -188,7 +191,7 @@ export function createPages(app){
     const note=e.problem==='cancelled'?say('Train supprimé'):e.problem==='missed'?say('Changement manqué'):e.tight?say('Changement court'):'';
     const date=dateOf(journey.day,e.departure),soon=wait<0?(from<e.arrival?say('en route'):say('terminé')):wait<3600?soonest(wait):'',late=e.lateStart>0,arrives=e.late>0;
     const signature=[e.departure,e.arrival,platform,note,soon,date===shown,e.known].join();
-    return {signature,build:()=>Object.assign(button('journey'+(e.problem?' broken':''),[
+    return {signature,e,wait,build:()=>Object.assign(button('journey'+(e.problem?' broken':''),[
       make('span','times',[make('span','',[...(late?[make('time','old',clock(journey.departure))]:[]),make('time',late?'late':'',clock(e.departure)),make('i','arrow','→'),...(arrives?[make('time','old',clock(journey.arrival))]:[]),make('time',arrives?'late':'',clock(e.arrival))]),make('b','',lasting(e.arrival-e.departure))]),
       make('span','lines',journey.trains.map(leg=>pill(leg.train.line))),shape(e),
       make('small',note?'late':'',[note||(journey.changes?changesOf(journey.changes):say('Direct')),platform?say('voie\u00a0{0}',platform):'',soon,date===shown?'':dayName(date,now.day)].filter(Boolean).join(', '))
@@ -269,7 +272,20 @@ export function createPages(app){
       dateOf((past[0]??first).day,(past[0]??first).departure-1)<app.editions()[0]?.first;
     previous.setAttribute('aria-disabled',String(pending));
     const ids=new Set(answer.list.map(j=>j.id)),all=[...past.filter(j=>!ids.has(j.id)),...answer.list];
-    fill(rows,all,j=>j.id,j=>journeyRow(j,now,shown));
+    const drawn=[];
+    fill(rows,all,j=>j.id,j=>{
+      const row=journeyRow(j,now,shown);
+      drawn.push({id:j.id,wait:row.wait,e:row.e});
+      return row;
+    });
+    // Reused rows can gain or lose the lead without a timetable change.
+    const winner=rows.rows.get(fastest(drawn))??null;
+    if(rows.leader!==winner){
+      rows.leader?.querySelector('.fastest')?.remove();
+      winner?.querySelector('.lines').append(make('span','fastest'));
+      rows.leader=winner;
+    }
+    if(winner)text(winner.querySelector('.fastest'),say('Le plus rapide'));
     if(focused&&(previous.hidden||keyboard&&past.length&&past[0]!==first))rows.querySelector('button')?.focus();
     // Keep the old first row under the same point after asynchronous loads.
     if(!(focused&&previous.hidden)&&!keyboard&&anchor&&rows.rows.has(anchor.rowKey))$('scroller').scrollTop+=rows.rows.get(anchor.rowKey).getBoundingClientRect().top-top;

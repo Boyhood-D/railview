@@ -249,6 +249,16 @@ export function calendar({id,day,departure,arrival},{title,place,notes,address='
     'SUMMARY:'+clean(title),'LOCATION:'+clean(place),'DESCRIPTION:'+clean(notes),...(address?['URL:'+address]:[]),'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
 }
 
+export const journeyMinutes=seconds=>Math.round(seconds/60);
+
+// A minute or two gained is not worth a later train: such journeys count as equal, and the first to leave wins.
+export function fastest(list){
+  const open=list.filter(j=>!j.e.problem&&j.wait>=0).map(({id,wait,e})=>({id,wait,minutes:journeyMinutes(e.arrival-e.departure)}));
+  const lengths=open.map(j=>j.minutes),limit=Math.min(...lengths)+2;
+  if(open.length<2||Math.max(...lengths)<=limit)return null;
+  return open.filter(j=>j.minutes<=limit).reduce((a,b)=>b.wait<a.wait?b:a).id;
+}
+
 // The same journey with what is known live: expected times, platforms, and changes that no longer work.
 export function expect(journey,live){
   let problem='';
