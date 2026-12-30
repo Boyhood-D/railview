@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.0
+
+- **The time and the date** stand beside the greeting on the start page, in place of the small train. It is always Swiss time, the one the map follows.
+
 ## 0.28.0
 
 - **A fuller start page** on a computer, and on a phone once the panel is raised: the next departures of a station of your choice, recent and favourite journeys to take up again, and the official traffic messages. The resting panel on a phone stays as simple as before.

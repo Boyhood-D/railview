@@ -1,18 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {displayedDelay,momentOf} from '../web/trains.js';
-import {homeRoutes,homeStations,recentDestinations,nextDeparture} from '../web/pages.js';
+import {displayedDelay,momentOf,timeNow} from '../web/trains.js';
+import {homeClock,homeRoutes,homeStations,recentDestinations,nextDeparture} from '../web/pages.js';
 import {currentAlerts,readAlerts} from '../web/alerts.js';
-import {readFileSync} from 'node:fs';
-
-test('the little train fits inside the second line without borrowing height',()=>{
-  const css=readFileSync(new URL('../web/app.css',import.meta.url),'utf8');
-  const rule=css.match(/\.greeting \.little\{([^}]+)/)[1];
-  const size=Number(rule.match(/font-size:([.\d]+)em/)[1]);
-  const height=Number(rule.match(/height:([.\d]+)em/)[1]);
-  assert.ok(size*height<=Number(css.match(/\.greeting\{[^}]*line-height:([.\d]+)/)[1]));
-  assert.match(rule,/min-width:0;/);
-  assert.doesNotMatch(rule,/margin[^:]*:-/);
+test('the home clock follows Swiss midnight and keeps the calendar date',()=>{
+  const before=homeClock(timeNow(new Date('2026-12-30T22:59:59Z')));
+  assert.equal(before.hour,'23:59');
+  assert.equal(before.date,'mer. 30 déc.');
+  const after=homeClock(timeNow(new Date('2026-12-30T23:00:00Z')));
+  assert.equal(after.datetime,'2026-12-31T00:00');
+  assert.equal(after.date,'jeu. 31 déc.');
 });
 
 test('home station choices respect priority, validity and the five-chip limit',()=>{

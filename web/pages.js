@@ -26,14 +26,19 @@ export function homeRoutes(recent,routes,place){
 const changesOf=n=>many('{0} changement','{0} changements',n),soonest=wait=>wait<60?say('part maintenant'):say('dans {0}',countdown(wait));
 const lasting=seconds=>seconds<3600?Math.round(seconds/60)+'\u00a0min':Math.floor(seconds/3600)+'\u00a0h\u00a0'+String(Math.round(seconds/60)%60).padStart(2,'0');
 const dayName=(day,today)=>{
-  const days=(Date.parse(day)-Date.parse(today))/86400000;
+  const days=today?(Date.parse(day)-Date.parse(today))/86400000:null;
   return days===0?say('aujourd’hui'):days===1?say('demain'):new Intl.DateTimeFormat(locale(),{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(Date.parse(day));
 };
 
 export const shortDay=(day,today)=>{
-  const days=(Date.parse(day)-Date.parse(today))/86400000;
+  const days=today?(Date.parse(day)-Date.parse(today))/86400000:null;
   return days===0||days===1?dayName(day,today):new Intl.DateTimeFormat(locale(),{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'}).format(Date.parse(day)).replace(',','');
 };
+
+export function homeClock({day,seconds}){
+  const hour=clock(seconds),date=shortDay(day);
+  return {hour,date,datetime:day+'T'+hour,label:say('{0} à {1}',dayName(day),hour)};
+}
 
 // The date of a time counted from the midnight of another day: night trains keep the day they started.
 export const dateOf=(day,seconds)=>new Date(Date.parse(day)+Math.floor(seconds/86400)*86400000).toISOString().slice(0,10);

@@ -12,7 +12,7 @@ import {createAlerts,tell} from './alerts.js';
 import {LASTS,createNation,matchNation} from './nation.js';
 import {describe,platformChange} from './journeys.js';
 import {approach,compose,readArrival,sectorsOf} from './waiting.js';
-import {createPages,dateOf,homeStations,shortDay} from './pages.js';
+import {createPages,dateOf,homeClock,homeStations,shortDay} from './pages.js';
 import {createMap} from './map.js';
 import {levels} from './ground.js';
 import {strain} from './strain.js';
@@ -418,12 +418,17 @@ $('home-daily').addEventListener('click',()=>{
     field.scrollIntoView({block:'center'});field.focus({preventScroll:true});
   });
 });
-let lateOpen=false,allLate=false,told=-1,settledAt=Infinity;
+let lateOpen=false,allLate=false,settledAt=Infinity;
+function drawClock(now){
+  const element=$('home-clock'),minute=now.day+'T'+clock(now.seconds);
+  if(element.dateTime===minute&&element.lang===language())return;
+  const {hour,date,datetime,label}=homeClock(now);
+  element.lang=language();element.dateTime=datetime;element.setAttribute('aria-label',label);
+  value($('home-hour'),hour);
+  text($('home-date'),date);
+  text($('greeting-text'),say(greeting(now.seconds/3600))+',');
+}
 function drawHome(){
-  // The clock of the small station tells the time: it is only touched when the minute changes.
-  const minutes=Math.floor(timeNow().seconds/60);
-  if(told!==minutes){told=minutes;for(const [id,turn] of [['halt-hour',minutes/2],['halt-minute',minutes*6]])$(id).setAttribute('transform',`rotate(${turn%360} 101 -4)`);}
-  text($('greeting-text'),say(greeting(timeNow().seconds/3600))+',');
   const visible=map.counts().visible,known=trains.filter(t=>t.live&&onMap(t)).length;
   $('filters').hidden=Boolean(onlyLine);$('all-lines').hidden=!onlyLine;text($('filters-title'),onlyLine?say('Seulement {0} sur la carte',onlyLine):say('Afficher sur la carte'));
   // The map and its trains come first: the daily journey is prepared once the page has settled.
@@ -1070,8 +1075,7 @@ async function start(){
   const edge=createBorder(decoded.border);await breath();
   problem='';network=decoded;border=edge;map.setNetwork(network);drawStatus();
   const first=tick();openPage(first);
-  // The clock starts whatever the first drawing did.
-  try{await first;}finally{setInterval(tick,3000);}
+  try{await first;}finally{running=true;}
   keepOffline();
 }
 // The whole site is copied to the device once the page is open, and again after each publication.
@@ -1085,7 +1089,18 @@ async function keepOffline(){
     (await navigator.serviceWorker.ready).active.postMessage('refresh');
   }catch{}
 }
-for(const [target,type] of [[document,'visibilitychange'],[window,'pageshow'],[window,'online'],[window,'offline']])target.addEventListener(type,()=>{retryAt=0;if(network)tick();});
+// Align the existing three-second refresh with wall time, even after sleep.
+let pulseTimer,running=false;
+function pulse(){
+  clearTimeout(pulseTimer);
+  if(document.hidden)return;
+  const date=new Date();
+  pulseTimer=setTimeout(pulse,3000-date.getTime()%3000);
+  drawClock(timeNow(date));
+  if(running)tick();
+}
+for(const [target,type] of [[document,'visibilitychange'],[window,'pageshow'],[window,'online'],[window,'offline']])target.addEventListener(type,()=>{retryAt=0;pulse();});
+pulse();
 
 // Controls ----------------------------------------------------------------------------------
 // Each kind of train, with the end of its name that small screens leave out.
@@ -1238,7 +1253,7 @@ for(const group of document.querySelectorAll('[data-setting]'))group.addEventLis
 });
 // Another language: every list is written again, and the page melts into the new one. The choice is kept on the device.
 function speak(code){
-  setLanguage(code);nameFilters();clearTimeout(erasing);erasing=0;text($('erase'),say('Effacer mes données'));
+  setLanguage(code);drawClock(timeNow());nameFilters();clearTimeout(erasing);erasing=0;text($('erase'),say('Effacer mes données'));
   for(const list of document.querySelectorAll('ul,ol'))if(list.rows){list.rows.clear();list.replaceChildren();}
   $('next-time').told='';sheet.label();drawOffline();drawFilters();drawOptions();drawFollow();update(false);
 }

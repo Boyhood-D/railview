@@ -84,14 +84,13 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 
 .panel{position:absolute;z-index:2;display:flex;flex-direction:column;scroll-padding-bottom:env(safe-area-inset-bottom)}
 .back{position:absolute;inset:0;border-radius:inherit}.panel.full .back{background:var(--sheet)}.detail{display:none}.shade-foot{display:none}.panel>:not(.back,.ghost){position:relative}
-.greeting{flex:none;margin:0;overflow:clip;container-type:inline-size;font-weight:700;line-height:1.08}.greeting>span{display:block;letter-spacing:-.04em;padding:4px 16px 16px;font-size:min(2rem,(100cqi - 124px)/7.3)}.greeting span span{display:block}@media(max-height:500px){.greeting{display:none}}
-/* A small train stands at its station beside the words; its coaches fade towards them. Only the clock of the station moves, once a minute. */
-.greeting .ask{display:flex;align-items:flex-end;white-space:nowrap}
-.greeting .little{position:relative;flex:1;min-width:0;max-width:104px;font-size:.65em;height:1.6em;padding-top:.48em;margin-left:auto;border-left:8px solid transparent;overflow:hidden;-webkit-mask:linear-gradient(90deg,#0000,#000 24%,#000 93%,#0000);mask:linear-gradient(90deg,#0000,#000 24%,#000 93%,#0000)}
-.little svg{position:relative;z-index:1;display:block;float:right;height:.72em;width:auto;margin:0 10% -.5px 0;stroke:none;fill:#000}
-.little .wire{fill:none;stroke:var(--art-line);stroke-width:1.3}.little .edge{fill:none;stroke:var(--art-edge);stroke-width:.8}
-.little i{position:relative;display:block;clear:both;height:5px;background:linear-gradient(var(--art-line) 2px,#0000 2px),repeating-linear-gradient(90deg,var(--art-line) 0 5px,#0000 5px 12px)}
-.little .halt{position:absolute;z-index:0;height:1.183em;right:calc(10% - 6px);bottom:4.5px;margin:0}.halt .quay{fill:var(--art-edge);opacity:.55}.halt .roof{fill:var(--art-line)}.halt .post{fill:none;stroke:var(--art-line);stroke-width:1.4}.halt .hand{fill:none;stroke:#1d2429;stroke-width:1.2;stroke-linecap:round}
+/* Reserve two lines for the longest greeting and keep the clock within their height. */
+.greeting{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;container-type:inline-size;padding:4px 16px 16px;white-space:nowrap;line-height:1.08}
+.greeting p{margin:0;font-weight:700;letter-spacing:-.04em;font-size:min(2rem,(100cqi - 8px)/12.4)}
+.greeting span,.greeting small{display:block}
+.greeting time{text-align:right;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;font-size:min(1.8rem,7.4cqi)}
+.greeting small{font-size:.5em;font-weight:500;margin-top:.24em}
+@media(max-height:500px){.greeting{padding-block:0 8px}.greeting p{font-size:6.5cqi}.greeting time{font-size:6cqi}}
 .finder{display:flex;align-items:center;gap:4px;padding:0 var(--side) 10px}
 .search{flex:1;min-width:0;display:flex;align-items:center;gap:9px;height:48px;padding:0 8px 0 15px;border-radius:24px;background:var(--fill);cursor:text}#toward-field{margin-bottom:12px}.search svg{width:20px;height:20px;color:var(--muted);flex:none;stroke-width:2.1}
 .search:focus-within{background:var(--group);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--text) 45%,transparent),0 0 0 5px var(--fill)}.search input{flex:1;min-width:0;height:100%;border:0;background:none;outline:0;font-size:max(1rem,16px)}.search input::placeholder{color:var(--muted);opacity:1;font-size:min(1em,5.4vw)}
@@ -394,7 +393,7 @@ div.alert,.alert summary{display:flex;align-items:flex-start;gap:11px;min-height
 /* The controls wait for the map, for the keyboard too. */
 .opening .map,.opening .tools,.opening .panel,.translating :is(.panel,.tabs,.status){visibility:hidden}
 .credits{animation:appear .5s .7s backwards}
-.opening .status,.opening .tools,.opening .panel,.opening .tabs,.opening .credits,.opening .little *{animation-play-state:paused}
+.opening .status,.opening .tools,.opening .panel,.opening .tabs,.opening .credits{animation-play-state:paused}
 /* In a low window the name moves up, so the train under it stays whole. */
 @media(min-width:720px) and (min-height:501px){.nameplate{top:min(calc(46% + var(--size)*.29 + 20px),calc(100% - 140px))}}
 @media(min-width:720px) and (min-height:501px) and (max-height:700px){.intro{--size:min(88vw,96vh)}}
