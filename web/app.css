@@ -408,3 +408,17 @@ div.alert,.alert summary{display:flex;align-items:flex-start;gap:11px;min-height
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){:root,:root[data-theme=dark]{--sheet:var(--panel);--glass:var(--panel);--group:var(--raised);--fill:var(--raised);--hair:var(--muted);--blur:none}}
 /* The opening is the same everywhere: it plays once and can be turned off in the settings. */
 :root[data-motion=reduced] *:not(.intro,.intro *),:root[data-motion=reduced]::view-transition-old(root),:root[data-motion=reduced]::view-transition-new(root){transition-duration:.01ms!important;transition-delay:0s!important;animation-duration:.01ms!important;animation-delay:0s!important}:root[data-motion=reduced] .status i::after{animation:none!important}
+
+.preference{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:56px;font-size:.92rem;font-weight:600;line-height:1.3}
+.preference select{appearance:none;font:inherit;font-weight:500;color:inherit;text-align:center;text-align-last:center;background:var(--fill);border:0;border-radius:20px;min-height:44px;padding:0 16px}
+.preference option{color:CanvasText;background:Canvas}
+#daily-options{margin-top:10px}
+#daily-options>.preference+.preference,#daily-options fieldset,#notice-option,#notice-option+button{box-shadow:inset 0 .5px var(--hair)}
+#daily-options fieldset{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;border:0;margin:0;padding:12px 0 14px}
+#daily-options legend{float:left;grid-column:1/-1;padding:0;font-size:.92rem;font-weight:600}
+#daily-options fieldset .preference{position:relative;justify-content:center;min-height:44px;box-shadow:none}
+#daily-options input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+#daily-options span{display:grid;place-items:center;width:100%;max-width:44px;height:40px;border-radius:20px;color:var(--muted);background:var(--fill);pointer-events:none;transition:background .2s,color .2s}
+#daily-options .preference:has(:checked) span{color:var(--on-action);background:var(--action)}
+#daily-options .preference:has(:focus-visible) span{outline:3px solid var(--suburban);outline-offset:2px}
+#commute-wait{white-space:normal;max-width:14ch}

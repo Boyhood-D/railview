@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.26.0
+
+### New
+
+- **Time to leave**: set how long it takes to reach the station, for each direction of the daily journey, and the start page says “Partez dans 6 min”, delays included.
+- **“Trajets précédents”** above the results of Trajet shows the earlier journeys.
+- The daily journey has its own hour for the way back and its own days of the week.
+- The notice before getting off can be 1, 2, 5 or 10 minutes.
+- A changed platform is shown as “Voie 7 → 12”, with an optional sound while RailView is open on the screen.
+
+### Fixed
+
+- A direct train is found again when a stopover is asked on its way.
+- A shared journey keeps its walks and its exact ends, and no longer announces a connection that cannot be made on foot.
+- “À l’heure” is said only when the last train itself is known; a new platform is taken even without a delay; a restored train is no longer shown as cancelled.
+- The calendar entry is right on the days when the clocks change, and a shared link with an impossible date no longer fails.
+- Favourites are written all at once, a full storage is reported, and two open tabs no longer overwrite each other.
+
 ## 0.25.1
 
 - “Modifier” in Au doigt can now remove a tile with its cross, with an undo, and add one back with “Ajouter une gare”, up to eight.

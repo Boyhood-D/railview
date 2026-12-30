@@ -454,8 +454,21 @@ function theme(kept,languages=['fr-CH']){
   const document={documentElement:{dataset,classList},visibilityState:'visible',querySelector:()=>({}),addEventListener(){},removeEventListener(){}};
   // A device that asks for fewer movements.
   new Function('window','document','localStorage','matchMedia','dispatchEvent','setTimeout','addEventListener','navigator',code)(window,document,storage,()=>({matches:true,addEventListener(){}}),()=>{},()=>{},()=>{},{languages});
-  return {motion:dataset.motion,language:window.railviewSettings.language(),waits:waiting.has('translating'),set:window.railviewSettings.set,kept:()=>JSON.parse(kept)};
+  return {recall(value){kept=JSON.stringify(value);window.railviewSettings.recall();return dataset;},motion:dataset.motion,language:window.railviewSettings.language(),waits:waiting.has('translating'),set:window.railviewSettings.set,kept:()=>JSON.parse(kept)};
 }
+test('settings from another tab apply to the document',()=>{
+  const page=theme('{}');
+  const {text,motion}=page.recall({text:'large',motion:'reduced'});
+  assert.deepEqual([text,motion],['large','reduced']);
+});
+test('commute and notice settings validate old data and keep valid choices',()=>{
+  const page=theme('{"outward":5,"inward":"10","notice":"3","weekday6":false,"returnHour":"25","platformSound":true}');
+  page.set('weekday0','off');
+  const {outward,inward,notice,weekday0,weekday6,returnHour,platformSound}=page.kept();
+  assert.deepEqual([outward,inward,notice,weekday0,weekday6,returnHour,platformSound],['0','10','2','off','on','12','off']);
+  page.set('notice','10');page.set('platformSound','on');
+  assert.equal(page.kept().notice,'10');assert.equal(page.kept().platformSound,'on');
+});
 test('shows the movements on every device until someone reduces them',()=>{
   assert.equal(theme(null).motion,'full');
   assert.equal(theme('{"motion":"auto"}').motion,'full');

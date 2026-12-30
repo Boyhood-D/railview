@@ -63,6 +63,26 @@ export function matchTrip(trips,train){
   return null;
 }
 
+// A new platform must neither erase nor refresh an earlier delay.
+export function mergeLive(old,entry,now){
+  const tracks=Object.entries(entry.platforms).filter(([,value])=>value);
+  const platforms={...old?.platforms,...Object.fromEntries(tracks)};
+  if(entry.delay===null&&!entry.cancelled){
+    if(old?.cancelled&&entry.complete)return {...old,platforms,cancelled:false};
+    if(!tracks.length)return old;
+    if(old)return {...old,platforms,time:old.delay===null&&!old.cancelled?now:old.time};
+  }
+  if(old?.complete&&old.delay!==null&&!entry.complete&&now-old.time<90e3)return {...old,platforms};
+  const result={...entry,platforms,cancelled:entry.complete?entry.cancelled:Boolean(old?.cancelled),load:entry.load||old?.load||0,time:now};
+  // Each station keeps its own observation until it expires.
+  if(entry.planned&&entry.delay!==null){
+    result.stops=new Map([...old?.stops??[]].filter(([,known])=>now-known.time<FRESH)).set(entry.at,{delay:entry.delay,time:now});
+    const delays=Array(entry.planned.length/3).fill(null);for(const [at,{delay}] of result.stops)delays[at]=delay;
+    result.calls=shift(entry.planned,delays);
+  }
+  return result;
+}
+
 export function createLive({sessions,wanted,onChange}){
   // `ground` is what the file of the whole country says; a direct answer covers it until it is too old or older than the file.
   const values=new Map(),asked=new Map();let ground=new Map(),until=0;
@@ -74,17 +94,9 @@ export function createLive({sessions,wanted,onChange}){
   }
   const fields=(...names)=>names.map(name=>'&fields[]='+name).join('');
   function store(entry){
-    if(!entry||(entry.delay===null&&!entry.cancelled))return;
-    const old=values.get(entry.key);
-    if(old?.complete&&!entry.complete&&Date.now()-old.time<90e3)return;
-    // Several stations may know the same train: each stop keeps what its own board said.
-    if(entry.planned){
-      entry.stops=new Map([...old?.stops??[]].filter(([,known])=>Date.now()-known.time<FRESH)).set(entry.at,{delay:entry.delay,time:Date.now()});
-      const delays=Array(entry.planned.length/3).fill(null);for(const [at,{delay}] of entry.stops)delays[at]=delay;
-      entry.calls=shift(entry.planned,delays);
-    }
-    // Only the answer about the train itself knows whether it was cancelled.
-    values.set(entry.key,{...entry,cancelled:entry.complete?entry.cancelled:Boolean(old?.cancelled),load:entry.load||old?.load||0,platforms:{...old?.platforms,...entry.platforms},time:Date.now()});
+    if(!entry)return;
+    const value=mergeLive(values.get(entry.key),entry,Date.now());
+    if(value)values.set(entry.key,value);
   }
   async function run(job){
     asked.set(job.id,Date.now());
@@ -131,7 +143,7 @@ export function createLive({sessions,wanted,onChange}){
       ground.set(entry.key,{...entry,cancelled:entry.cancelled||Boolean(old?.cancelled&&!old.ground),platforms:old?.platforms??{},load:old?.load??0,ground:true,time});
     }
     for(const [key,value] of values)if(value.ground&&!ground.has(key))values.delete(key);
-    for(const [key,value] of ground){const old=values.get(key);if(!old||old.ground||old.time<time)values.set(key,value);}
+    for(const [key,value] of ground){const old=values.get(key);if(!old||old.ground||old.delay===null||old.time<time)values.set(key,value);}
   }
   return {values,now:step,lay,forget(){values.clear();ground.clear();asked.clear();}};
 }

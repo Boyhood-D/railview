@@ -8,13 +8,20 @@ const changeMinutes={'Zürich HB':7,'Bern':6,'Basel SBB':6,'Genève':5,'Lausanne
 export const changeTime=name=>(changeMinutes[name]??3)*60;
 
 // Stations with different names but a short walk apart, such as Zermatt and Zermatt GGB.
+export function walkTime(dx,dy){
+  const metres=Math.hypot(dx,dy)*.0762;
+  return metres<450?Math.ceil((120+metres*1.3/1.15)/60)*60:null;
+}
+// Train-only links keep their original spelling. Walks also distinguish nearby endpoints.
+const stationPart=name=>encodeURIComponent(name).replaceAll('~','%7E');
+export const journeyId=legs=>legs.map(leg=>leg.walk?['w',stationPart(leg.from),stationPart(leg.to),leg.seconds].join('~'):[leg.key,leg.start,leg.end].join('~')).join('|');
 function walks(places){
   const cells=new Map(),result=places.map(()=>[]),cell=v=>Math.floor(v/6000);
   places.forEach(({x,y},id)=>{const key=cell(x)+','+cell(y);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(id);});
   places.forEach(({x,y},id)=>{
     for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const other of cells.get((cell(x)+i)+','+(cell(y)+j))??[]){
-      const metres=Math.hypot(places[other].x-x,places[other].y-y)*.0762;
-      if(other!==id&&metres<450)result[id].push([other,Math.ceil((120+metres*1.3/1.15)/60)*60]);
+      const seconds=walkTime(places[other].x-x,places[other].y-y);
+      if(other!==id&&seconds!==null)result[id].push([other,seconds]);
     }
   });
   return result;
@@ -126,10 +133,28 @@ function* plan(sessions,day){
     }
     walk(target);
     const trains=legs.filter(leg=>!leg.walk),before=legs[0].walk?legs[0].seconds:0,after=legs.at(-1).walk?legs.at(-1).seconds:0;
-    return {id:trains.map(leg=>[leg.key,leg.start,leg.end].join('~')).join('|'),day,legs,trains,from:places[source].name,to:places[target].name,
+    return {id:journeyId(legs),day,legs,trains,from:places[source].name,to:places[target].name,
       departure:trains[0].departure-before,arrival:trains.at(-1).arrival+after,changes:trains.length-1};
   }
   return {day,has:name=>ids.has(name),size:count,
+    // A better arrival at the stop says nothing about staying aboard beyond it.
+    continuing(from,via,to,time,arrive,cancelled){
+      const source=ids.get(from),middle=ids.get(via),target=ids.get(to),skip=skipped(cancelled),result=[];
+      if(source===undefined||middle===undefined||target===undefined)return result;
+      const starts=new Set([source,...foot[source].map(([id])=>id)]),ends=new Set([target,...foot[target].map(([id])=>id)]);
+      for(let c=0;c<count;c++){
+        if(T[c]!==middle||skip?.has(trips[c]))continue;
+        for(let i=c;i>=0&&trips[i]===trips[c];i--){
+          if(!starts.has(F[i]))continue;
+          for(let j=c+1;j<count&&trips[j]===trips[c];j++){
+            if(!ends.has(T[j]))continue;
+            const journey=build([[i,j]],source,target),gap=arrive?time-journey.arrival:journey.departure-time;
+            if(gap>=0&&gap<=AHEAD)result.push({...journey,via});
+          }
+        }
+      }
+      return result;
+    },
     // The next journeys from `start`. `cancelled` holds the keys of trains that do not run.
     search(fromName,toName,start,{count:wanted=5,cancelled,margin=0,changes=RIDES-1}={}){
       const most=Math.min(RIDES,changes+1);extra=margin;
@@ -189,26 +214,32 @@ function join(a,b,margin){
     legs=[...a.legs.slice(0,-1),{...last,end:next.end,to:next.to,arrival:next.arrival},...b.legs.slice(1)];
   }else if(b.departure-a.arrival<changeTime(b.from)+margin)return null;
   const trains=legs.filter(leg=>!leg.walk);
-  return {id:trains.map(leg=>[leg.key,leg.start,leg.end].join('~')).join('|'),day:a.day,legs,trains,from:a.from,to:b.to,via:b.from,departure:a.departure,arrival:b.arrival,changes:trains.length-1};
+  return {id:journeyId(legs),day:a.day,legs,trains,from:a.from,to:b.to,via:b.from,departure:a.departure,arrival:b.arrival,changes:trains.length-1};
 }
 // Journeys that stop at a station on the way: the first half is found, then the best second half for each.
 export function through(planner,from,via,to,time,{arrive=false,count=5,...rules}={}){
   const {margin=0,changes:most=Infinity}=rules,found=new Map(),wait=changeTime(via)+margin;
-  for(const half of arrive?planner.before(via,to,time,{...rules,count}):planner.search(from,via,time,{...rules,count})){
+  for(const journey of planner.continuing(from,via,to,time,arrive,rules.cancelled))found.set(journey.id,journey);
+  if(most>0)for(const half of arrive?planner.before(via,to,time,{...rules,count}):planner.search(from,via,time,{...rules,count})){
     // A train that goes on needs no time to change; any other does.
     const others=arrive?[...planner.before(from,via,half.departure,{...rules,count:3}),...planner.before(from,via,half.departure-wait,{...rules,count:1})]
       :[...planner.search(via,to,half.arrival,{...rules,count:3}),...planner.search(via,to,half.arrival+wait,{...rules,count:1})];
     const best=others.map(other=>arrive?join(other,half,margin):join(half,other,margin)).filter(whole=>whole&&whole.changes<=most).sort((a,b)=>(arrive?b.departure-a.departure:a.arrival-b.arrival)||a.changes-b.changes)[0];
     if(best)found.set(best.id,best);
   }
-  const all=[...found.values()],worse=(a,b)=>a!==b&&b.departure>=a.departure&&b.arrival<=a.arrival&&(b.departure>a.departure||b.arrival<a.arrival);
-  return all.filter(a=>!all.some(b=>worse(a,b))).sort((a,b)=>arrive?b.departure-a.departure:a.departure-b.departure);
+  const all=[...found.values()],worse=(a,b)=>a!==b&&b.departure>=a.departure&&b.arrival<=a.arrival&&b.changes<=a.changes&&(b.departure>a.departure||b.arrival<a.arrival);
+  return all.filter(a=>!all.some(b=>worse(a,b))).sort((a,b)=>arrive?b.departure-a.departure:a.departure-b.departure).slice(0,count);
 }
 
 // The moment in the world of a time counted from midnight in Switzerland.
 export function instant(day,seconds){
-  const guess=Date.parse(day)+seconds*1000,there=timeNow(new Date(guess));
-  return new Date(2*guess-Date.parse(there.day)-there.seconds*1000);
+  const civil=Date.parse(day)+seconds*1000;
+  // Prefer the first occurrence in autumn. In the spring gap move forward by the gap.
+  for(const hours of [2,1]){
+    const date=new Date(civil-hours*3600000),local=timeNow(date);
+    if(Date.parse(local.day)+local.seconds*1000===civil)return date;
+  }
+  return new Date(civil-3600000);
 }
 // A journey as a calendar file. Lines have at most 75 bytes, as the format asks.
 export function calendar({id,day,departure,arrival},{title,place,notes,address=''},stamp=new Date()){
@@ -227,26 +258,57 @@ export function expect(journey,live){
     return {leg,live:known,cancelled:Boolean(known?.cancelled),departure:times[start+2]-offset,arrival:times[end+1]-offset,board:track(start),leave:track(end)};
   });
   // The first change that fails decides, because the rest of the journey depends on it.
-  const walked=(a,b)=>journey.legs.slice(journey.legs.indexOf(a)+1,journey.legs.indexOf(b)).find(leg=>leg.walk)?.seconds;
+  const walked=(a,b)=>journey.legs.slice(journey.legs.indexOf(a)+1,journey.legs.indexOf(b)).reduce((sum,leg)=>sum+leg.seconds,0)||undefined;
   let stuck=null;
   trains.forEach((train,i)=>{
     const before=trains[i-1];
     train.gap=before?train.departure-before.arrival:null;
-    if(before){const needed=walked(before.leg,train.leg)??changeTime(train.leg.from);train.walk=walked(before.leg,train.leg);train.tight=train.gap<needed;train.missed=train.gap<Math.min(needed,train.walk??60);}
+    if(before){
+      train.walk=walked(before.leg,train.leg);
+      train.tight=train.gap<(train.walk??changeTime(train.leg.from));train.missed=train.gap<(train.walk??60);
+    }
     if(!stuck&&(train.cancelled||train.missed)){stuck=train;problem=train.cancelled?'cancelled':'missed';}
   });
   const first=trains[0],last=trains.at(-1);
-  return {trains,problem,stuck,tight:trains.some(t=>t.tight),known:trains.some(t=>t.live),
+  return {trains,problem,stuck,tight:trains.some(t=>t.tight),known:trains.some(t=>t.live),arrivalKnown:Boolean(last.live?.calls&&last.live.delay!==null&&!last.cancelled),
+    initial:journey.legs[0].walk?journey.legs[0]:null,
     departure:journey.departure+first.departure-first.leg.departure,arrival:journey.arrival+last.arrival-last.leg.arrival,
     late:Math.round((last.arrival-last.leg.arrival)/60),lateStart:Math.round((first.departure-first.leg.departure)/60)};
 }
 
+// Access and the first walk cover the same approach to the train.
+export const leaveIn=(e,seconds,minutes)=>e.trains[0].departure-seconds-Math.max(minutes*60,e.initial?.seconds??0);
+export const outward=(seconds,hour)=>seconds>=10800&&seconds<hour*3600;
+
+// With no intermediate stop, leave time to board before sounding the reminder.
+export function noticeAt({departure,arrival,leg,live},minutes){
+  const at=arrival-minutes*60;
+  if(at>departure)return at;
+  if(leg.start==null||leg.end-leg.start<=3)return (departure+arrival)/2;
+  const previous=(live?.calls??leg.train.calls)[leg.end-2]-leg.train.offset;
+  // A large delay can flatten consecutive live calls to the same instant.
+  return previous>=arrival?(departure+arrival)/2:Math.max(departure+1,previous);
+}
+
+// Only two observed tracks can establish a change. A gap is not a return to the timetable.
+export function platformChange(previous,current){
+  if(!current||current===previous?.track)return previous;
+  const seen=previous?.seen??[],pair=previous&&previous.track+'→'+current;
+  const changed=Boolean(pair&&!seen.includes(pair));
+  return {track:current,seen:changed?[...seen,pair]:seen,changed};
+}
+
 // What the traveller has to do next, from an expected journey: leave, get off or change. Nothing once it is over or broken.
-export function stepNow({trains,problem},seconds){
+export function stepNow({trains,problem,initial},seconds,minutes=2){
   if(problem)return null;
   for(const [i,{leg,departure,arrival,board,leave}] of trains.entries()){
-    if(seconds<departure)return {kind:i?'change':'leave',at:leg.from,line:leg.train.line,platform:board.platform,wait:departure-seconds};
-    if(seconds<arrival){const next=trains[i+1];return {kind:'off',at:leg.to,platform:leave.platform,wait:arrival-seconds,key:leg.key+'~'+leg.end,next:next?{line:next.leg.train.line,at:next.leg.from,platform:next.board.platform,departure:next.departure}:null};}
+    if(!i&&initial&&seconds<departure){
+      const wait=departure-initial.seconds-seconds;
+      return {kind:wait<0?'lateWalk':'walk',at:initial.from,to:initial.to,wait};
+    }
+    const usual=at=>leg.train.index?.stations[leg.train.calls[at]][3];
+    if(seconds<departure)return {usual:usual(leg.start),kind:i?'change':'leave',at:leg.from,line:leg.train.line,platform:board.platform,wait:departure-seconds};
+    if(seconds<arrival){const next=trains[i+1];return {kind:'off',usual:usual(leg.end),ready:seconds>=noticeAt(trains[i],minutes),at:leg.to,platform:leave.platform,wait:arrival-seconds,key:leg.key+'~'+leg.end,next:next?{line:next.leg.train.line,at:next.leg.from,platform:next.board.platform,departure:next.departure}:null};}
   }
   return null;
 }

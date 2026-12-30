@@ -1,5 +1,6 @@
 // Where a train is for someone who waits at one of its stops, and the address that shares an arrival. No page access here.
-import {offsetOf} from './trains.js';
+import {journeyId,walkTime} from './journeys.js';
+import {offsetOf,validDay} from './trains.js';
 
 // `at` is the place of the stop in the calls of the train, `times` its expected calls, `seconds` count in the day of the train.
 // Gives {state, metres, stops, part, near, wait}: `state` is far, here or gone; `stops` are the halts before this one; `part` is
@@ -30,22 +31,57 @@ export function sectorsOf(stop,platform){
   const letters=[...stop.sectors].filter((letter,i)=>letter!=='-'&&!(stop.set[3*i+2]&32)).sort();
   return letters.length?[...new Set([letters[0],letters.at(-1)])]:[];
 }
-// A shared arrival is the list of its trains: day_number_start_line~from~to, joined by "|". Null for anything else.
+// Walks precede the next ride, except for the walk home after the last one.
 export function readArrival(text){
-  const legs=String(text).split('|').map(part=>part.match(/^(\d{4}-\d\d-\d\d_\d{1,7}_\d{1,6}_[^~|]{0,20})~(\d{1,3})~(\d{1,3})$/)?.slice(1)).map(leg=>leg&&{key:leg[0],start:+leg[1],end:+leg[2]});
-  return legs.length<=7&&legs.every(leg=>leg&&leg.start%3===0&&leg.end%3===0&&leg.start<leg.end)?legs:null;
+  const legs=[];let walks=[];
+  for(const part of String(text).split('|')){
+    const walk=part.match(/^w~([^~]{1,720})~([^~]{1,720})~\d{1,4}$/);
+    if(walk){
+      if(walks.length>=2)return null;
+      try{walks.push({from:decodeURIComponent(walk[1]),to:decodeURIComponent(walk[2])});}catch{return null;}
+      continue;
+    }
+    const match=part.match(/^(\d{4}-\d\d-\d\d_\d{1,7}_\d{1,6}_[^~|]{0,20})~(\d{1,3})~(\d{1,3})$/);
+    if(!match||legs.length>=7||!validDay(match[1].slice(0,10)))return null;
+    const leg={key:match[1],start:+match[2],end:+match[3]};
+    if(leg.start%3||leg.end%3||leg.start>=leg.end)return null;
+    if(walks.length)leg.before=walks;
+    legs.push(leg);walks=[];
+  }
+  if(!legs.length)return null;
+  if(walks.length)legs.at(-1).after=walks;
+  return legs;
 }
-// The journey of that address, from the trips of its trains. Null when they do not follow each other any more.
+// Never trust a shared duration. Older links leave the walk between rides implicit.
 export function compose(legs,trains,today){
-  const result=[];
-  for(const [i,{key,start,end}] of legs.entries()){
+  const result=[],rides=[];
+  const station=name=>{
+    for(const train of trains){
+      const row=train?.index.stations.find(s=>s[0]===name);
+      if(row)return row;
+    }
+  };
+  function walk({from,to}){
+    if(from===to||result.length&&result.at(-1).to!==from)return false;
+    const a=station(from),b=station(to);
+    if(!a||!b)return false;
+    const seconds=walkTime(a[1]-b[1],a[2]-b[2]);
+    if(seconds===null)return false;
+    result.push({walk:true,from,to,seconds});return true;
+  }
+  let departure,arrival;
+  for(const [i,{key,start,end,before,after}] of legs.entries()){
     const found=trains[i];
     if(!found||end>found.calls.length-3)return null;
-    // Times count from midnight today, whatever the page that knew this train.
-    const train={...found,offset:offsetOf(today,found.day)},name=at=>train.index.stations[train.calls[at]][0],before=result.at(-1),from=name(start);
-    if(before&&before.to!==from)result.push({walk:true,from:before.to,to:from,seconds:0});
-    result.push({train,key,start,end,from,to:name(end),departure:train.calls[start+2]-train.offset,arrival:train.calls[end+1]-train.offset});
+    const train={...found,offset:offsetOf(today,found.day)},name=at=>train.index.stations[train.calls[at]][0],from=name(start),previous=result.at(-1)?.to;
+    const walks=before??(previous&&previous!==from?[{from:previous,to:from}]:[]),at=result.length;
+    if(!walks.every(walk)||result.length&&result.at(-1).to!==from)return null;
+    const ride={train,key,start,end,from,to:name(end),departure:train.calls[start+2]-train.offset,arrival:train.calls[end+1]-train.offset};
+    const leave=ride.departure-result.slice(at).reduce((sum,w)=>sum+w.seconds,0);
+    if(i&&leave<arrival)return null;
+    if(!i)departure=leave;
+    arrival=ride.arrival;result.push(ride);rides.push(ride);
+    for(const part of after??[]){if(!walk(part))return null;arrival+=result.at(-1).seconds;}
   }
-  const rides=result.filter(leg=>!leg.walk);
-  return {id:legs.map(({key,start,end})=>[key,start,end].join('~')).join('|'),day:today,legs:result,trains:rides,from:rides[0].from,to:rides.at(-1).to,departure:rides[0].departure,arrival:rides.at(-1).arrival,changes:rides.length-1};
+  return {id:journeyId(result),day:today,legs:result,trains:rides,from:result[0].from,to:result.at(-1).to,departure,arrival,changes:rides.length-1};
 }
