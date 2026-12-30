@@ -61,7 +61,7 @@ export function dropPage(next){
   return from;
 }
 // Reverse an unfinished entrance from its current pixels.
-export function leavePage({x=0,row=null}={}){
+export function leavePage({x=0,row=null,duration=motionTimes.tab}={}){
   if(!last)return;
   const {page,scroller,top,left,width,shift}=last,own=last;
   page.style.cssText=`top:0;left:0;width:${width}px;max-height:${scroller.clientHeight+shift}px`;
@@ -72,7 +72,7 @@ export function leavePage({x=0,row=null}={}){
   gliding.get(page)?.cancel();
   const dest=back?row.getBoundingClientRect():null,source=back?page.getBoundingClientRect():null;
   const end=back?`translate(${dest.left-source.left}px,${dest.top-source.top}px) scale(.96)`:`translateX(${x}px)`;
-  own.move=animate(page,[{opacity,transform},{opacity:0,transform:end}],{duration:back?motionTimes.page:motionTimes.tab,easing:back?curves.move:curves.out,fill:'forwards'});
+  own.move=animate(page,[{opacity,transform},{opacity:0,transform:end}],{duration:back?motionTimes.page:duration,easing:back?curves.move:curves.out,fill:'forwards'});
   own.move.finished.then(()=>{if(last===own)dropPage();},()=>{});
 }
 // What changes inside a page ----------------------------------------------------------------

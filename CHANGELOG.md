@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.0
+
+- **New settings**: a short index that shows the current values, then one page per subject: map and appearance, language, daily journey, journeys, alerts, data and privacy, about. Every setting is still there, and the pages slide in and back.
+- **Clearer pages**: the privacy text is split into short paragraphs, the sources are a list, and the zoom buttons fit on one row.
+
 ## 0.31.1
 
 - **Stability**: a damaged timetable copy is fetched again, late answers from a previous timetable are ignored, the map stops retrying in the background, and the station chosen on the start page holds even when storage is full.

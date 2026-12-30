@@ -20,6 +20,7 @@ import {encodeTrips,simplify,delta} from '../scripts/web-data.mjs';
 import {companyOf,liveryOf,trainArt,windowsOf} from '../web/art.js';
 import {companies,liveries} from '../web/liveries.js';
 import {replaceTile,tileAt,tileStations} from '../web/touch.js';
+import {journeyLimits} from '../web/lang.js';
 import {words} from '../web/words.js';
 import {decodeNetwork,decodeTrips,undelta} from '../web/data.js';
 import {createBorder,inside,mercator} from '../web/geo.js';
@@ -136,9 +137,22 @@ test('published scripts carry one shared version',()=>{
   }finally{rmSync(directory,{recursive:true,force:true});}
 });
 
-test('the version and its date close the settings',()=>{
+test('each settings row opens one view with its own back button and focusable title',()=>{
+  const index=html.match(/<section id="options"[^>]*>([\s\S]*?)<\/section>/)[1];
+  const names=[...index.matchAll(/data-options="([^"]+)"/g)].map(match=>match[1]);
+  assert.deepEqual(names,['options-appearance','options-language','options-commute','options-journeys','options-alerts','options-privacy','options-about']);
+  assert.equal(index.match(/class="group choices"/g).length,3);
+  for(const name of names){
+    const pages=html.split('<section id="'+name+'"');
+    assert.equal(pages.length,2);
+    assert.match(pages[1].split('</section>')[0],/<header class="head">.*data-back.*<h2 tabindex="-1">[^<]+<\/h2>/);
+  }
+});
+
+test('About opens with the version and its date',()=>{
   const {version}=JSON.parse(readFileSync(join(root,'package.json'),'utf8')),page=readFileSync(join(root,'web/index.html'),'utf8');
-  const shown=[...page.matchAll(/<p class="note version">RailView ([\d.]+), <time datetime="([\d-]+)">([^<]+)<\/time><\/p>\s*<\/section>/g)];
+  assert.equal(page.match(/class="note version"/g).length,1);
+  const shown=[...page.matchAll(/<section id="options-about"[^>]*>\s*<header[^>]*>.*?<\/header>\s*<p class="note version">RailView ([\d.]+), <time datetime="([\d-]+)">([^<]+)<\/time><\/p>/g)];
   assert.equal(shown.length,1);
   for(const [,number,date,words] of shown){
     assert.equal(number,version);
@@ -584,7 +598,7 @@ test('every text exists in the four languages',()=>{
     for(const n of [1,2,3])assert.equal(/[.…?]$/.test(row[n]),/[.…?]$/.test(row[0]),row[n]);
   }
   const used=new Set();
-  for(const name of modules.filter(name=>name!=='lang.js'))for(const [,args] of read('web/'+name).matchAll(/\b(?:say|many)\(((?:'(?:[^'\\]|\\.)*',?)+)/g))for(const [,text] of args.matchAll(/'((?:[^'\\]|\\.)*)'/g))used.add(plain(text.replaceAll('\\u00a0',' ')));
+  for(const name of modules)for(const [,args] of read('web/'+name).matchAll(/\b(?:say|many)\(((?:'(?:[^'\\]|\\.)*',?)+)/g))for(const [,text] of args.matchAll(/'((?:[^'\\]|\\.)*)'/g))used.add(plain(text.replaceAll('\\u00a0',' ')));
   assert.ok(used.size>150);
   for(let hour=0;hour<24;hour++)used.add(greeting(hour));
   for(const [,text] of read('web/app.js').matchAll(/problem=(?:targets\.length\?''\:)?'([^']+)'/g))used.add(text);
@@ -756,4 +770,11 @@ test('a late train does not take the place of one that leaves before it',()=>{
   const [first]=departures(sessions,now,'A'),live=new Map([[first.key,{calls:[0,900,900,1,1500,1500]}]]);
   assert.deepEqual(departures(sessions,now,'A',live,{limit:2}).map(d=>d.number),[2,3]);
   assert.deepEqual(departures(sessions,now,'A',live).map(d=>d.number),[2,3,1]);
+});
+
+test('settings index shows only active journey limits',()=>{
+  assert.equal(journeyLimits('0','any'),'Standard');
+  assert.equal(journeyLimits('3','any'),'+3\u00a0min');
+  assert.equal(journeyLimits('0','0'),'Direct');
+  assert.equal(journeyLimits('6','1'),'+6\u00a0min, 1 au plus');
 });

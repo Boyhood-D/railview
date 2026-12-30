@@ -7,7 +7,7 @@ import {createLive} from './live.js';
 import {crowdOf,unitsOf} from './formation.js';
 import {createSectors,todayUnits} from './sectors.js';
 import {drawCoaches,loads} from './coaches.js';
-import {language,locale,many,say,setLanguage} from './lang.js';
+import {journeyLimits,language,locale,many,say,setLanguage} from './lang.js';
 import {createAlerts,tell} from './alerts.js';
 import {LASTS,createNation,matchNation} from './nation.js';
 import {describe,platformChange} from './journeys.js';
@@ -79,8 +79,7 @@ addEventListener('blur',()=>{pressing=false;if(waiting){waiting=false;refresh();
 const settings=window.railviewSettings;
 const pages=createPages({linkTo,settings,locate,rails:()=>network?.rails,problem:()=>problem,retry(){if(network){retryAt=0;tick();}else if(startTimer){clearTimeout(startTimer);start();}},rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,alerts,drawAlerts,sessions:()=>sessions,longSessions,place:name=>byName.get(name),editions:()=>editions,
   loadSessions,loadNumber,openRules(){
-    open({name:'options'});view.rules=true;if(sheet.stop()!=='side')sheet.set('full');
-    document.querySelector('[data-setting=changes]').closest('.setting').scrollIntoView({block:'center'});
+    open({name:'options-journeys'});
   },routeChanged(){history.replaceState(history.state,'',hashOf(view));update(false);live.now();}});
 
 // A short message --------------------------------------------------------------------------------
@@ -132,7 +131,7 @@ function open(target,{replace=false}={}){
   }
   const {name,key,station,at,pick,under}=target,from=(tapped??document.activeElement)?.closest('button'),row=from?.closest('li');
   noteTyped();
-  visits[depth]={name:view.name,scroll:$('scroller').scrollTop,stop:sheet.stop(),list:row?.parentElement,row:row?.rowKey,button:row?[...row.querySelectorAll('button')].indexOf(from):0};
+  visits[depth]={name:view.name,trigger:inOptions(target)||inOptions(view)?from:null,scroll:$('scroller').scrollTop,stop:sheet.stop(),list:row?.parentElement,row:row?.rowKey,button:row?[...row.querySelectorAll('button')].indexOf(from):0};
   // Closing the last one gives the focus back to its own row.
   if(next&&visits[depth-1]){const {list,row:key,button:place}=visits[depth];Object.assign(visits[depth-1],{list,row:key,button:place});}
   if(replace)history.replaceState({name,key,station,at,pick,under,tab,depth},'',hashOf(target));
@@ -163,7 +162,13 @@ addEventListener('popstate',event=>{
 // The resting panel is a little higher when it also shows the daily journey.
 const restOf=()=>pages.daily(timeNow())?296:222;
 const tabs=['home','plan','favourites'],sections={home:'home',plan:'plan',favourites:'favourites',journey:'journey',search:'results',station:'station',train:'train',meet:'meet',options:'options'};
+for(const button of document.querySelectorAll('[data-options]')){
+  const name=button.dataset.options;sections[name]=name;
+  button.addEventListener('click',()=>open({name}));
+}
+const inOptions=page=>page.name==='options'||page.name.startsWith('options-');
 function show(target,direction=1,words=''){
+  const withinOptions=inOptions(target)&&inOptions(view);
   const before=view,opened=tab,first=main(),split=Boolean(left);
   if(target.name==='station'&&target!==before&&byName.has(target.station)){
     const previous=stored('visited',[]);
@@ -190,7 +195,7 @@ function show(target,direction=1,words=''){
   if(tabs.includes(main().name))tab=main().name;
   for(const b of document.querySelectorAll('[data-tab]')){if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
   if(tab!==opened)glide(document.querySelector(`[data-tab=${tab}] svg`),{transform:'scale(.88)'},{duration:motionTimes.tab,easing:curves.out});
-  $('open-options').setAttribute('aria-expanded',target.name==='options');
+  $('open-options').setAttribute('aria-expanded',inOptions(target));
   const field=$('finder').hidden,typing=main().name==='search';
   if(!shown('favourites'))pages.leave();
   const finding=['home','search'].includes(main().name);
@@ -215,10 +220,10 @@ function show(target,direction=1,words=''){
   $('detail-scroller').scrollTop=0;
   // The panel takes its place first: the map then aims at what stays visible.
   const height=direction<0&&visits[depth]?.name===target.name?visits[depth].stop:null;
-  sheet.set(height&&height!=='side'?height:{home:'peek',plan:'full',favourites:'full',journey:'half',search:'full',station:'half',train:'half',meet:'half',options:'half'}[target.name],{room:0,height:{train:208,meet:208,home:restOf()}[target.name]??176});
+  sheet.set(height&&height!=='side'?height:{home:'peek',plan:'full',favourites:'full',journey:'half',search:'full',station:'half',train:'half',meet:'half'}[target.name]??'full',{room:0,height:{train:208,meet:208,home:restOf()}[target.name]??176});
   if(target.name==='train'){earlier=false;lastTrain=target.train??=findTrip(target.key);$('stops').rows?.clear();$('stops').replaceChildren();}
   placeThumbs();
-  if(target.name!=='options'||before.name==='home'){
+  if(!inOptions(target)||before.name==='home'){
     map.showJourney(target.name==='journey'?pages.journey(target.key):null);
     // A page laid out again, when the window crosses the width of two panels, leaves the map where the visitor put it.
     if(target.name==='station'){if(target!==before)map.selectStation(byName.get(target.station)??null);}
@@ -227,7 +232,7 @@ function show(target,direction=1,words=''){
   if(target.name==='train'){map.showJourney(null);drawPortrait(target.train);const train=trains.find(t=>t.key===target.key);if(train)map.selectTrain(train,pathOf(train),true);else if(target!==before)map.selectStation(stationOf(target.train));}
   if(target.name!=='train')drawFollow();
   if($('waiting').open)$('waiting').close();if($('choose').open)$('choose').close();
-  if(target.name==='options')drawOptions();
+  if(inOptions(target))drawOptions();
   arriving=true;update(false);arriving=false;
   if(!left&&sheet.stop()==='half'){
     if(target.name==='train')sheet.reveal($('train-tools'));
@@ -247,7 +252,7 @@ function show(target,direction=1,words=''){
     const side=tabs.includes(target.name)&&tabs.includes(before.name)?Math.sign(tabs.indexOf(target.name)-tabs.indexOf(before.name)):direction;
     if(!left||split){
       const offset=origin?origin.top+$('panel').getBoundingClientRect().top-section.getBoundingClientRect().top:0;
-      glide(section,interrupted??{opacity:0,transform:origin?`translateY(${offset}px) scale(.97)`:`translateX(${8*side}px)`},{duration:origin?motionTimes.page:motionTimes.tab,easing:origin?curves.move:curves.out});
+      glide(section,interrupted??{opacity:0,transform:origin?`translateY(${offset}px) scale(.97)`:`translateX(${8*side}px)`},{duration:origin||withinOptions?motionTimes.page:motionTimes.tab,easing:origin?curves.move:curves.out});
     }
     if(direction>0&&['search','station','train','journey'].includes(target.name))enter(section.querySelectorAll('.rows>li,.stops>li,.legs>li'));
     // At once, not in the next frame: a phone only opens its keyboard during the tap.
@@ -261,14 +266,14 @@ function show(target,direction=1,words=''){
       ($('plan-edit').hidden?$(field):$('plan-edit')).focus({preventScroll:true});
     }
     else{
-      const last=direction<0?visits[depth]:null,row=rowOf(last)??(direction<0&&before.name==='options'?$(before.rules&&!$('plan-rules').hidden?'plan-rules':'open-options'):null);
+      const last=direction<0?visits[depth]:null,row=rowOf(last)??last?.trigger;
       if(last&&!kept&&['side','full'].includes(sheet.stop()))$('scroller').scrollTop=last.scroll;
       // The focus moves once the panel has started, so opening stays fluid.
       requestAnimationFrame(()=>{if(view===target)(row??(['home','search'].includes(target.name)?null:section.querySelector('h2')))?.focus({preventScroll:true});});
     }
     if(turning){
       const row=direction<0&&['station','train','journey'].includes(before.name)?rowOf(visits[depth])?.closest('li'):null,box=row?.getBoundingClientRect(),list=$('scroller').getBoundingClientRect();
-      leavePage({x:origin?0:-8*side,...(box&&box.top>=list.top-8&&box.bottom<=list.bottom?{row}:{})});
+      leavePage({x:origin?0:-8*side,duration:withinOptions?motionTimes.page:motionTimes.tab,...(box&&box.top>=list.top-8&&box.bottom<=list.bottom?{row}:{})});
     }
   }else if(split&&!left){
     // The page on the right has closed: the focus returns to the row that opened it.
@@ -313,7 +318,8 @@ function fromHash(){
     kept=null;
     const {name,key,station,at:from,under}=target;history.replaceState({name,key,station,at:from,under,tab,depth},'',hashOf(target));show(target);
   };
-  if(kind==='gare'&&byName.has(value))land({name:'station',station:value});
+  if(kind==='options')land({name:'options'});
+  else if(kind==='gare'&&byName.has(value))land({name:'station',station:value});
   else if(kind==='favoris')land({name:'favourites'});
   else if(kind==='trajet'){
     const [start,end,when,step]=value.split('|'),[from,to,via]=[start,end,step].map(name=>byName.has(name)?name:'');
@@ -412,13 +418,7 @@ for(const id of ['home-station','home-all'])$(id).addEventListener('click',()=>{
 });
 $('home-more').addEventListener('click',()=>{expandedTraffic=!expandedTraffic;drawExtra();});
 $('home-plan').addEventListener('click',()=>{pages.tiles.restore();open({name:'plan'});});
-$('home-daily').addEventListener('click',()=>{
-  open({name:'options'});sheet.set('full');
-  requestAnimationFrame(()=>{
-    const field=$(pages.commute().home?'commute-work-button':'commute-home-button');
-    field.scrollIntoView({block:'center'});field.focus({preventScroll:true});
-  });
-});
+$('home-daily').addEventListener('click',()=>open({name:'options-commute'}));
 let lateOpen=false,allLate=false,settledAt=Infinity;
 let clockTimer,clockMinute;
 function syncClock(){
@@ -1195,19 +1195,33 @@ function drawPreferences(){
     if(control.type==='checkbox')control.checked=value==='on';else control.value=value;
   }
 }
+// Keep the release marker intact in index.html and reuse the localized time node.
+const version=document.querySelector('.version'),versionLabel=make('span');
+version.className='group preference version';
+version.replaceChildren(versionLabel,make('small','',[version.firstChild.data.replace(/^RailView /,''),version.querySelector('time')]));
 function drawOptions(){
-  drawPreferences();
+  text($('credits'),ground==='satellite'?say('Images © swisstopo, voies OFT'):say('© swisstopo, voies OFT, horaires opentransportdata.swiss'));
+  if(!inOptions(view))return;
+  text(versionLabel,say('Version'));
+  if(['options-commute','options-alerts'].includes(view.name))drawPreferences();
   const {home,work}=pages.commute();text($('commute-home'),home||say('Choisir une gare'));text($('commute-work'),work||say('Choisir une gare'));
-  for(const [id,name] of [['commute-home',home],['commute-work',work]])$(id).classList.toggle('blank',!name);
   $('commute-forget').hidden=!home&&!work;$('daily-options').hidden=!home||!work;
   for(const b of document.querySelectorAll('[data-ground]'))b.setAttribute('aria-pressed',b.dataset.ground===ground);
   for(const b of document.querySelectorAll('[data-theme-choice]'))b.setAttribute('aria-pressed',b.dataset.themeChoice===window.railviewTheme.read());
   for(const group of document.querySelectorAll('[data-setting]'))for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.value===settings.get(group.dataset.setting));
   for(const b of document.querySelectorAll('[data-switch]'))b.setAttribute('aria-checked',settings.get(b.dataset.switch)==='on');
   for(const b of document.querySelectorAll('[data-language]'))b.setAttribute('aria-pressed',b.dataset.language===language());
+  if(view.name==='options'){
+    const selected=key=>document.querySelector('['+key+'][aria-pressed=true]')?.textContent.trim();
+    text($('value-appearance'),selected('data-ground'));
+    text($('value-language'),selected('data-language'));
+    text($('value-commute'),home&&work?home+' – '+work:say('Non défini'));
+    text($('value-journeys'),journeyLimits(settings.get('margin'),settings.get('changes')));
+    text($('value-alerts'),settings.get('chime')==='on'||settings.get('platformSound')==='on'?say('Son activé'):say('Son coupé'));
+    text($('value-about'),version.textContent.match(/\d+\.\d+\.\d+/)[0]);
+  }
   $('reduce').setAttribute('aria-checked',calm.matches);
   placeThumbs();
-  text($('credits'),ground==='satellite'?say('Images © swisstopo, voies OFT'):say('© swisstopo, voies OFT, horaires opentransportdata.swiss'));
 }
 function applyColors(){
   const style=getComputedStyle(document.documentElement),get=name=>style.getPropertyValue('--'+name).trim();
@@ -1264,7 +1278,7 @@ $('journey-keep').addEventListener('click',()=>{const journey=pages.journey(show
 for(const b of document.querySelectorAll('[data-tab]'))b.addEventListener('click',()=>{if(view.name===b.dataset.tab){$('scroller').scrollTop=0;if(sheet.stop()!=='side')sheet.set(view.name==='home'?'peek':'full');}else{if(b.dataset.tab==='plan')pages.tiles.restore();open({name:b.dataset.tab});}});
 // Following a train gives the map the whole screen: the panel keeps the next stop in sight.
 $('follow').addEventListener('click',()=>{map.setFollow(!followed);if(followed&&sheet.stop()!=='side')sheet.set('peek');});
-$('open-options').addEventListener('click',()=>view.name==='options'?back():open({name:'options'}));
+$('open-options').addEventListener('click',()=>inOptions(view)?back():open({name:'options'}));
 for(const b of document.querySelectorAll('[data-ground]'))b.addEventListener('click',()=>{if(ground===b.dataset.ground)return;ground=b.dataset.ground;store('ground',ground);map.setSatellite(ground==='satellite');drawOptions();});
 for(const b of document.querySelectorAll('[data-theme-choice]'))b.addEventListener('click',()=>window.railviewTheme.choose(b.dataset.themeChoice));
 for(const group of document.querySelectorAll('[data-setting]'))group.addEventListener('click',({target})=>{
@@ -1312,7 +1326,7 @@ addEventListener('storage',({key,newValue})=>{if(key==='railview-erased'&&newVal
   }
   else if(/^railview-(settings|saved|favourites|routes|trains|labels|recent|commute|tiles)$/.test(key)){
     if(key==='railview-settings')recallSettings();else pages.reload(key);
-    if(shown('options'))drawOptions();
+    if(inOptions(view))drawOptions();
     if(view.name==='home'&&sheet.stop()==='peek')sheet.set('peek',{height:restOf()});
     refresh();
   }
