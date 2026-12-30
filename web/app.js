@@ -12,7 +12,7 @@ import {createAlerts,tell} from './alerts.js';
 import {LASTS,createNation,matchNation} from './nation.js';
 import {describe,platformChange} from './journeys.js';
 import {approach,compose,readArrival,sectorsOf} from './waiting.js';
-import {createPages,dateOf,homeStations,shortDay} from './pages.js';
+import {clockTick,createPages,dateOf,homeClock,homeStations,shortDay} from './pages.js';
 import {createMap} from './map.js';
 import {levels} from './ground.js';
 import {strain} from './strain.js';
@@ -196,6 +196,7 @@ function show(target,direction=1,words=''){
   const finding=['home','search'].includes(main().name);
   if(!field&&!finding&&!calm.matches)vanish($('finder'),$('finder').getBoundingClientRect(),$('panel'));
   welcome(main().name==='home');
+  syncClock();
   $('finder').hidden=!finding;
   $('search').placeholder=main().pick==='tile'?say('Choisir une gare'):main().pick==='from'?say('Gare de départ'):main().pick==='to'?say('Gare d’arrivée'):main().pick==='via'?say('Gare de passage'):main().pick==='home'?say('Gare de mon domicile'):main().pick==='work'?say('Gare de mon travail'):say('Une gare ou un train');
   const reveal=typing&&$('leave-search').hidden;
@@ -418,12 +419,34 @@ $('home-daily').addEventListener('click',()=>{
     field.scrollIntoView({block:'center'});field.focus({preventScroll:true});
   });
 });
-let lateOpen=false,allLate=false,told=-1,settledAt=Infinity;
+let lateOpen=false,allLate=false,settledAt=Infinity;
+let clockTimer,clockMinute;
+function syncClock(){
+  clearTimeout(clockTimer);
+  const element=$('home-clock'),hidden=!tabs.includes(main().name);
+  if(element.hidden!==hidden)element.hidden=hidden;
+  if(!hidden&&!document.hidden)tickClock();
+}
+function tickClock(){
+  const element=$('home-clock');
+  const ms=Date.now(),{minute,second,delay}=clockTick(ms);
+  clockTimer=setTimeout(tickClock,delay);
+  // Use one instant for both hands, even after a delayed callback.
+  if(minute!==clockMinute||element.lang!==language()){
+    clockMinute=minute;
+    drawClock(element,timeNow(new Date(ms)));
+  }
+  const node=$('home-second').firstChild;
+  if(node.data!==second)node.data=second;
+}
+function drawClock(element,now){
+  const {hour,date,datetime,label}=homeClock(now);
+  element.lang=language();element.dateTime=datetime;element.setAttribute('aria-label',label);
+  text($('home-hour'),hour);
+  text($('home-date'),date);
+  text($('greeting-text'),say(greeting(now.seconds/3600))+',');
+}
 function drawHome(){
-  // The clock of the small station tells the time: it is only touched when the minute changes.
-  const minutes=Math.floor(timeNow().seconds/60);
-  if(told!==minutes){told=minutes;for(const [id,turn] of [['halt-hour',minutes/2],['halt-minute',minutes*6]])$(id).setAttribute('transform',`rotate(${turn%360} 101 -4)`);}
-  text($('greeting-text'),say(greeting(timeNow().seconds/3600))+',');
   const visible=map.counts().visible,known=trains.filter(t=>t.live&&onMap(t)).length;
   $('filters').hidden=Boolean(onlyLine);$('all-lines').hidden=!onlyLine;text($('filters-title'),onlyLine?say('Seulement {0} sur la carte',onlyLine):say('Afficher sur la carte'));
   // The map and its trains come first: the daily journey is prepared once the page has settled.
@@ -1070,8 +1093,7 @@ async function start(){
   const edge=createBorder(decoded.border);await breath();
   problem='';network=decoded;border=edge;map.setNetwork(network);drawStatus();
   const first=tick();openPage(first);
-  // The clock starts whatever the first drawing did.
-  try{await first;}finally{setInterval(tick,3000);}
+  try{await first;}finally{running=true;}
   keepOffline();
 }
 // The whole site is copied to the device once the page is open, and again after each publication.
@@ -1085,7 +1107,21 @@ async function keepOffline(){
     (await navigator.serviceWorker.ready).active.postMessage('refresh');
   }catch{}
 }
-for(const [target,type] of [[document,'visibilitychange'],[window,'pageshow'],[window,'online'],[window,'offline']])target.addEventListener(type,()=>{retryAt=0;if(network)tick();});
+document.addEventListener('visibilitychange',syncClock);
+window.addEventListener('pageshow',syncClock);
+syncClock();
+
+// Align the existing three-second refresh with wall time, even after sleep.
+let pulseTimer,running=false;
+function pulse(){
+  clearTimeout(pulseTimer);
+  if(document.hidden)return;
+  const date=new Date();
+  pulseTimer=setTimeout(pulse,3000-date.getTime()%3000);
+  if(running)tick();
+}
+for(const [target,type] of [[document,'visibilitychange'],[window,'pageshow'],[window,'online'],[window,'offline']])target.addEventListener(type,()=>{retryAt=0;pulse();});
+pulse();
 
 // Controls ----------------------------------------------------------------------------------
 // Each kind of train, with the end of its name that small screens leave out.
@@ -1238,7 +1274,7 @@ for(const group of document.querySelectorAll('[data-setting]'))group.addEventLis
 });
 // Another language: every list is written again, and the page melts into the new one. The choice is kept on the device.
 function speak(code){
-  setLanguage(code);nameFilters();clearTimeout(erasing);erasing=0;text($('erase'),say('Effacer mes données'));
+  setLanguage(code);syncClock();nameFilters();clearTimeout(erasing);erasing=0;text($('erase'),say('Effacer mes données'));
   for(const list of document.querySelectorAll('ul,ol'))if(list.rows){list.rows.clear();list.replaceChildren();}
   $('next-time').told='';sheet.label();drawOffline();drawFilters();drawOptions();drawFollow();update(false);
 }
