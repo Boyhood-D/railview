@@ -1,4 +1,4 @@
-import {$,button,enter,fill,heading,make,pill,store,stored,text} from './dom.js';
+import {$,button,enter,fill,heading,make,pill,publicLink,store,stored,text} from './dom.js';
 import {createBorder,inside,mercator} from './geo.js';
 import {decodeTrips,keepOnly,loadFile,loadManifest,renewManifest} from './data.js';
 import {pathIndex} from './paths.js';
@@ -77,7 +77,7 @@ for(const type of ['pointerup','pointercancel','contextmenu'])addEventListener(t
 // A mouse let go in another window never says so here.
 addEventListener('blur',()=>{pressing=false;if(waiting){waiting=false;refresh();}});
 const settings=window.railviewSettings;
-const pages=createPages({settings,locate,rails:()=>network?.rails,problem:()=>problem,retry(){if(network){retryAt=0;tick();}else if(startTimer){clearTimeout(startTimer);start();}},rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,alerts,drawAlerts,sessions:()=>sessions,longSessions,place:name=>byName.get(name),editions:()=>editions,
+const pages=createPages({linkTo,settings,locate,rails:()=>network?.rails,problem:()=>problem,retry(){if(network){retryAt=0;tick();}else if(startTimer){clearTimeout(startTimer);start();}},rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,alerts,drawAlerts,sessions:()=>sessions,longSessions,place:name=>byName.get(name),editions:()=>editions,
   loadSessions,loadNumber,openRules(){
     open({name:'options'});view.rules=true;if(sheet.stop()!=='side')sheet.set('full');
     document.querySelector('[data-setting=changes]').closest('.setting').scrollIntoView({block:'center'});
@@ -376,12 +376,12 @@ function welcome(on){
   greets=on;element.hidden=!on;
   if(on)glide(element,{opacity:0,transform:'translateY(-10px)'});
 }
-let expandedTraffic=false,enteredHome=false;
+let expandedTraffic=false,enteredHome=false,temporaryBoard;
 function drawExtra(){
   const extra=$('home-extra');
   extra.hidden=sheet.stop()==='peek';
   if(extra.hidden||document.hidden||!shown('home'))return;
-  const {station,names}=homeStations(pages.stations(),stored('visited',[]),stored('board',''),byName);
+  const {station,names}=homeStations(pages.stations(),stored('visited',[]),temporaryBoard??stored('board',''),byName);
   const now=timeNow(),take=(from,ahead)=>departures(from,now,station,live.values,{limit:Infinity,ahead}).filter(d=>!d.live?.cancelled).slice(0,4);
   let list=station?take(sessions):[];
   if(station&&sessions.length&&list.length<4)list=take(longSessions(now).sessions,21600);
@@ -390,7 +390,7 @@ function drawExtra(){
     text($('home-station'),station);
     $('home-station').setAttribute('aria-label',say('Ouvrir la gare de {0}',station));
     fill($('home-chips'),names,name=>name,name=>({signature:'',build:()=>button('',name,()=>{
-      store('board',name);drawExtra();
+      temporaryBoard=store('board',name)?undefined:name;drawExtra();
     })}));
     for(const row of $('home-chips').children)row.firstChild.setAttribute('aria-pressed',row.rowKey===station);
     fill($('home-departures'),list,d=>station+'|'+d.key,d=>departureRow(d,now,station));
@@ -829,7 +829,7 @@ function drawWaiting(now){
 
 // Sharing an arrival: the address holds the trains and the two stations, nothing about the visitor.
 // From the page kept as a file, the link leads to the site.
-const linkTo=page=>new URL(hashOf(page),location.protocol.startsWith('http')?location.href:'https://boyhood-d.github.io/railview/').href;
+function linkTo(page){return publicLink(location.protocol.startsWith('http')?location.href:'https://boyhood-d.github.io/railview/',hashOf(page));}
 async function sendArrival(id,to){
   const url=linkTo({name:'meet',key:id});
   try{
@@ -1041,7 +1041,7 @@ async function tick(){
   let done=false;
   try{if(Date.now()>=retryAt){done=await refreshSessions(timeNow());if(done){retries=0;if(problem==='Horaires indisponibles, nouvel essai…'){problem='';if(done==='drawn')drawStatus();}}}}
   catch{retryAt=Date.now()+Math.min(120e3,3e3*2**retries++);if(!sessions.length)problem='Horaires indisponibles, nouvel essai…';}
-  if(done!=='drawn')refresh();
+  if(done!=='drawn'&&!document.hidden)refresh();
 }
 // Opening: the drawn country glides to its exact place on the live map, then the trains appear.
 const wait=time=>new Promise(done=>setTimeout(done,time));
@@ -1087,7 +1087,7 @@ async function start(){
       for(const {year,buckets} of targetsFor(timeNow(),editions))for(const name of ['index-'+year,'paths-'+year,...buckets.map(b=>'trips-'+year+'-'+b)])loadFile(name).catch(()=>{});
     }).catch(()=>{});
     decoded=await loadFile('network');
-  }catch{problem='Carte indisponible, nouvel essai…';update();openPage();startTimer=setTimeout(start,5000);return;}
+  }catch{problem='Carte indisponible, nouvel essai…';update();openPage();startTimer=setTimeout(()=>{if(!document.hidden)start();},5000);return;}
   // Between two long pieces of work, the opening goes on. The map and its border are known together.
   const breath=()=>new Promise(done=>setTimeout(done));await breath();
   const edge=createBorder(decoded.border);await breath();
@@ -1113,14 +1113,16 @@ syncClock();
 
 // Align the existing three-second refresh with wall time, even after sleep.
 let pulseTimer,running=false;
-function pulse(){
+function pulse(event){
   clearTimeout(pulseTimer);
   if(document.hidden)return;
   const date=new Date();
   pulseTimer=setTimeout(pulse,3000-date.getTime()%3000);
+  // Resume a suspended map retry without waiting for another timeout.
+  if(startTimer&&event&&event.type!=='offline'){clearTimeout(startTimer);start();}
   if(running)tick();
 }
-for(const [target,type] of [[document,'visibilitychange'],[window,'pageshow'],[window,'online'],[window,'offline']])target.addEventListener(type,()=>{retryAt=0;pulse();});
+for(const [target,type] of [[document,'visibilitychange'],[window,'pageshow'],[window,'online'],[window,'offline']])target.addEventListener(type,event=>{retryAt=0;pulse(event);});
 pulse();
 
 // Controls ----------------------------------------------------------------------------------
@@ -1305,6 +1307,7 @@ function recallSettings(){
 addEventListener('storage',({key,newValue})=>{if(key==='railview-erased'&&newValue)location.reload();
   // What another tab keeps or removes counts here too, so that neither tab undoes the other.
   else if(key==='railview-visited'||key==='railview-board'){
+    if(key==='railview-board')temporaryBoard=undefined;
     if(shown('home')&&sheet.stop()!=='peek'&&!document.hidden)drawExtra();
   }
   else if(/^railview-(settings|saved|favourites|routes|trains|labels|recent|commute|tiles)$/.test(key)){

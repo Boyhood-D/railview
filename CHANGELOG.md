@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.1
+
+- **Stability**: a damaged timetable copy is fetched again, late answers from a previous timetable are ignored, the map stops retrying in the background, and the station chosen on the start page holds even when storage is full.
+- **Privacy**: shared links and calendar exports leave out the other parameters of the address.
+- **Comfort**: the seconds are easier to read in light mode, the cross that removes a tile is larger, and the tiles are measured once.
+
 ## 0.31.0
 
 - **The fastest journey** is marked under its duration in the results: the one that arrives early without a long ride. A shorter train an hour later does not count as faster. The mark follows the delays, and leaves out journeys that cannot be taken.

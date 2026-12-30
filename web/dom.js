@@ -3,6 +3,13 @@ import {groupOf} from './trains.js';
 import {beforeRows,calm,arrive,onScreen,curves,motionTimes,animate,count} from './motion.js';
 
 export const $=id=>document.getElementById(id);
+// Keep private query parameters out of shares and calendar exports.
+export function publicLink(base,hash){
+  const url=new URL(base);
+  url.search='';
+  url.hash=hash.startsWith('#')?hash:'';
+  return url.href;
+}
 export const stored=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('railview-'+key))??fallback;}catch{return fallback;}};
 export const store=(key,value)=>{try{localStorage.setItem('railview-'+key,JSON.stringify(value));return true;}catch{return false;}};
 export function text(element,value){if(element.textContent!==value)element.textContent=value;}

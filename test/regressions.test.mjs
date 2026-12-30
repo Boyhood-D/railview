@@ -2,9 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPlanner,through,instant,expect,stepNow,noticeAt,platformChange} from '../web/journeys.js';
 import {compose,readArrival} from '../web/waiting.js';
+import {publicLink} from '../web/dom.js';
 import * as live from '../web/live.js';
 import * as trains from '../web/trains.js';
 import {createPages,arrivalWindow,beforeArrival,previousPage,commuteChoices,commuteEnds} from '../web/pages.js';
+
+test('shared links keep only the requested route and the site path',()=>{
+  const base='https://example.org/railview/?private=1#gare=Bern';
+  assert.equal(publicLink(base,'#trajet=A%7CB'),'https://example.org/railview/#trajet=A%7CB');
+  assert.equal(publicLink(base,'/railview/?private=1'),'https://example.org/railview/');
+});
 
 const day='2026-03-29',index={stations:['A','B','C','D','E'].map((name,i)=>[name,[0,20000,21000,40000,1000][i],0,'1',i])};
 const plan=(...calls)=>createPlanner([{day,index,offset:0,trips:calls.map((row,i)=>[i,'IC',i+1,0,row])}],day);

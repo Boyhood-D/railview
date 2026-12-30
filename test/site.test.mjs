@@ -527,6 +527,10 @@ test('a cancelled train stays cancelled when a station board mentions it',async 
     assert.equal(live.values.get(key).cancelled,true);
     clock+=140e3;job={id:'s1',station:1,every:1};await live.now();
     assert.equal(live.values.get(key).cancelled,true);
+    clock+=140e3;
+    const pending=live.now();
+    live.forget();await pending;
+    assert.equal(live.values.size,0);
   }finally{delete globalThis.document;delete globalThis.navigator;}
 });
 

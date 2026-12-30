@@ -556,7 +556,7 @@ export function createPages(app){
   $('calendar').addEventListener('click',()=>{
     const journey=journeys.get($('calendar').journey);if(!journey)return;
     const notes=journey.trains.map(({train,from,to,departure,arrival,start})=>{const track=train.index.stations[train.calls[start]][3];return [clock(departure)+' '+from+(track?', '+say('voie\u00a0{0}',track):''),train.line+' '+say('direction {0}',train.destination),clock(arrival)+' '+to].join('\n');}).join('\n\n')+'\n\n'+say('Horaire prévu : vérifiez les retards avant de partir.');
-    const link=make('a'),url=URL.createObjectURL(new Blob([calendar(journey,{title:journey.from+' → '+journey.to,place:journey.from,notes,address:location.protocol==='https:'?location.href:''})],{type:'text/calendar;charset=utf-8'}));
+    const link=make('a'),url=URL.createObjectURL(new Blob([calendar(journey,{title:journey.from+' → '+journey.to,place:journey.from,notes,address:location.protocol==='https:'?app.linkTo({name:'journey',key:journey.id}):''})],{type:'text/calendar;charset=utf-8'}));
     link.href=url;link.download='RailView.ics';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60e3);
     app.toast(say('Ouvrez le fichier pour l’ajouter à votre calendrier.'));
   });
