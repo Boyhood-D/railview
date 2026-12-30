@@ -249,6 +249,22 @@ export function calendar({id,day,departure,arrival},{title,place,notes,address='
     'SUMMARY:'+clean(title),'LOCATION:'+clean(place),'DESCRIPTION:'+clean(notes),...(address?['URL:'+address]:[]),'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
 }
 
+export const journeyMinutes=seconds=>Math.round(seconds/60);
+
+// The fastest arrives early without a long ride: arriving a minute later must save more than three on board.
+// So a shorter train an hour later never wins, and nobody leaves half an hour early to gain five minutes.
+// With a time to arrive by, all are in time: leaving late takes the place of arriving early.
+export function fastest(list,arriveBy=false){
+  let best=null,open=0;
+  for(const {id,wait,e} of list){
+    if(e.problem||wait<0)continue;
+    open++;
+    const ride=e.arrival-e.departure,cost=(arriveBy?-wait:wait+ride)+ride/3;
+    if(!best||cost<best.cost)best={id,cost};
+  }
+  return open>1?best.id:null;
+}
+
 // The same journey with what is known live: expected times, platforms, and changes that no longer work.
 export function expect(journey,live){
   let problem='';

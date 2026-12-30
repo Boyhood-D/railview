@@ -240,6 +240,12 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 /* Results are cards of their own, with the shape of each journey. */
 /* The journey to look at first is on ink, in both themes: the colours of its trains stand out. */
 .ink{--long:#ff8a70;--regional:#f3c757;--suburban:#78c0fa;--good:#74dba0;--late:#ffa6cf;--casing:#090d11;--text:#fff;--muted:#bdcad3;--fill:rgba(255,255,255,.2);color:#fff;background:linear-gradient(160deg,#30414e,#1b2832 60%)}
+#journeys .journey{grid-template-columns:minmax(0,1fr)}
+#journeys .times>span{min-width:0;overflow-wrap:anywhere}
+#journeys .times time{display:inline-block;max-width:100%}
+#journeys .times b{margin-left:auto;text-align:right;white-space:normal;overflow-wrap:anywhere}
+/* Share the line with the trains until the label needs its own space. */
+#journeys .fastest{margin-left:auto;align-self:center;text-align:right;font-size:.8125rem;font-weight:600;color:var(--good);overflow-wrap:anywhere}
 #previous{margin-bottom:10px}
 .rows.journeys{display:grid;gap:10px;background:none;overflow:visible;border-radius:0}.journeys>li{border-radius:22px;background:var(--group);overflow:hidden}.journeys>li.ink{border-radius:26px;background:linear-gradient(160deg,#30414e,#1b2832 60%)}.journeys li+li button::before{display:none}.journeys button{transition:transform .16s var(--out)}
 .shape{display:flex;align-items:center;gap:3px;height:8px}.shape i{flex:0 1 0;min-width:3px;height:3px;border-radius:2px;background:var(--fill)}.shape .long,.shape .regional,.shape .suburban{min-width:10px;height:8px;border-radius:4px}.shape .long{background:var(--long)}.shape .regional{background:var(--regional)}.shape .suburban{background:var(--suburban)}

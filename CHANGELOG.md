@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.31.0
+
+- **The fastest journey** is marked under its duration in the results: the one that arrives early without a long ride. A shorter train an hour later does not count as faster. The mark follows the delays, and leaves out journeys that cannot be taken.
+
 ## 0.30.0
 
 - **Via by touch**: while drawing a route, pause on a tile to travel through that station, then go on to the arrival. Pause again to remove it, or on another tile to replace it. A pause on the arrival keeps the via already chosen.
