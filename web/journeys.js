@@ -193,12 +193,12 @@ function join(a,b,margin){
 }
 // Journeys that stop at a station on the way: the first half is found, then the best second half for each.
 export function through(planner,from,via,to,time,{arrive=false,count=5,...rules}={}){
-  const {margin=0}=rules,found=new Map(),wait=changeTime(via)+margin;
+  const {margin=0,changes:most=Infinity}=rules,found=new Map(),wait=changeTime(via)+margin;
   for(const half of arrive?planner.before(via,to,time,{...rules,count}):planner.search(from,via,time,{...rules,count})){
     // A train that goes on needs no time to change; any other does.
     const others=arrive?[...planner.before(from,via,half.departure,{...rules,count:3}),...planner.before(from,via,half.departure-wait,{...rules,count:1})]
       :[...planner.search(via,to,half.arrival,{...rules,count:3}),...planner.search(via,to,half.arrival+wait,{...rules,count:1})];
-    const best=others.map(other=>arrive?join(other,half,margin):join(half,other,margin)).filter(Boolean).sort((a,b)=>(arrive?b.departure-a.departure:a.arrival-b.arrival)||a.changes-b.changes)[0];
+    const best=others.map(other=>arrive?join(other,half,margin):join(half,other,margin)).filter(whole=>whole&&whole.changes<=most).sort((a,b)=>(arrive?b.departure-a.departure:a.arrival-b.arrival)||a.changes-b.changes)[0];
     if(best)found.set(best.id,best);
   }
   const all=[...found.values()],worse=(a,b)=>a!==b&&b.departure>=a.departure&&b.arrival<=a.arrival&&(b.departure>a.departure||b.arrival<a.arrival);

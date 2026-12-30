@@ -13,7 +13,7 @@ const label=value=>typeof value==='string'?value.slice(0,30):'';
 // What an older version or another page left in the storage is checked before use.
 const list=(key,check,read)=>{const value=stored(key,[]);return Array.isArray(value)?value.filter(v=>v&&check(v)).map(read).slice(0,LIMIT):[];};
 const unique=(values,keyOf)=>[...new Map(values.map(v=>[keyOf(v),v])).values()];
-const isRoute=r=>isText(r.from)&&isText(r.to)&&r.from!==r.to,routeKey=r=>r.from+'|'+r.to,trainKey=t=>[t.line,t.number,t.at].join('|');
+const isRoute=r=>isText(r.from)&&isText(r.to)&&r.from!==r.to,routeKey=r=>r.from+'|'+r.to+(r.via?'|'+r.via:''),trainKey=t=>[t.line,t.number,t.at].join('|');
 const changesOf=n=>many('{0} changement','{0} changements',n),soonest=wait=>wait<60?say('part maintenant'):say('dans {0}',countdown(wait));
 const lasting=seconds=>seconds<3600?Math.round(seconds/60)+'\u00a0min':Math.floor(seconds/3600)+'\u00a0h\u00a0'+String(Math.round(seconds/60)%60).padStart(2,'0');
 const dayName=(day,today)=>{
@@ -35,7 +35,7 @@ export function createPages(app){
   function load(){
     const refill=(values,items)=>values.splice(0,Infinity,...items);
     refill(stations,unique(list('favourites',isText,v=>v),v=>v));
-    refill(routes,unique(list('routes',isRoute,({from,to,label:l})=>({from,to,label:label(l)})),routeKey));
+    refill(routes,unique(list('routes',isRoute,({from,to,via,label:l})=>({from,to,via:isText(via)&&via!==from&&via!==to?via:'',label:label(l)})),routeKey));
     refill(saved,unique(list('trains',t=>isText(t.line)&&Number.isInteger(t.number)&&isText(t.at)&&isText(t.to)&&Number.isInteger(t.time)&&t.time>=0&&t.time<172800,({line,number,at,to,time,label:l})=>({line,number,at,to,time,label:label(l)})),trainKey));
     recent=unique(list('recent',isRoute,({from,to})=>({from,to})),routeKey).slice(0,4);
     const daily=stored('commute',{});for(const end of ['home','work'])commute[end]=isText(daily?.[end])?daily[end]:'';
@@ -173,9 +173,9 @@ export function createPages(app){
   function drawCommute(now,ready){
     const ends=daily(now);$('commute-block').hidden=!ends;
     if(!ends)return;
-    const answer=ready?ask(...ends,now,3,true):{waiting:true,list:[]},live=app.live(),
+    const answer=ready?ask(...ends,now,3,true):{waiting:true,list:[]},live=app.live(),limits=JSON.stringify(app.rules()),
       // A late train that has not left yet still counts, and a journey that works goes before a broken one.
-      near=[journeys.get($('commute').journey),...answer.list].filter(j=>j&&j.from===ends[0]&&j.to===ends[1]&&expect(j,live).departure>now.seconds+offsetOf(now.day,j.day)),
+      near=[$('commute').limits===limits?journeys.get($('commute').journey):null,...answer.list].filter(j=>j&&j.from===ends[0]&&j.to===ends[1]&&expect(j,live).departure>now.seconds+offsetOf(now.day,j.day)).sort((a,b)=>expect(a,live).departure-offsetOf(now.day,a.day)-expect(b,live).departure+offsetOf(now.day,b.day)),
       journey=near.find(j=>!expect(j,live).problem)??near[0],e=journey&&expect(journey,live),from=journey?now.seconds+offsetOf(now.day,journey.day):0;
     text($('commute-title'),ends.join(' → '));
     const platform=e?.trains[0].board.platform,late=e?.lateStart>0,bad=e?.problem==='cancelled'?say('Train supprimé'):e?.problem==='missed'?say('Changement manqué'):'';
@@ -183,7 +183,7 @@ export function createPages(app){
       bad||[journey.trains[0].train.line,platform?say('voie\u00a0{0}',platform):'',late?'+'+e.lateStart+'\u00a0min':''].filter(Boolean).join(', '));
     $('commute-text').className=bad||late?'late':'';
     text($('commute-time'),e?clock(e.departure):'');text($('commute-wait'),e?e.departure-from<60?say('maintenant'):countdown(e.departure-from):'');
-    $('commute').journey=journey?.id??null;
+    $('commute').journey=journey?.id??null;$('commute').limits=limits;
   }
   $('commute').addEventListener('click',()=>{
     const id=$('commute').journey;if(id&&journeys.has(id)){app.open({name:'journey',key:id});return;}
@@ -284,18 +284,19 @@ export function createPages(app){
     return {signature:given+rows.map(([d,row])=>d.key+row.signature).join('/')+loading,build:()=>[button('card-head',[make('i','sign'),make('span','text',[make('strong','',given||name),...(given?[make('small','',name)]:[])]),icon('M9 6l6 6-6 6')],()=>app.open({name:'station',station:name})),
       ...(rows.length?rows.map(([,row])=>row.build()):[make('p','quiet-note',loading?say('Chargement des horaires…'):say('Aucun départ prévu dans les prochaines heures.'))])]};
   }
+  const titleOf=({from,to,via})=>from+' → '+to+(via?', via '+via:'');
   function routeCard(r,index,now){
-    const title=r.from+' → '+r.to;
+    const title=titleOf(r);
     if(editing)return {signature:'edit'+index+'/'+routes.length,build:()=>editRow(title,r.label,index,routes.length,routes,v=>{r.label=v;})};
-    const answer=ask(r.from,r.to,now,3,true),rows=answer.list.slice(0,2).map(j=>[j,journeyRow(j,now)]);
+    const answer=ask(r.from,r.to,now,3,true,false,r.via),rows=answer.list.slice(0,2).map(j=>[j,journeyRow(j,now)]);
     return {signature:title+r.label+rows.map(([j,row])=>j.id+row.signature).join('/')+answer.waiting,build:()=>{
       const turn=button('icon',icon(icons.swap),()=>{
-        const twin=routes.find(o=>o!==r&&o.from===r.to&&o.to===r.from);
+        const twin=routes.find(o=>o!==r&&o.from===r.to&&o.to===r.from&&o.via===r.via);
         if(twin){app.toast(say('Le trajet inverse est déjà dans vos favoris.'));return;}
         [r.from,r.to]=[r.to,r.from];keepAll();app.refresh();
       });
       turn.setAttribute('aria-label',say('Inverser le trajet {0}',title));
-      return [make('div','card-top',[button('card-head',make('span','text',[make('strong','',r.label||title),...(r.label?[make('small','',title)]:[])]),()=>{route.moment=null;route.mode='now';setRoute(r.from,r.to);app.open({name:'plan'});}),turn]),
+      return [make('div','card-top',[button('card-head',make('span','text',r.label?[make('strong','',r.label),make('small','',title)]:[make('strong','',r.from+' → '+r.to),...(r.via?[make('small','','via '+r.via)]:[])]),()=>{route.moment=null;route.mode='now';setRoute(r.from,r.to,r.via);app.open({name:'plan'});}),turn]),
         ...(rows.length?rows.map(([,row])=>row.build()):[make('p','quiet-note',answer.waiting?say('Recherche des trajets…'):answer.failed?say('Horaires indisponibles.'):app.rules().changes===undefined?say('Aucun trajet dans les 12 heures.'):say('Aucun trajet avec vos réglages dans les 12 heures.'))])];
     }};
   }
@@ -357,7 +358,7 @@ export function createPages(app){
     const [gone]=at<0?[values.push(item)]:values.splice(at,1);
     keepAll();app.toast(at<0?say('{0} : ajouté aux favoris.',name):say('{0} : retiré des favoris.',name),at<0?null:putBack(values,gone,at));return at<0;
   }
-  const toggleRoute=({from,to})=>toggle(routes,{from,to,label:''},routeKey,from+' → '+to);
+  const toggleRoute=({from,to,via=''})=>toggle(routes,{from,to,via,label:''},routeKey,titleOf({from,to,via}));
 
   // Controls -------------------------------------------------------------------------------------------------------
   $('plan-from-button').addEventListener('click',()=>app.open({name:'search',pick:'from'}));

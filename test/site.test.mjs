@@ -643,6 +643,8 @@ test('a journey can stop at a station on the way',()=>{
   const both=[[1000,3000,0,'B','1'],[4000,6400,1,'B','4+3']];
   assert.deepEqual(show(through(planner,'A','B','C',900)),both);
   assert.deepEqual(show(through(planner,'A','B','C',6500,{arrive:true})),both.toReversed());
+  // The most changes allowed count for the whole journey.
+  assert.deepEqual(show(through(planner,'A','B','C',900,{changes:0})),both.slice(0,1));assert.deepEqual(show(through(planner,'A','B','C',6500,{arrive:true,changes:0})),both.slice(0,1));
   // More time to change than there is: only the train that goes on remains.
   assert.deepEqual(show(through(planner,'A','B','C',900,{margin:600})),both.slice(0,1));
   assert.deepEqual(through(planner,'A','C','B',900),[]);
