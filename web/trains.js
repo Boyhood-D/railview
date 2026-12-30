@@ -175,7 +175,8 @@ export function departures(sessions,now,name,live=new Map(),{limit=40,ahead=5400
         destination:index.stations[calls.at(-3)][0],calls,index,day,offset,at:i});
     }
   }
-  return [...found.values()].sort((a,b)=>a.time-b.time||collator.compare(a.line,b.line)).slice(0,limit);
+  // By the time they really leave: a short list must not lose a train to a late one.
+  return [...found.values()].sort((a,b)=>a.expected-b.expected||a.time-b.time||collator.compare(a.line,b.line)).slice(0,limit);
 }
 // The trains that come to a station, with where they come from, in the form of a departure.
 export function arrivals(sessions,now,name,live=new Map(),{limit=40,ahead=5400}={}){

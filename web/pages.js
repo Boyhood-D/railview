@@ -1,5 +1,5 @@
 // The Trajet and Favoris tabs: journeys between two stations, and everything the visitor keeps.
-import {$,button,fill,icon,make,pill,store,stored,text} from './dom.js';
+import {$,button,fill,icon,letGo,make,pill,store,stored,text} from './dom.js';
 import {locale,many,say} from './lang.js';
 import {calendar,changeTime,expect,nextRun,preparePlanner,stepNow,through} from './journeys.js';
 import {celebrate,curves,popIn} from './motion.js';
@@ -52,7 +52,8 @@ export function createPages(app){
     let entry=planners.get(key);
     if(entry?.failed&&Date.now()-entry.failed>5000){planners.delete(key);entry=null;}
     if(!entry){
-      entry={files:new Set()};planners.set(key,entry);
+      // The answers keep this mark and not the planner itself, whose tables are large.
+      entry={files:new Set(),mark:{}};planners.set(key,entry);
       while(planners.size>2)planners.delete(planners.keys().next().value);
       app.loadSessions(targets,entry.files).then(async sessions=>{
         // The page breathes during and after this work, so what moves on the screen goes on.
@@ -77,11 +78,11 @@ export function createPages(app){
     if(!entry.planner)return before??{waiting:!entry.failed,failed:Boolean(entry.failed),list:[]};
     const start=Math.floor(moment.seconds/60)*60,barred=[...gone].join();
     // The hours searched move on with the clock: a short list can grow, so it is only kept for ten minutes.
-    if(!arrive&&answer?.planner===entry.planner&&answer.same===same&&answer.day===moment.day&&answer.barred===barred&&start>=answer.start&&answer.list[0]?.departure>=start&&(answer.list.length>=count||start-answer.start<600)){answer.stamp=stamp;answer.time=time;}
-    if(answer?.stamp!==stamp||answer.planner!==entry.planner){
+    if(!arrive&&answer?.mark===entry.mark&&answer.same===same&&answer.day===moment.day&&answer.barred===barred&&start>=answer.start&&answer.list[0]?.departure>=start&&(answer.list.length>=count||start-answer.start<600)){answer.stamp=stamp;answer.time=time;}
+    if(answer?.stamp!==stamp||answer.mark!==entry.mark){
       if(oneByOne&&busy){rest();return before??{waiting:true,list:[]};}
       if(oneByOne){busy=true;rest();}
-      answer={stamp,same,time,start,barred,day:moment.day,planner:entry.planner,list:via?through(entry.planner,from,via,to,arrive?end:start,{arrive,count,cancelled:gone,...rules}):entry.planner[arrive?'before':'search'](from,to,arrive?end:start,{count,cancelled:gone,...rules})};
+      answer={stamp,same,time,start,barred,day:moment.day,mark:entry.mark,list:via?through(entry.planner,from,via,to,arrive?end:start,{arrive,count,cancelled:gone,...rules}):entry.planner[arrive?'before':'search'](from,to,arrive?end:start,{count,cancelled:gone,...rules})};
       answers.delete(key);answers.set(key,answer);
       if(answers.size>60)answers.delete(answers.keys().next().value);
       for(const journey of answer.list)remember(journey);
@@ -90,7 +91,9 @@ export function createPages(app){
   }
   function remember(journey){
     journeys.delete(journey.id);journeys.set(journey.id,journey);
-    for(const leg of journey.trains)trains.set(leg.key,leg.train);
+    for(const leg of journey.trains){trains.delete(leg.key);trains.set(leg.key,leg.train);}
+    // A page that stays open for days does not keep every train it has seen; those of the journeys above always fit.
+    while(trains.size>1600)trains.delete(trains.keys().next().value);
     if(journeys.size>200)journeys.delete(journeys.keys().next().value);
   }
 
@@ -257,7 +260,7 @@ export function createPages(app){
     const handle=tool(say('Déplacer'),icons.carry,()=>{});handle.classList.add('handle');handle.title=say('Glisser pour déplacer');
     handle.addEventListener('keydown',event=>{const by={ArrowUp:-1,ArrowDown:1}[event.key];if(by){event.preventDefault();move(index+by);}});
     carry(handle,(from,to,clear)=>{
-      const list=handle.closest('ul'),key=handle.closest('li').rowKey;move(to,clear);
+      const list=handle.closest('ul'),key=handle.closest('li').rowKey;letGo();move(to,clear);
       if(!app.calm())list.rows.get(key)?.animate([{zIndex:2,scale:'1.025',boxShadow:'0 10px 30px rgba(20,32,40,.2)'},{zIndex:2,scale:'1',boxShadow:'0 0 0 rgba(20,32,40,0)'}],{duration:380,easing:curves.move});
     });
     return make('div','edit',[handle,field,tool(say('Monter'),icons.up,()=>move(index-1),index===0),tool(say('Descendre'),icons.down,()=>move(index+1),index===length-1),tool(say('Retirer'),icons.remove,event=>{

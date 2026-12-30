@@ -108,6 +108,13 @@ function* plan(sessions,day){
     const path=k=>{const legs=[];for(let c=last[k];k>0;k--){const first=boarded[trips[c]*width+k];legs.push([first,c]);if(k>1)c=via[F[first]*width+k-1];}return legs;};
     return {done,best,path};
   }
+  // The trips that do not run, looked for once for all the questions of a journey.
+  const barred=new WeakMap();
+  function skipped(cancelled){
+    if(!cancelled?.size)return null;
+    if(!barred.has(cancelled))barred.set(cancelled,new Set(owners.flatMap(([{day},row],n)=>cancelled.has(keyOf(day,row))?[n]:[])));
+    return barred.get(cancelled);
+  }
   function build(rides,source,target){
     const legs=[];
     let here=source;
@@ -128,7 +135,7 @@ function* plan(sessions,day){
       const most=Math.min(RIDES,changes+1);extra=margin;
       const source=ids.get(fromName),target=ids.get(toName),found=new Map();
       if(source===undefined||target===undefined||source===target)return [];
-      const skip=cancelled?.size?new Set(owners.flatMap(([{day},row],n)=>cancelled.has(keyOf(day,row))?[n]:[])):null;
+      const skip=skipped(cancelled);
       for(let tries=0;tries<wanted*3&&found.size<wanted+2;tries++){
         const {done,best}=scan(forward,source,target,start,most,PATIENCE,skip);
         if(best===NEVER)break;
@@ -153,7 +160,7 @@ function* plan(sessions,day){
       const most=Math.min(RIDES,changes+1);extra=margin;
       const source=ids.get(fromName),target=ids.get(toName),found=new Map();
       if(source===undefined||target===undefined||source===target)return [];
-      const skip=cancelled?.size?new Set(owners.flatMap(([{day},row],n)=>cancelled.has(keyOf(day,row))?[n]:[])):null;
+      const skip=skipped(cancelled);
       for(let tries=0;tries<wanted*3&&found.size<wanted+2;tries++){
         const {done,best}=scan(back,target,source,-end,most,PATIENCE,skip);
         if(best===NEVER)break;

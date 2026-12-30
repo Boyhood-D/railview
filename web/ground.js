@@ -261,6 +261,8 @@ export function createGround(){
       if(value.places&&Object.keys(value).length===1&&front.view){redo=true;job=null;under.view=null;return;}
       shadow=null;this.renew();
     },
+    // The connection is back: pictures that never came are asked for again.
+    retry(){for(const [key,image] of images)if(image.failed)images.delete(key);if([...floor.children].some(image=>image.complete&&!image.naturalWidth))placeFloor();},
     renew(){stale=true;job=null;under.view=null;},
     // One frame: the sheets follow the camera, and the next one goes on. Says whether there is more to do.
     follow(camera,rest,goal){
