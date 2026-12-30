@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.24.3
+
+- A favourite journey keeps its stop on the way, and shows it below its name.
+- A journey with a stop on the way respects “direct trains only” and “one change at most” as a whole.
+- The daily journey on the start page shows the train that really leaves first, and follows the settings at once.
+- The message to get off closes “Où est mon train ?”, which could hide it.
+- The direction typed on the page of a station stays when the arrivals are looked at.
+- Shared links lead to the site also from the page kept as a file.
+
 ## 0.24.2
 
 Stability and speed, nothing new on the screen.

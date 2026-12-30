@@ -651,7 +651,11 @@ function drawGuide(){
       if(on){
         text($('alight-at'),off.at);text($('alight-when'),(off.wait<60?say('maintenant'):say('dans {0}',countdown(off.wait)))+(off.platform?', '+say('voie\u00a0{0}',off.platform):''));
         text($('alight-next'),off.next?say('Puis {0} à {1}',off.next.line,clock(off.next.departure))+(off.next.at!==off.at?', '+off.next.at:'')+(off.next.platform?', '+say('voie\u00a0{0}',off.next.platform):''):problem==='cancelled'?say('Un train de ce trajet est supprimé.'):problem?say('Avec les retards actuels, un changement n’est plus possible.'):say('Vous êtes bientôt arrivé.'));
-        if(guide.told!==off.key){guide.told=off.key;ring();navigator.vibrate?.([200,120,200]);}
+        if(guide.told!==off.key){
+          guide.told=off.key;ring();
+          // A screen open over the page would hide the message and its button.
+          for(const id of ['waiting','choose'])if($(id).open)$(id).close();
+          navigator.vibrate?.([200,120,200]);}
       }
       box.classList.toggle('on',on);box.inert=!on;
     }
@@ -713,8 +717,10 @@ function drawWaiting(now){
 }
 
 // Sharing an arrival: the address holds the trains and the two stations, nothing about the visitor.
+// From the page kept as a file, the link leads to the site.
+const linkTo=page=>new URL(hashOf(page),location.protocol.startsWith('http')?location.href:'https://boyhood-d.github.io/railview/').href;
 async function sendArrival(id,to){
-  const url=new URL(hashOf({name:'meet',key:id}),location.protocol.startsWith('http')?location.href:'https://boyhood-d.github.io/railview/').href;
+  const url=linkTo({name:'meet',key:id});
   try{
     if(navigator.share)await navigator.share({title:say('Mon arrivée à {0}',to),text:say('Suivez mon train jusqu’à {0} :',to),url});
     else{await navigator.clipboard.writeText(url);toast(say('Lien copié.'));}
@@ -1061,13 +1067,13 @@ $('toward').addEventListener('focus',()=>{if(!['side','full'].includes(sheet.sto
 $('toward').addEventListener('input',()=>{board.toward=$('toward').value.trim();board.size=40;soften('station',()=>drawStation(timeNow()));});
 $('toward').addEventListener('keydown',event=>{if(event.key==='Enter')$('toward').blur();});
 for(const b of document.querySelectorAll('[data-board]'))b.addEventListener('click',()=>{
-  board.arrivals=b.dataset.board==='arrivals';board.size=40;board.toward='';$('toward').value='';soften('station',()=>drawStation(timeNow()));
+  board.arrivals=b.dataset.board==='arrivals';board.size=40;soften('station',()=>drawStation(timeNow()));
 });
 $('more-departures').addEventListener('click',()=>{board.size+=40;soften('station',()=>drawStation(timeNow()));});
 $('more').addEventListener('click',()=>{results+=50;soften('results',drawResults);});
 for(const element of document.querySelectorAll('[data-back]'))element.addEventListener('click',leave);
 for(const element of document.querySelectorAll('[data-share]'))element.addEventListener('click',async()=>{
-  const page=left&&$('panel').contains(element)?left:view,url=new URL(hashOf(page),location.href).href;
+  const page=left&&$('panel').contains(element)?left:view,url=linkTo(page);
   const title=page.name==='station'?say('Départs à {0}',page.station):page.name==='journey'?$('journey-title').textContent:say('{0} vers {1}',$('train-line').textContent,$('train-destination').textContent);
   try{
     if(navigator.share)await navigator.share({title,url});
