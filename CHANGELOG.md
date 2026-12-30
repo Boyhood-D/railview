@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.0
+
+- **Via by touch**: while drawing a route, pause on a tile to travel through that station, then go on to the arrival. Pause again to remove it, or on another tile to replace it. A pause on the arrival keeps the via already chosen.
+
 ## 0.29.0
 
 - **The time and the date** stand at the top right of the map, journey and favourites pages, with the seconds in small. They replace the small train of the start page and always show Swiss time, the one the map follows. The clock rests when the page is hidden.

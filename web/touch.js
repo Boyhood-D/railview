@@ -26,6 +26,21 @@ export function tileAt(boxes,x,y){
   return boxes.findIndex(b=>x>=b.left&&x<b.right&&y>=b.top&&y<b.bottom);
 }
 
+export function tileGesture(state,event,over,x,y){
+  // A pause on the arrival looks like a new via: the one before counts until the finger leaves.
+  const {tile,via,before=null,hold}=state;
+  const end=over&&over!==tile?over:null;
+  if(event==='release')return {end,via:end?end===via?before:via:null};
+  if(event==='stay'){
+    if(!hold||hold.done)return state;
+    return {...state,via:via===hold.tile?null:hold.tile,before:via===hold.tile?null:via,hold:{...hold,done:true}};
+  }
+  if(!end?.station)return hold?{...state,before:null,hold:null}:state;
+  // Measure drift from the first sample. A slow crossing is still movement.
+  if(hold?.tile===end&&(hold.done||Math.hypot(x-hold.x,y-hold.y)<=8))return state;
+  return {...state,before:null,hold:{tile:end,x,y}};
+}
+
 function tileRails(canvas,rails,{x,y},colour,width,height,ratio){
   canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
   const pen=canvas.getContext('2d'),scale=width/145000,dx=width/2/scale,dy=height/2/scale;
@@ -184,22 +199,22 @@ export function createTiles(app,lists,go){
   });
 
   // Resolve special ends only after a tap or a completed stroke.
-  function resolve(from,to){
+  function resolve(from,to,via){
     const id=++request;
     // Search needs the original user action to bring up the phone keyboard.
     const ends=[from,to].filter(end=>end&&!end.name);
     const missing=ends.find(end=>end.tile===other)??ends[0];
     if(missing){
       if(missing.tile===other){
-        search={from,to,end:missing};app.open({name:'search',pick:missing===from?'from':'to'});
+        search={from,to,via,end:missing};app.open({name:'search',pick:missing===from?'from':'to'});
       }else app.locate(place=>{
         if(request!==id||!visible||!active)return;
-        missing.name=place.name;resolve(from,to);
+        missing.name=place.name;resolve(from,to,via);
       });
       return;
     }
     if(to&&from.name!==to.name){
-      go(from.name,to.name);$('scroller').scrollTop=0;$('plan-from-button').focus({preventScroll:true});
+      go(from.name,to.name,via);$('scroller').scrollTop=0;$('plan-from-button').focus({preventScroll:true});
     }else{
       selection=from;mark();draw();
       if(to)app.toast(say('Cette gare est déjà dans le trajet.'));
@@ -213,22 +228,53 @@ export function createTiles(app,lists,go){
   }
 
   let frame=0,stroke=false;
+  const status=$('tile-status'),delay=500,settle=140;
+  let timer,fill,ring;
+  function stopHold(){
+    clearTimeout(timer);if(fill){fill.cancel();fill=null;ring.remove();}
+  }
+  function showVia(...stops){
+    for(const tile of buttons)if(stops.includes(tile))tile.setAttribute('data-via',say('Via'));else tile.removeAttribute('data-via');
+  }
+  function stay(){
+    stopHold();
+    drag.gesture=tileGesture(drag.gesture,'stay');
+    const {via}=drag.gesture;
+    showVia(via,drag.gesture.before);
+    text(status,via?say('via {0}',via.station):say('Étape retirée'));
+    if(!frame)frame=requestAnimationFrame(trace);
+    if(app.settings.get('chime')==='on')navigator.vibrate?.(15);
+  }
+  function track(over){
+    const next=tileGesture(drag.gesture,'move',over,drag.x,drag.y);
+    if(next===drag.gesture)return;
+    if(drag.gesture.before)showVia(next.via);
+    drag.gesture=next;stopHold();
+    if(!next.hold)return;
+    // A finger that only passes by costs one timer: the ring waits for a real pause.
+    timer=setTimeout(()=>{
+      timer=setTimeout(stay,delay-settle);
+      if(app.calm())return;
+      ring??=make('span','tile-wait',make('i'));
+      over.prepend(ring);
+      fill=ring.firstChild.animate([{transform:'scale(0)'},{transform:'scale(1)'}],{duration:delay-settle,fill:'forwards'});
+    },settle);
+  }
   function cancel(){
     if(!drag)return;
+    stopHold();if(drag.gesture.via)showVia();text(status,'');
     const {tile,id}=drag;drag=null;
     tile.style.transform='';tile.classList.remove('carried');
     if(tile.hasPointerCapture(id))tile.releasePointerCapture(id);
     cancelAnimationFrame(frame);frame=0;overlay.setAttribute('hidden','');tip.hidden=true;mark();queue();
   }
   function hit(x,y){
-    // The carried button must not cover the drop target during hit testing.
-    const boxes=buttons.map(b=>editing&&b===drag.tile?drag.origin:b.getBoundingClientRect());
-    return buttons[tileAt(boxes,x,y)];
+    return buttons[tileAt(drag.boxes,x,y)];
   }
   const title=tile=>tile.lastElementChild.textContent;
   function trace(){
     frame=0;
-    const {tile,x,y}=drag,over=hit(x,y),end=over!==tile?over:null;
+    const {tile,x,y,over}=drag,end=over!==tile?over:null;
     mark(tile,end);
     if(editing){
       if(drag.moved&&!app.calm()){
@@ -237,12 +283,12 @@ export function createTiles(app,lists,go){
       }
       return;
     }
-    const box=grid.getBoundingClientRect(),start=tile.getBoundingClientRect();
-    line.setAttribute('x1',start.left+start.width/2-box.left);line.setAttribute('y1',start.top+start.height/2-box.top);
-    line.setAttribute('x2',x-box.left);line.setAttribute('y2',y-box.top);overlay.removeAttribute('hidden');
+    const {box,start,gesture:{via,before}}=drag;
+    const middle=[before,via].map(stop=>stop?drag.centres.get(stop)+' ':'').join('');
+    line.setAttribute('points',start+' '+middle+(x-box.left)+','+(y-box.top));overlay.removeAttribute('hidden');
     tip.hidden=!end;
     if(end){
-      text(tip,title(tile)+' → '+title(end));
+      text(tip,[tile,...[before,via].filter(stop=>stop&&stop!==end),end].map(title).join(' → '));
       const half=tip.offsetWidth/2;
       tip.style.left=Math.max(half,Math.min(box.width-half,x-box.left))+'px';tip.style.top=y-box.top+'px';
     }
@@ -251,24 +297,34 @@ export function createTiles(app,lists,go){
     const tile=event.target.closest('.tile');
     if(!buttons.includes(tile)||drag||event.button||!event.isPrimary)return;
     const {pointerId:id,clientX:left,clientY:top}=event;
-    request++;tile.setPointerCapture(id);drag={tile,id,left,top,origin:tile.getBoundingClientRect()};mark(tile);
+    // Keep hit targets fixed even when an edit lifts a button.
+    const box=grid.getBoundingClientRect(),boxes=buttons.map(b=>b.getBoundingClientRect());
+    const centres=new Map(buttons.map((b,i)=>{
+      const r=boxes[i];return [b,(r.left+r.width/2-box.left)+','+(r.top+r.height/2-box.top)];
+    }));
+    request++;tile.setPointerCapture(id);
+    drag={tile,id,left,top,box,boxes,centres,start:centres.get(tile),gesture:{tile,via:null}};
+    mark(tile);
   });
   grid.addEventListener('pointermove',event=>{
     if(event.pointerId!==drag?.id)return;
     drag.x=event.clientX;drag.y=event.clientY;
     if(Math.hypot(drag.x-drag.left,drag.y-drag.top)>8)drag.moved=true;
+    drag.over=hit(drag.x,drag.y);
+    if(drag.moved&&!editing)track(drag.over);
     if(!frame)frame=requestAnimationFrame(trace);
   });
   grid.addEventListener('pointerup',event=>{
     if(event.pointerId!==drag?.id)return;
-    const {tile,moved}=drag,end=hit(event.clientX,event.clientY);
+    const {tile,moved,gesture}=drag;
+    const hitTile=hit(event.clientX,event.clientY),{end,via}=tileGesture(gesture,'release',hitTile);
     const previous=editing&&end&&end!==tile?positions():null;
-    cancel();stroke=Boolean(moved)||end!==tile;
+    cancel();stroke=Boolean(moved)||hitTile!==tile;
     if(editing){
       if(end&&end!==tile){replace(buttons.indexOf(tile),end.station);draw(previous);}
       return;
     }
-    if(end&&end!==tile)resolve(selection?.tile===tile?selection:{tile,name:tile.station},{tile:end,name:end.station});
+    if(end&&end!==tile)resolve(selection?.tile===tile?selection:{tile,name:tile.station},{tile:end,name:end.station},via?.station);
   });
   // A tap counts at its click and not before: a page opened earlier would receive that click under the finger.
   // The click after a stroke is passed over; those of the keyboard and of a screen reader have no count.
@@ -295,8 +351,8 @@ export function createTiles(app,lists,go){
       visible=page.name==='plan';
       if(!visible){cancel();request++;if(page.pick!=='tile')editing=false;}
       if(search&&page.name!=='search'){
-        const {from,to,end}=search;search=null;
-        if(visible&&before.name==='search'&&end.name)resolve(from,to);
+        const {from,to,via,end}=search;search=null;
+        if(visible&&before.name==='search'&&end.name)resolve(from,to,via);
       }
       if(visible)queue();
     }
