@@ -201,8 +201,8 @@ export function createPages(app){
   const moment=now=>route.mode==='last'?lateNight(now):route.moment??now;
   let editingPlan=false;
   let listed=[],extra=[],past=[],pending=false,exhausted=false,query='',pinned=null;const unfolded=new Set();
-  const tiles=createTiles(app,()=>({commute,stations,recent,routes,names}),(from,to)=>{
-    route.mode='now';route.moment=null;setRoute(from,to);app.routeChanged();
+  const tiles=createTiles(app,()=>({commute,stations,recent,routes,names}),(from,to,via)=>{
+    route.mode='now';route.moment=null;setRoute(from,to,via);app.routeChanged();
   });
   function setRoute(from,to,via=''){
     if(from&&to)tiles.schedule();
