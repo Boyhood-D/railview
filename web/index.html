@@ -51,9 +51,11 @@
   <aside id="panel" class="panel" aria-label="Recherche et informations">
     <i id="back" class="back"></i>
     <button id="grip" class="grip" aria-label="Agrandir le panneau" aria-expanded="false"><i></i></button>
+    <div class="clock-slot">
+      <time id="home-clock"><span aria-hidden="true"><span id="home-hour"></span><sup id="home-second">00</sup></span><small id="home-date" aria-hidden="true"></small></time>
+    </div>
     <div id="greeting" class="greeting">
       <p><span id="greeting-text">Bonjour,</span> <span>où allons-nous ?</span></p>
-      <time id="home-clock"><span id="home-hour" aria-hidden="true"></span><small id="home-date" aria-hidden="true"></small></time>
     </div>
     <div id="finder" class="finder">
       <button id="leave-search" class="icon" aria-label="Quitter la recherche" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>

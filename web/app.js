@@ -12,7 +12,7 @@ import {createAlerts,tell} from './alerts.js';
 import {LASTS,createNation,matchNation} from './nation.js';
 import {describe,platformChange} from './journeys.js';
 import {approach,compose,readArrival,sectorsOf} from './waiting.js';
-import {createPages,dateOf,homeClock,homeStations,shortDay} from './pages.js';
+import {clockTick,createPages,dateOf,homeClock,homeStations,shortDay} from './pages.js';
 import {createMap} from './map.js';
 import {levels} from './ground.js';
 import {strain} from './strain.js';
@@ -196,6 +196,7 @@ function show(target,direction=1,words=''){
   const finding=['home','search'].includes(main().name);
   if(!field&&!finding&&!calm.matches)vanish($('finder'),$('finder').getBoundingClientRect(),$('panel'));
   welcome(main().name==='home');
+  syncClock();
   $('finder').hidden=!finding;
   $('search').placeholder=main().pick==='tile'?say('Choisir une gare'):main().pick==='from'?say('Gare de départ'):main().pick==='to'?say('Gare d’arrivée'):main().pick==='via'?say('Gare de passage'):main().pick==='home'?say('Gare de mon domicile'):main().pick==='work'?say('Gare de mon travail'):say('Une gare ou un train');
   const reveal=typing&&$('leave-search').hidden;
@@ -419,12 +420,29 @@ $('home-daily').addEventListener('click',()=>{
   });
 });
 let lateOpen=false,allLate=false,settledAt=Infinity;
-function drawClock(now){
-  const element=$('home-clock'),minute=now.day+'T'+clock(now.seconds);
-  if(element.dateTime===minute&&element.lang===language())return;
+let clockTimer,clockMinute;
+function syncClock(){
+  clearTimeout(clockTimer);
+  const element=$('home-clock'),hidden=!tabs.includes(main().name);
+  if(element.hidden!==hidden)element.hidden=hidden;
+  if(!hidden&&!document.hidden)tickClock();
+}
+function tickClock(){
+  const element=$('home-clock');
+  const ms=Date.now(),{minute,second,delay}=clockTick(ms);
+  clockTimer=setTimeout(tickClock,delay);
+  // Use one instant for both hands, even after a delayed callback.
+  if(minute!==clockMinute||element.lang!==language()){
+    clockMinute=minute;
+    drawClock(element,timeNow(new Date(ms)));
+  }
+  const node=$('home-second').firstChild;
+  if(node.data!==second)node.data=second;
+}
+function drawClock(element,now){
   const {hour,date,datetime,label}=homeClock(now);
   element.lang=language();element.dateTime=datetime;element.setAttribute('aria-label',label);
-  value($('home-hour'),hour);
+  text($('home-hour'),hour);
   text($('home-date'),date);
   text($('greeting-text'),say(greeting(now.seconds/3600))+',');
 }
@@ -1089,6 +1107,10 @@ async function keepOffline(){
     (await navigator.serviceWorker.ready).active.postMessage('refresh');
   }catch{}
 }
+document.addEventListener('visibilitychange',syncClock);
+window.addEventListener('pageshow',syncClock);
+syncClock();
+
 // Align the existing three-second refresh with wall time, even after sleep.
 let pulseTimer,running=false;
 function pulse(){
@@ -1096,7 +1118,6 @@ function pulse(){
   if(document.hidden)return;
   const date=new Date();
   pulseTimer=setTimeout(pulse,3000-date.getTime()%3000);
-  drawClock(timeNow(date));
   if(running)tick();
 }
 for(const [target,type] of [[document,'visibilitychange'],[window,'pageshow'],[window,'online'],[window,'offline']])target.addEventListener(type,()=>{retryAt=0;pulse();});
@@ -1253,7 +1274,7 @@ for(const group of document.querySelectorAll('[data-setting]'))group.addEventLis
 });
 // Another language: every list is written again, and the page melts into the new one. The choice is kept on the device.
 function speak(code){
-  setLanguage(code);drawClock(timeNow());nameFilters();clearTimeout(erasing);erasing=0;text($('erase'),say('Effacer mes données'));
+  setLanguage(code);syncClock();nameFilters();clearTimeout(erasing);erasing=0;text($('erase'),say('Effacer mes données'));
   for(const list of document.querySelectorAll('ul,ol'))if(list.rows){list.rows.clear();list.replaceChildren();}
   $('next-time').told='';sheet.label();drawOffline();drawFilters();drawOptions();drawFollow();update(false);
 }

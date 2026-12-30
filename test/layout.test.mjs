@@ -1,8 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {displayedDelay,momentOf,timeNow} from '../web/trains.js';
-import {homeClock,homeRoutes,homeStations,recentDestinations,nextDeparture} from '../web/pages.js';
+import {clockTick,homeClock,homeRoutes,homeStations,recentDestinations,nextDeparture} from '../web/pages.js';
 import {currentAlerts,readAlerts} from '../web/alerts.js';
+test('clock ticks align to wall time and recover from a missed minute',()=>{
+  assert.deepEqual(clockTick(59999),{minute:0,second:'59',delay:1});
+  assert.deepEqual(clockTick(60000),{minute:1,second:'00',delay:1000});
+  assert.deepEqual(clockTick(187340),{minute:3,second:'07',delay:660});
+});
+
 test('the home clock follows Swiss midnight and keeps the calendar date',()=>{
   const before=homeClock(timeNow(new Date('2026-12-30T22:59:59Z')));
   assert.equal(before.hour,'23:59');

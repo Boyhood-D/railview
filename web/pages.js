@@ -35,6 +35,12 @@ export const shortDay=(day,today)=>{
   return days===0||days===1?dayName(day,today):new Intl.DateTimeFormat(locale(),{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'}).format(Date.parse(day)).replace(',','');
 };
 
+// Swiss local time and UTC share the same second within a minute.
+export function clockTick(ms){
+  const minute=Math.floor(ms/60000);
+  return {minute,second:String(Math.floor(ms/1000)%60).padStart(2,'0'),delay:1000-ms%1000};
+}
+
 export function homeClock({day,seconds}){
   const hour=clock(seconds),date=shortDay(day);
   return {hour,date,datetime:day+'T'+hour,label:say('{0} à {1}',dayName(day),hour)};

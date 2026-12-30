@@ -2,7 +2,7 @@
 
 ## 0.29.0
 
-- **The time and the date** stand beside the greeting on the start page, in place of the small train. It is always Swiss time, the one the map follows.
+- **The time and the date** stand at the top right of the map, journey and favourites pages, with the seconds in small. They replace the small train of the start page and always show Swiss time, the one the map follows. The clock rests when the page is hidden.
 
 ## 0.28.0
 

@@ -84,13 +84,16 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 
 .panel{position:absolute;z-index:2;display:flex;flex-direction:column;scroll-padding-bottom:env(safe-area-inset-bottom)}
 .back{position:absolute;inset:0;border-radius:inherit}.panel.full .back{background:var(--sheet)}.detail{display:none}.shade-foot{display:none}.panel>:not(.back,.ghost){position:relative}
-/* Reserve two lines for the longest greeting and keep the clock within their height. */
-.greeting{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;container-type:inline-size;padding:4px 16px 16px;white-space:nowrap;line-height:1.08}
-.greeting p{margin:0;font-weight:700;letter-spacing:-.04em;font-size:min(2rem,(100cqi - 8px)/12.4)}
-.greeting span,.greeting small{display:block}
-.greeting time{text-align:right;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;font-size:min(1.8rem,7.4cqi)}
-.greeting small{font-size:.5em;font-weight:500;margin-top:.24em}
-@media(max-height:500px){.greeting{padding-block:0 8px}.greeting p{font-size:6.5cqi}.greeting time{font-size:6cqi}}
+/* The clock stays outside the animated views and takes no height from the list. */
+.clock-slot{flex:none;height:0;margin:0 16px;container-type:inline-size;position:relative;z-index:5;pointer-events:none}
+#home-clock{position:absolute;right:0;top:4px;width:3.55em;text-align:right;white-space:nowrap;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;font-size:min(28px,7.2cqi);line-height:1.08}
+/* A fixed box: a new second is laid out alone, never the page around it. */
+#home-second{display:inline-block;vertical-align:top;width:2ch;margin:.14em 0 0 .22em;font-size:.52em;font-weight:500;opacity:.8;height:1.1em;line-height:1.1;contain:strict}
+#home-date{display:block;font-size:.5em;font-weight:500;margin-top:.24em}
+.greeting{flex:none;container-type:inline-size;padding:4px 16px 16px;white-space:nowrap;line-height:1.08}
+.greeting p{font-weight:700;letter-spacing:-.04em;font-size:min(2rem,8cqi)}
+.greeting span{display:block}
+@media(max-height:500px){.greeting{padding-block:0 8px}.greeting p{font-size:6.5cqi}#home-clock{top:0;font-size:6cqi}}
 .finder{display:flex;align-items:center;gap:4px;padding:0 var(--side) 10px}
 .search{flex:1;min-width:0;display:flex;align-items:center;gap:9px;height:48px;padding:0 8px 0 15px;border-radius:24px;background:var(--fill);cursor:text}#toward-field{margin-bottom:12px}.search svg{width:20px;height:20px;color:var(--muted);flex:none;stroke-width:2.1}
 .search:focus-within{background:var(--group);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--text) 45%,transparent),0 0 0 5px var(--fill)}.search input{flex:1;min-width:0;height:100%;border:0;background:none;outline:0;font-size:max(1rem,16px)}.search input::placeholder{color:var(--muted);opacity:1;font-size:min(1em,5.4vw)}
@@ -154,7 +157,7 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 .departures .pill{min-width:54px}.pill{display:inline-grid;place-items:center;min-width:48px;min-height:27px;padding:0 9px;border-radius:9px;font-size:.84rem;font-weight:700;color:var(--casing);flex:none;white-space:nowrap}
 .delay{font-size:.84rem;font-weight:600;flex:none;font-variant-numeric:tabular-nums}.delay.late,.count{padding:3px 9px;border-radius:12px;background:color-mix(in srgb,var(--late) 13%,transparent);color:var(--late);font-weight:700}.count{display:inline-block;min-width:24px;margin-left:4px;font-size:.84rem;text-align:center;letter-spacing:0;vertical-align:1px}
 .late{color:var(--late)!important}.good{color:var(--good)!important}.cancelled strong{text-decoration:line-through}
-@media(max-width:359px){:root[data-text=larger] .view.page .head h2{font-size:1.55rem}:root[data-text=larger] .departures .track{padding:0 4px;margin-right:0;font-size:.7rem}}
+@media(max-width:359px){:root[data-text=larger] .departures .track{padding:0 4px;margin-right:0;font-size:.7rem}}
 /* Coaches and crowding. A figure is a level, never a colour alone. */
 .crowd{margin-top:14px;padding:14px 16px;border-radius:22px;background:var(--group)}.crowd p{color:var(--muted);font-size:.84rem;margin-bottom:8px}
 .crowd ul{display:flex;flex-wrap:wrap;gap:8px 22px}.crowd li{display:flex;align-items:center;gap:8px}.crowd b{font-weight:600}
@@ -173,6 +176,11 @@ rv-digit{position:relative;display:inline-block}rv-new{display:inline-block}rv-o
 .coach-facts{margin:4px 4px 0;font-size:.92rem;line-height:1.4;min-height:2.8em}.coach .box svg{width:26px;height:26px}.about::details-content{opacity:0;transition:opacity var(--tab-time)}.about[open]::details-content{opacity:1}.about{margin:2px 4px 12px;color:var(--muted);font-size:.86rem}.about summary{min-height:44px;display:flex;align-items:center;gap:8px;list-style:none;font-weight:600;border-radius:12px}.about summary::-webkit-details-marker{display:none}.about summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .25s var(--out)}.about[open] summary::after{transform:translateY(2px) rotate(225deg)}#coaches-note{margin:0 0 8px}
 /* Trajet and Favoris. */
 .view.page .head h2{min-height:44px;display:flex;align-items:center;font-size:2rem;letter-spacing:-.034em}
+/* Leave the same right edge clear even when the edit or save button appears. */
+:is(#plan,#favourites)>.head::after{content:"";flex:0 0 min(104px,27%)}
+:is(#plan,#favourites)>.head h2{font-size:min(2rem,8.4cqi)}
+#favourites>.head:has(#edit:not([hidden])) h2{font-size:min(2rem,6.4cqi)}
+#edit{font-size:min(1rem,4.6cqi);padding-inline:2px}
 #plan-tiles,#tile-stations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #plan-tiles{position:relative;isolation:isolate}
 #plan-tiles>.note,#tile-stations{grid-column:1/-1}
