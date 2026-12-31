@@ -528,3 +528,19 @@ div.alert,.alert summary{display:flex;align-items:flex-start;gap:11px;min-height
 :root[data-motion=reduced] :is(.segments button,.summary button,.tabs button svg,.dragging .grip i,.detail:not(.on),.undo svg){transform:none}
 #daily-options>.preference{padding-block:6px}
 #daily-options legend{font-size:1rem;font-weight:500}
+
+/* A short viewport can also be narrow at high zoom. */
+@media(max-height:500px){
+  .panel,.tabs{--available:calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom))}
+  .panel{max-width:var(--available)}
+  .tabs{max-width:calc(var(--available) - 16px)}
+}
+/* System palettes remove shadows and can flatten both switch colours. */
+@media(forced-colors:active){
+  .search:focus-within{outline:3px solid Highlight}
+  .switches i{outline:1px solid ButtonText}
+  .switches i::after{forced-color-adjust:none;background:ButtonText}
+  #daily-options .preference:has(:checked) span{forced-color-adjust:none;background:Highlight;color:HighlightText}
+  .segments [aria-pressed=true],.tabs [aria-current],.grounds [aria-pressed=true],.tile[aria-pressed=true]{border:2px solid ButtonText}
+  :focus-visible{outline-color:Highlight}
+}

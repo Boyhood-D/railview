@@ -24,6 +24,12 @@ export function homeRoutes(recent,routes,place){
   return unique([...recent,...routes],routeKey).filter(r=>place(r.from)&&place(r.to)&&(!r.via||place(r.via))).slice(0,3);
 }
 const changesOf=n=>many('{0} changement','{0} changements',n),soonest=wait=>wait<60?say('part maintenant'):say('dans {0}',countdown(wait));
+export function journeyDuration(day,{departure,arrival}){
+  // Keep timetable minutes when an endpoint falls in the missing spring hour.
+  const start=instant(day,departure),end=instant(day,arrival);
+  if(timeNow(start).seconds!==((departure%86400)+86400)%86400||timeNow(end).seconds!==((arrival%86400)+86400)%86400)return arrival-departure;
+  return (end-start)/1000;
+}
 function lasting(seconds){
   const minutes=journeyMinutes(seconds);
   return seconds<3600?minutes+'\u00a0min':Math.floor(minutes/60)+'\u00a0h\u00a0'+String(minutes%60).padStart(2,'0');
@@ -192,7 +198,7 @@ export function createPages(app){
     const date=dateOf(journey.day,e.departure),soon=wait<0?(from<e.arrival?say('en route'):say('terminé')):wait<3600?soonest(wait):'',late=e.lateStart>0,arrives=e.late>0;
     const signature=[e.departure,e.arrival,platform,note,soon,date===shown,e.known].join();
     return {signature,e,wait,build:()=>Object.assign(button('journey'+(e.problem?' broken':''),[
-      make('span','times',[make('span','',[...(late?[make('time','old',clock(journey.departure))]:[]),make('time',late?'late':'',clock(e.departure)),make('i','arrow','→'),...(arrives?[make('time','old',clock(journey.arrival))]:[]),make('time',arrives?'late':'',clock(e.arrival))]),make('b','',lasting(e.arrival-e.departure))]),
+      make('span','times',[make('span','',[...(late?[make('time','old',clock(journey.departure))]:[]),make('time',late?'late':'',clock(e.departure)),make('i','arrow','→'),...(arrives?[make('time','old',clock(journey.arrival))]:[]),make('time',arrives?'late':'',clock(e.arrival))]),make('b','',lasting(journeyDuration(journey.day,e)))]),
       make('span','lines',journey.trains.map(leg=>pill(leg.train.line))),shape(e),
       make('small',note?'late':'',[note||(journey.changes?changesOf(journey.changes):say('Direct')),platform?say('voie\u00a0{0}',platform):'',soon,date===shown?'':dayName(date,now.day)].filter(Boolean).join(', '))
     ],()=>{remember(journey);app.open({name:'journey',key:journey.id});}),{page:journey.id})};
@@ -280,7 +286,8 @@ export function createPages(app){
       return row;
     });
     // Reused rows can gain or lose the lead without a timetable change.
-    const winner=rows.rows.get(fastest(drawn,arrive))??null;
+    const due=moment(now),deadline=due.seconds+offsetOf(due.day,now.day)-now.seconds;
+    const winner=rows.rows.get(fastest(drawn,arrive,deadline))??null;
     if(rows.leader!==winner){
       rows.leader?.querySelector('.fastest')?.remove();
       winner?.querySelector('.lines').append(make('span','fastest'));
@@ -363,7 +370,7 @@ export function createPages(app){
     const step=stepNow(e,from),usual=step?.usual,soon=step&&(step.wait<60?say('maintenant'):say('dans {0}',countdown(step.wait))),track=step?.platform?', '+(usual&&usual!==step.platform?say('Voie {0} → {1}',usual,step.platform):say('voie {0}',step.platform)):'';
     value($('journey-now'),!step||(step.kind==='leave'||step.kind==='walk')&&step.wait>=12*3600?'':step.kind==='walk'?say('Partez à pied {de 0} vers {1} {2}.',step.at,step.to,soon):step.kind==='lateWalk'?say('Si vous êtes encore à {0}, il reste trop peu de temps pour rejoindre {1} à pied.',step.at,step.to):step.kind==='off'?say('Descendez à {0} {1}',step.at,soon)+track:step.kind==='change'?say('Changez à {0} : {1} {2}',step.at,step.line,soon)+track:say('Départ {de 0} {1}',step.at,soon)+track);
     $('journey-now').hidden=!$('journey-now').textContent;
-    text($('journey-about'),[lasting(e.arrival-e.departure),journey.changes?changesOf(journey.changes):say('direct'),from>=e.arrival?say('terminé'):from>=e.departure?say('en route'):!$('journey-now').hidden?'':wait<12*3600?soonest(wait):dayName(day,now.day)].filter(Boolean).join(', '));
+    text($('journey-about'),[lasting(journeyDuration(journey.day,e)),journey.changes?changesOf(journey.changes):say('direct'),from>=e.arrival?say('terminé'):from>=e.departure?say('en route'):!$('journey-now').hidden?'':wait<12*3600?soonest(wait):dayName(day,now.day)].filter(Boolean).join(', '));
     const status=e.problem==='cancelled'?say('Un train de ce trajet est supprimé.'):e.problem==='missed'?say('Avec les retards actuels, un changement n’est plus possible.'):e.tight?say('Un changement est plus court que d’habitude.'):e.arrivalKnown?(e.late>0?say('En direct : arrivée {0} min plus tard.',e.late):say('En direct : à l’heure.')):e.known?say('Données partielles, arrivée selon l’horaire.'):say('Horaire prévu, pas de donnée en direct pour l’instant.');
     app.drawAlerts('journey-alerts',[...journey.trains.flatMap(leg=>app.alerts.train(leg.train).map(alert=>({alert,line:leg.train.line}))),
       ...[...new Set(journey.trains.flatMap(leg=>[leg.from,leg.to]))].flatMap(name=>app.alerts.station(app.place(name)?.number).map(alert=>({alert})))],4);
@@ -567,6 +574,7 @@ export function createPages(app){
   $('plan-keep').addEventListener('click',()=>{celebrate($('plan-keep'),toggleRoute(route));app.refresh();});
   $('forget').addEventListener('click',()=>{
     const gone=recent;recent=[];store('recent',recent);app.refresh();
+    ($('plan-edit').hidden?$('plan-from-button'):$('plan-edit')).focus();
     app.toast(say('Trajets récents effacés.'),()=>{recent=unique([...recent,...gone],routeKey).slice(0,4);store('recent',recent);app.refresh();});
   });
   $('plan-rules').addEventListener('click',app.openRules);

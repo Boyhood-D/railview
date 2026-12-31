@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createPlanner,through,instant,expect,stepNow,noticeAt,platformChange} from '../web/journeys.js';
+import {fastest,nextRun,createPlanner,through,instant,expect,stepNow,noticeAt,platformChange} from '../web/journeys.js';
 import {compose,readArrival} from '../web/waiting.js';
 import {publicLink} from '../web/dom.js';
 import * as live from '../web/live.js';
 import * as trains from '../web/trains.js';
-import {createPages,arrivalWindow,beforeArrival,previousPage,commuteChoices,commuteEnds} from '../web/pages.js';
+import {journeyDuration,createPages,arrivalWindow,beforeArrival,previousPage,commuteChoices,commuteEnds} from '../web/pages.js';
 
 test('shared links keep only the requested route and the site path',()=>{
   const base='https://example.org/railview/?private=1#gare=Bern';
@@ -152,4 +152,44 @@ test('fresh platform reports survive, and a restored trip clears cancellation',(
   const old=live.mergeLive(undefined,report,10);
   assert.equal(live.mergeLive(old,report,20).time,20);
   assert.equal(live.mergeLive({...old,cancelled:true},report,20).cancelled,false);
+});
+
+import {readTable} from '../scripts/gtfs.mjs';
+
+test('a transfer at the via stop leaves no second change for a faster detour',()=>{
+  const stations=['A','B','C','D'].map((name,i)=>[name,i*20000,0]);
+  const rows=[[0,600,600,1,1200,1200],[1,1500,1500,3,6000,6000]];
+  for(const t of [1500,2100,2700])rows.push([1,t,t,2,t+240,t+240],[2,t+480,t+480,3,t+720,t+720]);
+  for(const arrive of [false,true]){
+    const trips=rows.map((row,i)=>[i,'IC',i+1,0,arrive?[3-row[3],7200-row[4],7200-row[4],3-row[0],7200-row[1],7200-row[1]]:row]);
+    const p=createPlanner([{day,index:{stations},offset:0,trips}],day);
+    const [j]=through(p,'A',arrive?'C':'B','D',arrive?7200:0,{arrive,changes:1});
+    assert.equal(j?.changes,1);
+  }
+});
+
+test('a delayed arrival beyond the deadline cannot win',()=>{
+  const rows=[10,20,30].map(wait=>({id:wait,wait,e:{departure:86000+wait,arrival:86050+wait}}));
+  assert.equal(fastest(rows,true,70),20);
+});
+
+test('a cancellation stays visible until departure at the saved stop',()=>{
+  const row=[0,'IC',1,0,[0,600,600,1,1200,1260,3,1800,1800]];
+  const timetable={...index,services:[[day,day,127,{}]]},live=new Map([[trains.keyOf(day,row),{cancelled:true}]]);
+  const run=seconds=>nextRun([row],timetable,'B',{day,seconds},{live});
+  assert.equal(run(1200)?.start,3);
+  assert.equal(run(1260),null);
+});
+
+test('GTFS stop times can put stop_id before trip_id',async()=>{
+  const rows=[],zip={stream:()=>[Buffer.from('stop_id,trip_id\nBern,IC1\n')]};
+  await readTable(zip,'stop_times.txt',['trip_id','stop_id'],row=>rows.push(row),{skip:line=>!line.startsWith('IC1,')});
+  assert.deepEqual(rows,[['IC1','Bern']]);
+});
+
+test('displayed durations follow elapsed time across both Swiss clock changes',()=>{
+  assert.equal(journeyDuration('2027-03-28',{departure:100*60,arrival:204*60}),44*60);
+  assert.equal(journeyDuration('2027-10-31',{departure:106*60,arrival:209*60}),163*60);
+  assert.equal(journeyDuration('2027-03-28',{departure:150*60,arrival:190*60}),40*60);
+  assert.equal(journeyDuration('2026-12-31',{departure:85800,arrival:87000}),1200);
 });

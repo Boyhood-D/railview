@@ -222,8 +222,10 @@ export function through(planner,from,via,to,time,{arrive=false,count=5,...rules}
   for(const journey of planner.continuing(from,via,to,time,arrive,rules.cancelled))found.set(journey.id,journey);
   if(most>0)for(const half of arrive?planner.before(via,to,time,{...rules,count}):planner.search(from,via,time,{...rules,count})){
     // A train that goes on needs no time to change; any other does.
-    const others=arrive?[...planner.before(from,via,half.departure,{...rules,count:3}),...planner.before(from,via,half.departure-wait,{...rules,count:1})]
-      :[...planner.search(via,to,half.arrival,{...rules,count:3}),...planner.search(via,to,half.arrival+wait,{...rules,count:1})];
+    // Reserve one change at the via stop when looking beyond the minimum wait.
+    const remaining=most-half.changes-1,transfer={...rules,changes:remaining,count:1};
+    const others=arrive?planner.before(from,via,half.departure,{...rules,count:3}):planner.search(via,to,half.arrival,{...rules,count:3});
+    if(remaining>=0)others.push(...(arrive?planner.before(from,via,half.departure-wait,transfer):planner.search(via,to,half.arrival+wait,transfer)));
     const best=others.map(other=>arrive?join(other,half,margin):join(half,other,margin)).filter(whole=>whole&&whole.changes<=most).sort((a,b)=>(arrive?b.departure-a.departure:a.arrival-b.arrival)||a.changes-b.changes)[0];
     if(best)found.set(best.id,best);
   }
@@ -243,7 +245,7 @@ export function instant(day,seconds){
 }
 // A journey as a calendar file. Lines have at most 75 bytes, as the format asks.
 export function calendar({id,day,departure,arrival},{title,place,notes,address=''},stamp=new Date()){
-  const utc=date=>date.toISOString().replace(/[-:]|\.\d+/g,''),clean=value=>value.replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,'\\n'),bytes=new TextEncoder();
+  const utc=date=>date.toISOString().replace(/[-:]|\.\d+/g,''),clean=value=>value.replace(/[\\;,]/g,'\\$&').replace(/\r\n?|\n/g,'\\n'),bytes=new TextEncoder();
   const fold=line=>{let result='',size=0;for(const letter of line){const n=bytes.encode(letter).length;if(size+n>74){result+='\r\n ';size=1;}result+=letter;size+=n;}return result;};
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RailView//RailView//FR','BEGIN:VEVENT','UID:'+clean(id.replace(/[^\w|~-]/g,''))+'@railview','DTSTAMP:'+utc(stamp),'DTSTART:'+utc(instant(day,departure)),'DTEND:'+utc(instant(day,arrival)),
     'SUMMARY:'+clean(title),'LOCATION:'+clean(place),'DESCRIPTION:'+clean(notes),...(address?['URL:'+address]:[]),'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
@@ -254,10 +256,10 @@ export const journeyMinutes=seconds=>Math.round(seconds/60);
 // The fastest arrives early without a long ride: arriving a minute later must save more than three on board.
 // So a shorter train an hour later never wins, and nobody leaves half an hour early to gain five minutes.
 // With a time to arrive by, all are in time: leaving late takes the place of arriving early.
-export function fastest(list,arriveBy=false){
+export function fastest(list,arriveBy=false,deadline=Infinity){
   let best=null,open=0;
   for(const {id,wait,e} of list){
-    if(e.problem||wait<0)continue;
+    if(e.problem||wait<0||arriveBy&&wait+e.arrival-e.departure>deadline)continue;
     open++;
     const ride=e.arrival-e.departure,cost=(arriveBy?-wait:wait+ride)+ride/3;
     if(!best||cost<best.cost)best={id,cost};
@@ -338,8 +340,9 @@ export function nextRun(rows,index,at,now,{days=14,first='',last='9999',live=new
       const calls=row[4];
       if(!runs(index.services,row[3],day))continue;
       const known=live.get(keyOf(day,row));
-      if((known?.calls??calls).at(known?.cancelled?1:-1)-offset<=now.seconds)continue;
-      for(let i=0;i<calls.length-3;i+=3)if(index.stations[calls[i]][0]===at)return {train:describe({day,offset,index},row),start:i,days:n};
+      const times=known?.calls??calls;
+      if(times.at(-1)-offset<=now.seconds)continue;
+      for(let i=0;i<calls.length-3;i+=3)if(index.stations[calls[i]][0]===at&&(!known?.cancelled||times[i+2]-offset>now.seconds))return {train:describe({day,offset,index},row),start:i,days:n};
     }
   }
   return null;

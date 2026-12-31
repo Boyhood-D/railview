@@ -86,3 +86,49 @@ test('unchanged stops need no measurement and edits measure only nearby rows',t=
   reflow(page,()=>beforeRows(list),true);
   assert.ok(reads>0&&reads<50);
 });
+
+test('a late 404 cannot evict files from a newer publication',async t=>{
+  const {loadFile,loadManifest,renewManifest}=await import('../web/data.js?publication');
+  let version=1,reads=0,finish;
+  const pending=new Promise(resolve=>{finish=resolve;});
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.endsWith('.json')){
+      reads++;
+      return Response.json({files:{network:'map.gz',part:version+'.gz'},editions:[]});
+    }
+    if(url.endsWith('1.gz'))return pending;
+    return new Response(gzipSync('{"ready":true}'));
+  });
+  await loadManifest();
+  const old=loadFile('part');
+  version=2;
+  assert.equal(await renewManifest(),true);
+  const current=await loadFile('part');
+  finish(new Response(null,{status:404}));
+  await assert.rejects(old,{status:404});
+  assert.equal(await loadFile('part'),current);
+  assert.equal(reads,2);
+});
+
+test('offline index links use the home copy and fast replies disarm the fallback',async()=>{
+  const {runInNewContext}=await import('node:vm'),{readFileSync}=await import('node:fs');
+  const home='https://example.org/map/',listeners={},timers=new Set(),reads=[];
+  let online=false;
+  runInNewContext(readFileSync(new URL('../web/sw.js',import.meta.url),'utf8'),{
+    URL,Response,self:{location:home+'sw.js',addEventListener(type,fn){listeners[type]=fn;}},
+    caches:{match(url){reads.push(url);return new Response('saved');}},
+    fetch:async()=>{if(!online)throw Error('offline');return new Response('fresh');},
+    setTimeout(fn){timers.add(fn);return fn;},clearTimeout(fn){timers.delete(fn);}
+  });
+  const navigate=async()=>{
+    let reply;
+    listeners.fetch({request:{method:'GET',mode:'navigate',url:home+'index.html?source=bookmark'},respondWith(value){reply=value;}});
+    return (await reply).text();
+  };
+  assert.equal(await navigate(),'saved');
+  assert.equal(timers.size,0);
+  online=true;
+  assert.equal(await navigate(),'fresh');
+  assert.equal(timers.size,0);
+  assert.deepEqual(reads,[home]);
+});

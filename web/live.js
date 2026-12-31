@@ -1,3 +1,4 @@
+import {limitedJSON} from './remote.js';
 import {keyOf} from './trains.js';
 
 // Live delays from transport.opendata.ch, a free service shared by many applications: one request at a
@@ -28,7 +29,7 @@ const load=value=>value===1||value===2||value===3?value:0;
 const track=value=>typeof value==='string'||typeof value==='number'?String(value).slice(0,8):'';
 export function matchBoard(entries,sessions,station){
   // Only the trains whose number is in the answer can match.
-  const rows=Array.isArray(entries)?entries:[],numbers=new Set(rows.flatMap(entry=>[Number(entry?.name),Number(entry?.number)])),scheduled=new Map(),result=[];
+  const rows=Array.isArray(entries)?entries.slice(0,320):[],numbers=new Set(rows.flatMap(entry=>[Number(entry?.name),Number(entry?.number)])),scheduled=new Map(),result=[];
   for(const {day,index,trips} of sessions){
     const ids=new Set(index.stations.flatMap((s,id)=>s[4]===station?[id]:[]));
     if(ids.size)for(const trip of trips)if(numbers.has(trip[2]))for(let i=0;i<trip[4].length;i+=3)
@@ -51,10 +52,10 @@ export function matchBoard(entries,sessions,station){
 export function matchTrip(trips,train){
   const {calls,index,day}=train,stops=[];
   for(let i=0;i<calls.length;i+=3)stops.push([index.stations[calls[i]][4],calls[i+1],calls[i+2]]);
-  for(const found of Array.isArray(trips)?trips:[]){
+  for(const found of Array.isArray(trips)?trips.slice(0,100):[]){
     const {passList,cancelled}=found??{};
     if(cancelled!==undefined&&typeof cancelled!=='boolean')continue;
-    const passes=(Array.isArray(passList)?passList:[]).filter(p=>p?.station&&typeof (p.departure??p.arrival)==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(p.departure??p.arrival)).map(p=>({number:Number(p.station.id),time:secondsOf(p.departure??p.arrival,day),delay:minutes(p.delay),platform:track(p.prognosis?.platform||p.platform)}));
+    const passes=(Array.isArray(passList)?passList.slice(0,512):[]).filter(p=>p?.station&&typeof (p.departure??p.arrival)==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(p.departure??p.arrival)).map(p=>({number:Number(p.station.id),time:secondsOf(p.departure??p.arrival,day),delay:minutes(p.delay),platform:track(p.prognosis?.platform||p.platform)}));
     const matched=stops.map(([number,arrival,departure])=>passes.find(p=>p.number===number&&(p.time===departure||p.time===arrival)));
     if(matched.filter(Boolean).length*2<=stops.length)continue;
     const delays=matched.map(p=>p?.delay??null),platforms={};
@@ -91,7 +92,7 @@ export function createLive({sessions,wanted,onChange}){
   async function ask(path){
     const response=await fetch(API+path,{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer'});
     if(!response.ok)throw Object.assign(Error('Live request failed'),{answered:true,wait:Math.min(3600,Number(response.headers.get('Retry-After'))||0)});
-    return response.json();
+    return limitedJSON(response,2<<20);
   }
   const fields=(...names)=>names.map(name=>'&fields[]='+name).join('');
   function store(entry){
@@ -137,7 +138,7 @@ export function createLive({sessions,wanted,onChange}){
     if(told)onChange();
   }
   function schedule(){clearTimeout(wait);if(!document.hidden)wait=setTimeout(step,Math.max(PAUSE,Math.min(60e3,next-Date.now())));}
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)step();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(wait);else step();});
   globalThis.addEventListener?.('online',()=>{if(silent){silent=false;failures=0;next=0;}step();});
   // The trains of the whole country, known at `time`, for `lasting` milliseconds. Platforms and crowding only come from the direct answers.
   function lay(entries,time,lasting){

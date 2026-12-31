@@ -42,6 +42,8 @@ const main=()=>left??view,shown=name=>[view,left].find(v=>v?.name===name),same=(
 // Where the reader was in each step of the history.
 const visits=[];
 // After a reload, the browser still knows the step the visitor was on.
+const erased=history.state?.erased===true;
+if(erased)history.replaceState(null,'',location.pathname);
 let kept=history.state?.name?history.state:null;
 
 const map=createMap({
@@ -64,18 +66,24 @@ const alerts=createAlerts({onChange:()=>refresh()});
 const nation=createNation({onChange:()=>{lay();refresh();}});
 function lay(){if(sessions.length&&nation.age()<LASTS)live.lay(matchNation(nation.data(),sessions),nation.data().time*1000,LASTS);}
 // A row drawn again under a finger would lose the tap: news waits until the finger is up.
-let pressing=false,waiting=false,postponed=0,later=0;
+const pressing=new Set();
+let waiting=false,postponed=0,later=0,releasing=0;
 function refresh(){
-  if(pressing){waiting=true;return;}
+  if(pressing.size||releasing){waiting=true;return;}
   // A zoom or a glide goes first, for a second and a half at most.
   if(map.busy()&&!(postponed&&performance.now()-postponed>1500)){postponed||=performance.now();clearTimeout(later);later=setTimeout(refresh,200);return;}
   clearTimeout(later);postponed=0;update();
 }
-addEventListener('pointerdown',({button})=>{if(!button)pressing=true;},{capture:true,passive:true});
+addEventListener('pointerdown',({button,pointerId})=>{if(!button)pressing.add(pointerId);},{capture:true,passive:true});
 // A context menu can keep the end of the press for itself.
-for(const type of ['pointerup','pointercancel','contextmenu'])addEventListener(type,()=>setTimeout(()=>{pressing=false;if(waiting){waiting=false;update();}}),{capture:true,passive:true});
+for(const type of ['pointerup','pointercancel','contextmenu'])addEventListener(type,({pointerId})=>{
+  if(type==='contextmenu')pressing.clear();else pressing.delete(pointerId);
+  // Keep the row intact until the click following pointerup.
+  clearTimeout(releasing);
+  releasing=setTimeout(()=>{releasing=0;if(!pressing.size&&waiting){waiting=false;refresh();}});
+},{capture:true,passive:true});
 // A mouse let go in another window never says so here.
-addEventListener('blur',()=>{pressing=false;if(waiting){waiting=false;refresh();}});
+addEventListener('blur',()=>{pressing.clear();if(waiting){waiting=false;refresh();}});
 const settings=window.railviewSettings;
 const pages=createPages({linkTo,settings,locate,rails:()=>network?.rails,problem:()=>problem,retry(){if(network){retryAt=0;tick();}else if(startTimer){clearTimeout(startTimer);start();}},rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,alerts,drawAlerts,sessions:()=>sessions,longSessions,place:name=>byName.get(name),editions:()=>editions,
   loadSessions,loadNumber,openRules(){
@@ -131,7 +139,7 @@ function open(target,{replace=false}={}){
   }
   const {name,key,station,at,pick,under}=target,from=(tapped??document.activeElement)?.closest('button'),row=from?.closest('li');
   noteTyped();
-  visits[depth]={name:view.name,trigger:inOptions(target)||inOptions(view)?from:null,scroll:$('scroller').scrollTop,stop:sheet.stop(),list:row?.parentElement,row:row?.rowKey,button:row?[...row.querySelectorAll('button')].indexOf(from):0};
+  visits[depth]={name:view.name,trigger:inOptions(target)||inOptions(view)||from===$('empty-station')?from:null,scroll:$('scroller').scrollTop,stop:sheet.stop(),list:row?.parentElement,row:row?.rowKey,button:row?[...row.querySelectorAll('button')].indexOf(from):0};
   // Closing the last one gives the focus back to its own row.
   if(next&&visits[depth-1]){const {list,row:key,button:place}=visits[depth];Object.assign(visits[depth-1],{list,row:key,button:place});}
   if(replace)history.replaceState({name,key,station,at,pick,under,tab,depth},'',hashOf(target));
@@ -204,6 +212,7 @@ function show(target,direction=1,words=''){
   syncClock();
   $('finder').hidden=!finding;
   $('search').placeholder=main().pick==='tile'?say('Choisir une gare'):main().pick==='from'?say('Gare de départ'):main().pick==='to'?say('Gare d’arrivée'):main().pick==='via'?say('Gare de passage'):main().pick==='home'?say('Gare de mon domicile'):main().pick==='work'?say('Gare de mon travail'):say('Une gare ou un train');
+  $('search').setAttribute('aria-label',main().pick?$('search').placeholder:say('Chercher une gare, une ligne ou une destination'));
   const reveal=typing&&$('leave-search').hidden;
   $('leave-search').hidden=!typing;
   if(reveal){
@@ -256,13 +265,14 @@ function show(target,direction=1,words=''){
     }
     if(direction>0&&['search','station','train','journey'].includes(target.name))enter(section.querySelectorAll('.rows>li,.stops>li,.legs>li'));
     // At once, not in the next frame: a phone only opens its keyboard during the tap.
-    if(backToField||(target.name==='search'&&target.pick)){backToField=false;$('search').focus({preventScroll:true});}
+    const returnToSearch=backToField&&target.name==='home';backToField=false;
+    if(returnToSearch||(target.name==='search'&&(target.pick||before.name==='favourites'))){$('search').focus({preventScroll:true});}
     else if(target.name==='plan'&&before.pick&&pages.tiles.active()){
       if(before.pick==='tile')$('tile-stations').querySelectorAll('.tile-slot > button:first-child,.tile-add')[before.at]?.focus();
       else $('tile-other').focus({preventScroll:true});
     }
     else if(target.name==='plan'&&['from','to','via'].includes(before.pick)){
-      const field=before.pick==='via'?'plan-step':'plan-'+before.pick+'-button';
+      const field=before.pick==='via'?($('plan-via-button').hidden?'plan-step':'plan-via-button'):'plan-'+before.pick+'-button';
       ($('plan-edit').hidden?$(field):$('plan-edit')).focus({preventScroll:true});
     }
     else{
@@ -311,7 +321,7 @@ async function recall(key,past=false){
   }catch{return say('Horaire indisponible. Réessayez avec une connexion.');}
 }
 function fromHash(){
-  const [kind,value='']=decodeURIComponentSafe(location.hash.slice(1)).split('=');
+  const [kind,value='']=decodeURIComponentSafe(location.hash.length<=8192?location.hash.slice(1):'').split('=');
   // The address becomes a real step of the history, so Back returns to it.
   const land=target=>{
     if(kept?.name===target.name){const {at,under}=kept;Object.assign(target,{at,under:under?.name==='journey'?{name:tab,steps:under.steps+1}:under});}
@@ -489,6 +499,8 @@ function drawResults(){
   fill($('found-trains'),found.slice(0,results),t=>t.key,trainRow);
   $('more').hidden=found.length<=results;
   $('nothing').hidden=stations.length+found.length>0;
+  // Announce the change once, without repeating the query after every letter.
+  text($('search-status'),query&&!$('nothing').hidden&&sessions.length&&!problem?say('Aucun résultat. Vérifiez l’orthographe.'):'');
   $('here').hidden=!main().pick||Boolean(query);
   // The name of a line, written in full, can also be the only one on the map.
   const word=query.replace(/\s/g,'').toUpperCase(),line=main().pick||!word?null:trains.find(t=>t.line.toUpperCase()===word)?.line;
@@ -503,7 +515,8 @@ function longSessions(now){
   let entry=longer.get(key);
   if(!entry||(entry.failed&&Date.now()-entry.failed>5000)){
     longer.clear();longer.set(key,entry={files:new Set()});
-    loadSessions(targets,entry.files).then(ready=>{entry.sessions=ready;},()=>{entry.failed=Date.now();}).finally(refresh);
+    const current=()=>longer.get(key)===entry;
+    loadSessions(targets,entry.files,current).then(ready=>{entry.sessions=ready;},()=>{entry.failed=Date.now();}).finally(()=>{if(current())refresh();});
   }
   for(const session of entry.sessions??[])session.offset=offsetOf(now.day,session.day);
   return {sessions:entry.sessions??sessions,loading:!entry.sessions&&!entry.failed};
@@ -913,7 +926,7 @@ function drawStatus(){
 let arriving=false;
 const soften=(id,change,onRows=false)=>arriving?change():reflow($(id),change,onRows);
 function update(recalculate=true){
-  if(!network){drawStatus();if(shown('plan'))pages.drawPlan(timeNow());return;}
+  if(!network){drawStatus();if(shown('search'))drawResults();if(shown('plan'))pages.drawPlan(timeNow());return;}
   const now=timeNow();nation.need();
   for(const session of sessions)session.offset=offsetOf(now.day,session.day);
   if(recalculate){
@@ -995,29 +1008,34 @@ async function loadNumber(year,bucket,number,line,used){
   return {index,rows:decodeTrips(part,(_,n)=>n===number).filter(trip=>line===null||trip[1]===line)};
 }
 // A page can stay open for days: from time to time it asks whether the timetable was published again.
-let checkedAt=Date.now();
+let networkPath,checkedAt=Date.now();
 async function refreshSessions(now){
   if(sessions.length||problem==='Aucun horaire pour cette date'){
     if(loading===null&&Date.now()-checkedAt>(sessions.length?3*3600e3:600e3)){
       checkedAt=Date.now();
-      if(await renewManifest()){sessionKey=null;navigator.serviceWorker?.controller?.postMessage('refresh');}
+      await renewManifest();
+      now=timeNow();
     }
   }
   const manifest=await loadManifest(),targets=targetsFor(now,manifest.editions);editions=manifest.editions;
   const key=targets.map(t=>t.day+':'+t.buckets).join('/');
-  if(key===loading)return false;
-  if(key===sessionKey)return true;
-  loading=key;
+  // A missing bucket can refresh the manifest before the periodic check.
+  if(networkPath!==manifest.files.network){location.reload();return false;}
+  if(loading?.key===key&&loading.manifest===manifest)return false;
+  if(key===sessionKey&&published===manifest){loading=null;return true;}
+  const request=loading={key,manifest};
   try{
-    const used=new Set(['network']),ready=await loadSessions(targets,used),ranked=rankStations(ready,border);
+    const used=new Set(['network']),ready=await loadSessions(targets,used,()=>loading===request);
+    if(loading!==request)return false;
+    const ranked=rankStations(ready,border);
     // The page breathes between two long pieces of work.
     await new Promise(done=>setTimeout(done));
-    if(loading!==key)return false;
+    if(loading!==request)return false;
     const current=await loadManifest();
-    if(current!==manifest)return false;
+    if(loading!==request||current!==manifest)return false;
     if(published&&published!==current){
       // The site was published again: old numbers mean nothing in the new files.
-      if(published.files.network!==current.files.network){location.reload();return false;}
+      navigator.serviceWorker?.controller?.postMessage('refresh');
       live.forget();pages.forget();longer.clear();lastTrain=null;
     }
     published=current;
@@ -1033,7 +1051,10 @@ async function refreshSessions(now){
       return 'drawn';
     }
     return true;
-  }finally{if(loading===key)loading=null;}
+  }catch(error){
+    if(loading!==request)return false;
+    throw error;
+  }finally{if(loading===request)loading=null;}
 }
 let retries=0,retryAt=0;
 async function tick(){
@@ -1061,6 +1082,7 @@ async function openPage(ready){
   // Leaving starts before the opening ends: hidden in between, even for an instant, its name would play again.
   if(!late)intro.classList.add('leaving');
   document.documentElement.classList.remove('opening');
+  if(erased&&view.name==='home'&&document.activeElement===document.body)document.querySelector('[data-tab="home"]').focus({preventScroll:true});
   // What waited behind the opening: the number that counts up, and the focus of a shared link.
   if(view.name==='home'&&sessions.length)drawHome();
   else if(['station','train'].includes(view.name))$(view.name).querySelector('h2').focus({preventScroll:true});
@@ -1082,7 +1104,8 @@ async function start(){
   if(typeof DecompressionStream==='undefined'){problem='Mettez à jour votre navigateur';drawStatus();openPage();return;}
   let decoded;
   try{
-    drawStatus();loadManifest().then(({editions})=>{
+    drawStatus();loadManifest().then(({editions,files})=>{
+      networkPath=files.network;
       // The timetable downloads while the map is being decoded.
       for(const {year,buckets} of targetsFor(timeNow(),editions))for(const name of ['index-'+year,'paths-'+year,...buckets.map(b=>'trips-'+year+'-'+b)])loadFile(name).catch(()=>{});
     }).catch(()=>{});
@@ -1247,8 +1270,8 @@ field.addEventListener('touchend',event=>{
   seek();
 },{passive:false});
 $('search').addEventListener('input',()=>{results=50;seek();$('scroller').scrollTop=0;soften('results',drawResults);});
-$('search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(!$('search').value.trim())return;$('results').querySelector('.rows button')?.click();if(view.name!=='plan'&&!view.pick)$('search').blur();}});
-$('leave-search').addEventListener('click',()=>{$('search').blur();leave();});
+$('search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(!$('search').value.trim()){seek();return;}$('results').querySelector('.rows button')?.click();}});
+$('leave-search').addEventListener('click',event=>{backToField=!event.detail&&!main().pick;$('search').blur();leave();});
 $('toward').addEventListener('focus',()=>{if(!['side','full'].includes(sheet.stop()))sheet.set('full');});
 $('toward').addEventListener('input',()=>{board.toward=$('toward').value.trim();board.size=40;soften('station',()=>drawStation(timeNow()));});
 $('toward').addEventListener('keydown',event=>{if(event.key==='Enter')$('toward').blur();});
@@ -1300,7 +1323,7 @@ for(const b of document.querySelectorAll('[data-language]'))b.addEventListener('
   window.railviewTheme.transition(()=>speak(settings.get('lang')));
 });
 for(const end of ['home','work'])$('commute-'+end+'-button').addEventListener('click',()=>open({name:'search',pick:end}));
-$('commute-forget').addEventListener('click',()=>{pages.forgetCommute();drawOptions();$('commute-home-button').focus({preventScroll:true});});
+$('commute-forget').addEventListener('click',()=>{pages.forgetCommute();drawOptions();$('commute-home-button').focus();});
 for(const b of document.querySelectorAll('[data-switch]'))b.addEventListener('click',()=>{settings.set(b.dataset.switch,settings.get(b.dataset.switch)==='on'?'off':'on');drawOptions();releaseBell();keepAwake();});
 const move=value=>{settings.set('motion',value);reflow($('home'),()=>{$('motion-offer').hidden=true;});drawOptions();};
 $('reduce').addEventListener('click',()=>move(calm.matches?'full':'reduced'));
@@ -1318,7 +1341,7 @@ function recallSettings(){
   if(settings.language()!==language())speak(settings.language());
   keepAwake();
 }
-addEventListener('storage',({key,newValue})=>{if(key==='railview-erased'&&newValue)location.reload();
+addEventListener('storage',({key,newValue})=>{if(key==='railview-erased'&&newValue==='1')reloadErased();
   // What another tab keeps or removes counts here too, so that neither tab undoes the other.
   else if(key==='railview-visited'||key==='railview-board'){
     if(key==='railview-board')temporaryBoard=undefined;
@@ -1332,10 +1355,11 @@ addEventListener('storage',({key,newValue})=>{if(key==='railview-erased'&&newVal
   }
 });
 addEventListener('pageshow',({persisted})=>{if(persisted){recallSettings();pages.reload();drawOptions();refresh();}});
+function reloadErased(){history.replaceState({erased:true},'',location.pathname);location.reload();}
 $('erase').addEventListener('click',()=>{
   if(!erasing){text($('erase'),say('Confirmer l’effacement'));erasing=setTimeout(()=>{erasing=0;text($('erase'),say('Effacer mes données'));},5000);return;}
   try{for(const key of Object.keys(localStorage))if(key.startsWith('railview-'))localStorage.removeItem(key);localStorage.setItem('railview-erased','1');localStorage.removeItem('railview-erased');}catch{}
-  history.replaceState(null,'',location.pathname);location.reload();
+  reloadErased();
 });
 addEventListener('themechange',()=>{applyColors();drawOptions();});
 for(const [id,factor] of [['zoom-in',1.6],['zoom-out',1/1.6],['option-zoom-in',1.6],['option-zoom-out',1/1.6]])$(id).addEventListener('click',()=>map.zoomBy(factor));
@@ -1369,7 +1393,7 @@ addEventListener('keydown',event=>{
   if(event.key==='Escape'&&event.target===$('toward')&&$('toward').value)return;
   if(document.querySelector('dialog[open]'))return;
   if(event.key==='Escape'&&view.name!=='home'){event.preventDefault();backToField=view.name==='search'&&!view.pick;back();}
-  else if(event.key==='/'&&!opening()&&!/input/i.test(document.activeElement.tagName)){event.preventDefault();open({name:'search'});$('search').focus({preventScroll:true});}
+  else if(event.key==='/'&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&!opening()&&!/^(input|select|textarea)$/i.test(document.activeElement.tagName)){event.preventDefault();seek();$('search').focus({preventScroll:true});}
 });
 
 if(restOf()>222)sheet.set('peek',{instant:true,height:restOf()});

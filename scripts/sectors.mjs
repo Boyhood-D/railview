@@ -98,6 +98,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     await new Promise(done=>setTimeout(done,Math.max(0,next-Date.now())));
   }
   console.log(found+' trains of '+list.length+', '+failed+' without an answer');
-  if(found*4<list.length)throw Error('Too few trains');
+  if(!found||found*4<list.length)throw Error('Too few trains');
   split(result.file).forEach((file,part)=>writeFileSync(folder+'/'+part+'.json',JSON.stringify(file)));
 }

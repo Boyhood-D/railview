@@ -41,7 +41,8 @@ export async function readTable(zip,name,columns,visit,{required=true,skip}={}){
   if(!stream){if(required)throw Error('Missing file: '+name);return;}
   let picks,pending='';
   for await(const lines of chunksOfLines(stream))for(let line of lines){
-    if(picks&&!pending&&skip?.(line))continue;
+    // The fast trip filter reads only the first CSV field.
+    if(picks?.[0]===0&&!pending&&skip?.(line))continue;
     if(pending){line=pending+'\n'+line;pending='';}
     if(line.endsWith('\r'))line=line.slice(0,-1);
     if(!line)continue;
@@ -93,6 +94,7 @@ export async function readRail(path){
     if(trip&&station&&arrival&&departure)trip.calls.push([Number(order),station,seconds(arrival),seconds(departure)]);
   },{skip(line){
     const end=line.indexOf(',');
+    if(line[0]==='"'&&(line[end-1]!=='"'||line.slice(1,end-1).includes('"')))return false;
     if(line[0]!=='"'||line[end-1]!=='"')return !trips.has(line.slice(0,end));
     if(line.length>end&&lastKey!==undefined&&line.startsWith(lastKey))return !lastKeep;
     lastKey=line.slice(0,end+1);lastKeep=trips.has(line.slice(1,end-1));

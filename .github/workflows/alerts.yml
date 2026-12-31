@@ -34,7 +34,7 @@ jobs:
           for name in alerts delays; do
             node "scripts/$name.mjs" "$RUNNER_TEMP/live/$name.json" || {
               echo "::warning::$name could not be read"
-              curl -sSfL --max-time 30 -o "$RUNNER_TEMP/live/$name.json" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/live/$name.json" || rm -f "$RUNNER_TEMP/live/$name.json"
+              curl -sSfL --max-time 30 -o "$RUNNER_TEMP/live/$name.json" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/live/$name.json" || exit 1
             }
           done
       - name: Replace the files of the branch "live"

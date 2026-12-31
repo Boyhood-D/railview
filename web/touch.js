@@ -115,7 +115,7 @@ export function createTiles(app,lists,go){
   }
   const resize=new ResizeObserver(queue);
   addEventListener('themechange',queue);
-  addEventListener('resize',queue);
+  addEventListener('resize',()=>{if(drag){stroke=true;cancel();}queue();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();else queue();});
 
   function mark(start=selection?.tile,end=null){
@@ -215,7 +215,7 @@ export function createTiles(app,lists,go){
       return;
     }
     if(to&&from.name!==to.name){
-      go(from.name,to.name,via);$('scroller').scrollTop=0;$('plan-from-button').focus({preventScroll:true});
+      go(from.name,to.name,via);$('scroller').scrollTop=0;$('plan-edit').focus({preventScroll:true});
     }else{
       selection=from;mark();draw();
       if(to)app.toast(say('Cette gare est déjà dans le trajet.'));
@@ -339,7 +339,7 @@ export function createTiles(app,lists,go){
     replace,reload(){cancel();saved=read();},
     active:()=>active,schedule:()=>mode(false),restore:()=>mode(preferred()),draw,
     escape(){
-      if(editing){mode(true);if(visible){draw();edit.focus();}return visible;}
+      if(editing&&visible){mode(true);draw();edit.focus();return true;}
       if(drag){cancel();return true;}
       if(visible&&active&&selection){mode(true);draw();return true;}
       return false;
