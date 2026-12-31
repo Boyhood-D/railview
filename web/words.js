@@ -1,6 +1,8 @@
 // Every text of the page: French, German as written in Switzerland, Italian, English. The French one is the key.
 // {0}, {1}… stand for names and numbers; {de 0} is "de" joined to a French name.
 export const words=[
+  ['La copie hors ligne n’a pas pu être mise à jour.','Die Offline-Kopie konnte nicht aktualisiert werden.','Non è stato possibile aggiornare la copia offline.','The offline copy could not be updated.'],
+  ['Impossible d’enregistrer les modifications.','Änderungen konnten nicht gespeichert werden.','Impossibile salvare le modifiche.','Could not save changes.'],
   ['Le plus rapide','Am schnellsten','Il più veloce','Fastest'],
   ['Ouvrir la gare de {0}','Bahnhof {0} öffnen','Apri la stazione di {0}','Open {0} station'],
   ['via {0}','via {0}','via {0}','via {0}'],
@@ -438,6 +440,7 @@ export const words=[
   ['À propos','Über RailView','Informazioni','About'],
   ['Non défini','Nicht festgelegt','Non impostato','Not set'],
   ['Standard','Standard','Standard','Standard'],
+  ['bêta','Beta','beta','beta'],
   ['Son activé','Ton an','Audio attivo','Sound on'],
   ['Son coupé','Ton aus','Audio disattivato','Sound off'],
   ['Sur cet appareil','Auf diesem Gerät','Su questo dispositivo','On this device'],
@@ -463,7 +466,7 @@ export const words=[
   ['Prêt à fonctionner sans connexion sur cet appareil. Les retards et les images satellite demandent du réseau.','Auf diesem Gerät offline bereit. Verspätungen und Satellitenbilder brauchen eine Verbindung.','Pronto a funzionare senza connessione su questo dispositivo. I ritardi e le immagini satellitari richiedono la rete.','Ready to work offline on this device. Delays and satellite images need an internet connection.'],
   ['Effacer mes données','Meine Daten löschen','Cancella i miei dati','Delete my data'],
   ['Confirmer l’effacement','Löschen bestätigen','Conferma la cancellazione','Confirm deletion'],
-  ['Retire de cet appareil les favoris, les trajets récents et les réglages.','Entfernt Favoriten, letzte Suchen und Einstellungen von diesem Gerät.','Rimuove da questo dispositivo i preferiti, i viaggi recenti e le impostazioni.','Removes favourites, recent journeys and settings from this device.'],
+  ['Retire de cet appareil les favoris, les trajets récents et les réglages. L’historique du navigateur est conservé.','Entfernt Favoriten, letzte Suchen und Einstellungen von diesem Gerät. Der Browserverlauf bleibt erhalten.','Rimuove da questo dispositivo i preferiti, i viaggi recenti e le impostazioni. La cronologia del browser viene conservata.','Removes favourites, recent journeys and settings from this device. Browser history is kept.'],
   // Usual trains and companies, when their name is not the same everywhere
   ['CFF','SBB','FFS','SBB'],
   ['Chemins de fer du Jura','Chemins de fer du Jura','Ferrovie del Giura','Chemins de fer du Jura'],

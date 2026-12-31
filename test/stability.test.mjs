@@ -117,8 +117,8 @@ test('offline index links use the home copy and fast replies disarm the fallback
   runInNewContext(readFileSync(new URL('../web/sw.js',import.meta.url),'utf8'),{
     URL,Response,self:{location:home+'sw.js',addEventListener(type,fn){listeners[type]=fn;}},
     caches:{match(url){reads.push(url);return new Response('saved');}},
-    fetch:async()=>{if(!online)throw Error('offline');return new Response('fresh');},
-    setTimeout(fn){timers.add(fn);return fn;},clearTimeout(fn){timers.delete(fn);}
+    fetch:async()=>{if(online==='slow')return new Promise(()=>{});if(!online)throw Error('offline');return new Response('fresh');},
+    setTimeout(fn,ms){assert.equal(ms,3500);timers.add(fn);return fn;},clearTimeout(fn){timers.delete(fn);}
   });
   const navigate=async()=>{
     let reply;
@@ -131,4 +131,37 @@ test('offline index links use the home copy and fast replies disarm the fallback
   assert.equal(await navigate(),'fresh');
   assert.equal(timers.size,0);
   assert.deepEqual(reads,[home]);
+  function get(path,cache){
+    let reply;
+    listeners.fetch({request:{method:'GET',url:home+path,cache},respondWith(value){reply=value;}});
+    return reply;
+  }
+  const css=()=>get('app.css?v=abcd','reload');
+  assert.equal(await (await css()).text(),'fresh');
+  online=false;
+  assert.equal(await (await css()).text(),'saved');
+  assert.equal(await (await get('data/manifest.json','no-cache')).text(),'saved');
+  assert.equal(get('data/manifest.json','no-store'),undefined);
+  let result;
+  await new Promise((resolve,reject)=>listeners.message({data:'refresh',source:{postMessage(data){result=data;}},waitUntil(task){task.then(resolve,reject);}}));
+  assert.equal(result.ready,false);
+  online='slow';
+  const pending=css();
+  for(const fire of timers)fire();
+  assert.equal(await (await pending).text(),'saved');
+  assert.equal(timers.size,0);
+});
+
+test('an offline renewal keeps the manifest already on screen',async t=>{
+  const {loadManifest,renewManifest}=await import('../web/data.js?offline');
+  const modes=[];
+  t.mock.method(globalThis,'fetch',async (url,{cache})=>{
+    modes.push(cache);
+    if(cache==='no-store')throw Error('offline');
+    return Response.json({files:{network:modes.length===1?'new.gz':'old.gz'},editions:[]});
+  });
+  const current=await loadManifest();
+  assert.equal(await renewManifest(),false);
+  assert.equal(await loadManifest(),current);
+  assert.deepEqual(modes,['no-cache','no-store']);
 });

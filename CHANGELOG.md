@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.32.2
+
+- **Offline**: the page always finds its complete copy, never goes back to an older timetable while it is open, and says so when the copy could not be made.
+- **Privacy**: after erasing the data, the back button no longer brings back a station that was looked at. When the device refuses to save, the page says it instead of confirming.
+- **Animations**: the notice before getting off arrives and leaves without a bounce, pressed rows let go softly, and "Reduce motion" now also covers switches and arrows.
+- **Lighter**: the guide no longer wakes up while the page is visible. The settings show that RailView is in beta.
+
 ## 0.32.1
 
 - **Journeys**: searches with a stop on the way and one change find every direct train after it, a cancelled train stays visible in the favourites, a late journey that misses the chosen arrival time is no longer marked as the fastest, and durations are right on the nights the clocks change.
