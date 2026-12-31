@@ -3,10 +3,18 @@
 const NAME='railview',HOME=new URL('./',self.location).href,MANIFEST=HOME+'data/manifest.json';
 const inside=url=>url.startsWith(HOME);
 
+const wantedBy=(html,files)=>[...html.matchAll(/(?:href|src)="([^":#]+)"/g)].map(match=>new URL(match[1],HOME).href).concat(Object.values(files).map(name=>new URL('data/'+name,HOME).href),HOME+'icons/icon-192.png').filter(inside);
+// Without a connection nothing can be copied, but the copy already there may be complete.
+async function whole(){
+  try{
+    const cache=await caches.open(NAME),[page,manifest]=await Promise.all([cache.match(HOME),cache.match(MANIFEST)]),{files}=await manifest.json();
+    return (await Promise.all(wantedBy(await page.text(),files).map(url=>cache.match(url)))).every(Boolean);
+  }catch{return false;}
+}
 async function refresh(){
   const get=async url=>{const response=await fetch(url,{cache:'no-cache',redirect:'error'});if(!response.ok)throw Error('Not available: '+url);return response;};
   const [page,manifest]=await Promise.all([get(HOME),get(MANIFEST)]),html=await page.clone().text(),{files}=await manifest.clone().json();
-  const wanted=[...html.matchAll(/(?:href|src)="([^":#]+)"/g)].map(match=>new URL(match[1],HOME).href).concat(Object.values(files).map(name=>new URL('data/'+name,HOME).href),HOME+'icons/icon-192.png').filter(inside);
+  const wanted=wantedBy(html,files);
   const cache=await caches.open(NAME),kept=new Set([HOME,MANIFEST,...wanted]);
   // Files with a version or a fingerprint in their name never change, the others are read again.
   await Promise.all([...kept].filter(url=>url!==HOME&&url!==MANIFEST).map(async url=>{if(!fixed(url)||!await cache.match(url))await cache.put(url,await get(url));}));
@@ -31,7 +39,7 @@ self.addEventListener('install',event=>{self.skipWaiting();event.waitUntil(once(
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('message',event=>{
   if(event.data!=='refresh')return;
-  event.waitUntil(once().then(()=>true,async()=>Boolean(await stored(HOME))).then(ready=>event.source?.postMessage({ready})));
+  event.waitUntil(once().then(()=>true,whole).then(ready=>event.source?.postMessage({ready})));
 });
 self.addEventListener('fetch',event=>{
   const {request}=event,url=request.url.split('#')[0];
@@ -40,8 +48,10 @@ self.addEventListener('fetch',event=>{
     const page=url.split('?')[0];
     if(page===HOME||page===HOME+'index.html')event.respondWith(fresh(request,HOME));
   }
+  // A running page already has a manifest, possibly newer than our copy.
+  else if(url===MANIFEST&&request.cache==='no-store')return;
   else if(fixed(url)){
-    if(request.cache!=='reload')event.respondWith(stored(url).then(copy=>copy??fetch(request)));
+    event.respondWith(request.cache==='reload'?fresh(request,url):stored(url).then(copy=>copy??fetch(request)));
   }
   else event.respondWith(fresh(request,url));
 });

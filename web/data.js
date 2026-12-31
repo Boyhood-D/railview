@@ -10,7 +10,7 @@ async function request(path,cacheMode){
   return response;
 }
 async function readManifest(){
-  const value=await (await request('manifest.json','no-cache')).json();
+  const value=await (await request('manifest.json',manifest?'no-store':'no-cache')).json();
   const {files,editions}=value??{};
   if(typeof files?.network!=='string'||!files.network.trim()||!Array.isArray(editions)||
     !editions.every(e=>e?.year&&typeof e.first==='string'&&typeof e.last==='string'&&Array.isArray(e.buckets)))throw Error('Invalid manifest');

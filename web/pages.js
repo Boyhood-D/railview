@@ -213,15 +213,21 @@ export function createPages(app){
   const tiles=createTiles(app,()=>({commute,stations,recent,routes,names}),(from,to,via)=>{
     route.mode='now';route.moment=null;setRoute(from,to,via);app.routeChanged();
   });
+  function saveJourney(key,next){
+    if(!store(key,next)){app.toast(say('Impossible d’enregistrer les modifications.'));return false;}
+    if(key==='recent')recent=next;else Object.assign(commute,next);
+    return true;
+  }
   function setRoute(from,to,via=''){
     if(from&&to)tiles.schedule();
     editingPlan=false;query='';extra=[];route.from=from;route.to=to;route.via=via===from||via===to?'':via;wanted=5;if(route.mode==='last')route.mode='now';
+    // Kept without a word: a full device must not interrupt a search.
     if(from&&to){loadRecent();recent=unique([{from,to},...recent],routeKey).slice(0,4);store('recent',recent);}
   }
   function choose(end,name){
     if(end in commute){
       // The same station at both ends would be no journey: the other one is asked for again.
-      loadCommute();const other=end==='home'?'work':'home';commute[end]=name;if(commute[other]===name)commute[other]='';store('commute',commute);return;
+      loadCommute();const other=end==='home'?'work':'home';saveJourney('commute',{[end]:name,[other]:commute[other]===name?'':commute[other]});return;
     }
     if(end==='via'){if([route.from,route.to].includes(name))app.toast(say('Cette gare est déjà dans le trajet.'));else setRoute(route.from,route.to,name);return;}
     const other=end==='from'?'to':'from';
@@ -573,9 +579,9 @@ export function createPages(app){
   });
   $('plan-keep').addEventListener('click',()=>{celebrate($('plan-keep'),toggleRoute(route));app.refresh();});
   $('forget').addEventListener('click',()=>{
-    const gone=recent;recent=[];store('recent',recent);app.refresh();
+    const gone=recent;if(!saveJourney('recent',[]))return;app.refresh();
     ($('plan-edit').hidden?$('plan-from-button'):$('plan-edit')).focus();
-    app.toast(say('Trajets récents effacés.'),()=>{recent=unique([...recent,...gone],routeKey).slice(0,4);store('recent',recent);app.refresh();});
+    app.toast(say('Trajets récents effacés.'),()=>{if(saveJourney('recent',unique([...recent,...gone],routeKey).slice(0,4)))app.refresh();});
   });
   $('plan-rules').addEventListener('click',app.openRules);
   $('previous').addEventListener('click',()=>{
@@ -651,7 +657,7 @@ export function createPages(app){
     journey:id=>journeys.get(id),keepJourney:remember,expected:journey=>expect(journey,app.live()),train:key=>trains.get(key),keepTrain:train=>{trains.set(train.key,train);},
     drawPlan,drawJourney,drawFavourites,mark,
     drawCommute,daily,commute:()=>commute,
-    forgetCommute(){commute.home=commute.work='';store('commute',commute);},
+    forgetCommute(){return saveJourney('commute',{home:'',work:''});},
     // Where a guided journey stands, with what is known live.
     progress(journey,now){
       const e=expect(journey,app.live()),seconds=now.seconds+offsetOf(now.day,journey.day);

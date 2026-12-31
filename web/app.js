@@ -42,7 +42,13 @@ const main=()=>left??view,shown=name=>[view,left].find(v=>v?.name===name),same=(
 // Where the reader was in each step of the history.
 const visits=[];
 // After a reload, the browser still knows the step the visitor was on.
-const erased=history.state?.erased===true;
+// Back can cross several reloads and erasures in the same tab.
+function currentGeneration(){
+  try{return sessionStorage.getItem('railview-generation')??history.state?.generation;}catch{return history.state?.generation;}
+}
+let generation=currentGeneration();
+const stale=state=>state&&state.generation!==generation;
+const erased=history.state?.erased===true||!!stale(history.state);
 if(erased)history.replaceState(null,'',location.pathname);
 let kept=history.state?.name?history.state:null;
 
@@ -142,8 +148,8 @@ function open(target,{replace=false}={}){
   visits[depth]={name:view.name,trigger:inOptions(target)||inOptions(view)||from===$('empty-station')?from:null,scroll:$('scroller').scrollTop,stop:sheet.stop(),list:row?.parentElement,row:row?.rowKey,button:row?[...row.querySelectorAll('button')].indexOf(from):0};
   // Closing the last one gives the focus back to its own row.
   if(next&&visits[depth-1]){const {list,row:key,button:place}=visits[depth];Object.assign(visits[depth-1],{list,row:key,button:place});}
-  if(replace)history.replaceState({name,key,station,at,pick,under,tab,depth},'',hashOf(target));
-  else history.pushState({name,key,station,at,pick,under,tab,depth:++depth},'',hashOf(target));
+  if(replace)history.replaceState({generation,name,key,station,at,pick,under,tab,depth},'',hashOf(target));
+  else history.pushState({generation,name,key,station,at,pick,under,tab,depth:++depth},'',hashOf(target));
   show(target);
 }
 // The first panel closes with what is open beside it.
@@ -155,9 +161,10 @@ function leave({currentTarget}={}){
   const steps=left&&(!currentTarget||$('panel').contains(currentTarget))?left.steps+1:1;
   if(steps>1&&depth>=steps)step(-steps);else if(steps>1)open({name:tab});else back();
 }
-function back(){if(depth>0)step(-1);else{history.replaceState({name:'home',depth:0},'',hashOf({name:'home'}));show({name:'home'},-1);}}
+function back(){if(depth>0)step(-1);else{history.replaceState({generation,name:'home',depth:0},'',hashOf({name:'home'}));show({name:'home'},-1);}}
 addEventListener('popstate',event=>{
   going=0;
+  if(stale(event.state)){depth=0;tab='home';back();return;}
   const target=event.state??{name:'home',depth:0},from=depth;
   noteTyped();depth=target.depth??0;tab=target.tab??tab;
   if(!event.state){fromHash();return;}
@@ -326,7 +333,7 @@ function fromHash(){
   const land=target=>{
     if(kept?.name===target.name){const {at,under}=kept;Object.assign(target,{at,under:under?.name==='journey'?{name:tab,steps:under.steps+1}:under});}
     kept=null;
-    const {name,key,station,at:from,under}=target;history.replaceState({name,key,station,at:from,under,tab,depth},'',hashOf(target));show(target);
+    const {name,key,station,at:from,under}=target;history.replaceState({generation,name,key,station,at:from,under,tab,depth},'',hashOf(target));show(target);
   };
   if(kind==='options')land({name:'options'});
   else if(kind==='gare'&&byName.has(value))land({name:'station',station:value});
@@ -343,7 +350,7 @@ function fromHash(){
       // The visitor may have gone elsewhere in the meantime.
       if(location.hash!==address||view.name!=='home')return;
       if(!problem){land({name:'train',key:value});return;}
-      history.replaceState({name:'home',depth:0},'',hashOf({name:'home'}));toast(problem);
+      history.replaceState({generation,name:'home',depth:0},'',hashOf({name:'home'}));toast(problem);
     });
   }else if(kind==='arrivee'){
     const address=location.hash,legs=readArrival(value);show({name:'home'});
@@ -352,9 +359,9 @@ function fromHash(){
       if(location.hash!==address||view.name!=='home')return;
       const journey=legs&&!problems.some(Boolean)?compose(legs,legs.map(({key})=>findTrip(key)),timeNow().day):null;
       if(journey){pages.keepJourney(journey);land({name:'meet',key:journey.id});return;}
-      history.replaceState({name:'home',depth:0},'',hashOf({name:'home'}));toast(problems.find(Boolean)||say('Cette arrivée est introuvable.'));
+      history.replaceState({generation,name:'home',depth:0},'',hashOf({name:'home'}));toast(problems.find(Boolean)||say('Cette arrivée est introuvable.'));
     });
-  }else if(kind==='gare'){toast(say('Cette gare est introuvable.'));history.replaceState({name:'home',depth:0},'',hashOf({name:'home'}));show({name:'home'});}
+  }else if(kind==='gare'){toast(say('Cette gare est introuvable.'));history.replaceState({generation,name:'home',depth:0},'',hashOf({name:'home'}));show({name:'home'});}
   else show({name:'home'});
 }
 function decodeURIComponentSafe(value){try{return decodeURIComponent(value);}catch{return '';}}
@@ -748,12 +755,16 @@ function releaseBell(){
     bell.close().catch(()=>{});bell=null;
   }
 }
-function stopGuide(){guide=null;clearInterval(watch);$('alight').classList.remove('on');$('alight').inert=true;releaseBell();keepAwake();}
+function syncWatch(){
+  clearInterval(watch);
+  if(guide&&document.hidden)watch=setInterval(drawGuide,15000);
+}
+function stopGuide(){guide=null;syncWatch();$('alight').classList.remove('on');$('alight').inert=true;releaseBell();keepAwake();}
 function startGuide(journey){
   guide={journey,told:'',closed:'',problem:''};
   if(settings.get('chime')==='on')enableBell();
   // A hidden tab does no other work, but this one message still counts.
-  clearInterval(watch);watch=setInterval(()=>{if(document.hidden)drawGuide();},15000);
+  syncWatch();
   keepAwake();
 }
 function drawGuide(){
@@ -902,7 +913,7 @@ async function keepAwake(){
     awake=lock;lock.addEventListener('release',()=>{if(awake===lock)awake=null;});
   }catch{if(awake===mine)awake=null;}
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)park();keepAwake();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)park();syncWatch();keepAwake();});
 function drawFollow(){
   keepAwake();
   text($('follow'),followed?say('Arrêter le suivi'):say('Suivre le train'));$('follow').setAttribute('aria-pressed',followed);
@@ -1120,12 +1131,16 @@ async function start(){
   keepOffline();
 }
 // The whole site is copied to the device once the page is open, and again after each publication.
-let offlineReady=false;
-const drawOffline=()=>{if(offlineReady)text($('offline'),say('Prêt à fonctionner sans connexion sur cet appareil. Les retards et les images satellite demandent du réseau.'));};
+let offlineReady;
+function drawOffline(){
+  const message=offlineReady===false?say('La copie hors ligne n’a pas pu être mise à jour.'):
+    offlineReady?say('Prêt à fonctionner sans connexion sur cet appareil. Les retards et les images satellite demandent du réseau.'):say('Après une première visite avec connexion, RailView garde la carte et les horaires sur cet appareil.');
+  text($('offline'),message);
+}
 async function keepOffline(){
   if(!navigator.serviceWorker||!location.protocol.startsWith('http'))return;
   try{
-    navigator.serviceWorker.addEventListener('message',({data})=>{if(data?.ready){offlineReady=true;drawOffline();}});
+    navigator.serviceWorker.addEventListener('message',({data})=>{if(typeof data?.ready==='boolean'){offlineReady=data.ready;drawOffline();}});
     await navigator.serviceWorker.register(drawing.createScriptURL('sw.js'),{updateViaCache:'none'});
     (await navigator.serviceWorker.ready).active.postMessage('refresh');
   }catch{}
@@ -1221,11 +1236,13 @@ function drawPreferences(){
 // Keep the release marker intact in index.html and reuse the localized time node.
 const version=document.querySelector('.version'),versionLabel=make('span');
 version.className='group preference version';
-version.replaceChildren(versionLabel,make('small','',[version.firstChild.data.replace(/^RailView /,''),version.querySelector('time')]));
+// The word is apart: it changes with the language.
+const versionStage=make('span');
+version.replaceChildren(versionLabel,make('small','',[version.firstChild.data.match(/\d+\.\d+\.\d+/)[0]+' ',versionStage,', ',version.querySelector('time')]));
 function drawOptions(){
   text($('credits'),ground==='satellite'?say('Images © swisstopo, voies OFT'):say('© swisstopo, voies OFT, horaires opentransportdata.swiss'));
   if(!inOptions(view))return;
-  text(versionLabel,say('Version'));
+  text(versionLabel,say('Version'));text(versionStage,say('bêta'));
   if(['options-commute','options-alerts'].includes(view.name))drawPreferences();
   const {home,work}=pages.commute();text($('commute-home'),home||say('Choisir une gare'));text($('commute-work'),work||say('Choisir une gare'));
   $('commute-forget').hidden=!home&&!work;$('daily-options').hidden=!home||!work;
@@ -1241,7 +1258,7 @@ function drawOptions(){
     text($('value-commute'),home&&work?home+' – '+work:say('Non défini'));
     text($('value-journeys'),journeyLimits(settings.get('margin'),settings.get('changes')));
     text($('value-alerts'),settings.get('chime')==='on'||settings.get('platformSound')==='on'?say('Son activé'):say('Son coupé'));
-    text($('value-about'),version.textContent.match(/\d+\.\d+\.\d+/)[0]);
+    text($('value-about'),version.textContent.match(/\d+\.\d+\.\d+/)[0]+' '+say('bêta'));
   }
   $('reduce').setAttribute('aria-checked',calm.matches);
   placeThumbs();
@@ -1323,7 +1340,7 @@ for(const b of document.querySelectorAll('[data-language]'))b.addEventListener('
   window.railviewTheme.transition(()=>speak(settings.get('lang')));
 });
 for(const end of ['home','work'])$('commute-'+end+'-button').addEventListener('click',()=>open({name:'search',pick:end}));
-$('commute-forget').addEventListener('click',()=>{pages.forgetCommute();drawOptions();$('commute-home-button').focus();});
+$('commute-forget').addEventListener('click',()=>{if(!pages.forgetCommute())return;drawOptions();$('commute-home-button').focus();});
 for(const b of document.querySelectorAll('[data-switch]'))b.addEventListener('click',()=>{settings.set(b.dataset.switch,settings.get(b.dataset.switch)==='on'?'off':'on');drawOptions();releaseBell();keepAwake();});
 const move=value=>{settings.set('motion',value);reflow($('home'),()=>{$('motion-offer').hidden=true;});drawOptions();};
 $('reduce').addEventListener('click',()=>move(calm.matches?'full':'reduced'));
@@ -1354,11 +1371,20 @@ addEventListener('storage',({key,newValue})=>{if(key==='railview-erased'&&newVal
     refresh();
   }
 });
-addEventListener('pageshow',({persisted})=>{if(persisted){recallSettings();pages.reload();drawOptions();refresh();}});
-function reloadErased(){history.replaceState({erased:true},'',location.pathname);location.reload();}
+addEventListener('pageshow',({persisted})=>{
+  if(!persisted)return;
+  // Back can restore a whole page from before the erasure.
+  if(currentGeneration()!==generation){location.reload();return;}
+  recallSettings();pages.reload();drawOptions();refresh();
+});
+function reloadErased(){
+  generation=String(Date.now());
+  try{sessionStorage.setItem('railview-generation',generation);}catch{}
+  history.replaceState({erased:true,generation},'',location.pathname);location.reload();
+}
 $('erase').addEventListener('click',()=>{
   if(!erasing){text($('erase'),say('Confirmer l’effacement'));erasing=setTimeout(()=>{erasing=0;text($('erase'),say('Effacer mes données'));},5000);return;}
-  try{for(const key of Object.keys(localStorage))if(key.startsWith('railview-'))localStorage.removeItem(key);localStorage.setItem('railview-erased','1');localStorage.removeItem('railview-erased');}catch{}
+  try{for(const key of Object.keys(localStorage))if(key.startsWith('railview-'))localStorage.removeItem(key);localStorage.setItem('railview-erased','1');localStorage.removeItem('railview-erased');}catch{toast(say('Impossible d’enregistrer les modifications.'));return;}
   reloadErased();
 });
 addEventListener('themechange',()=>{applyColors();drawOptions();});
@@ -1398,5 +1424,5 @@ addEventListener('keydown',event=>{
 
 if(restOf()>222)sheet.set('peek',{instant:true,height:restOf()});
 applyColors();drawOptions();drawFilters();if(ground==='satellite')map.setSatellite(true);
-if(kept){depth=kept.depth??0;tab=tabs.includes(kept.tab)?kept.tab:tab;}else history.replaceState({name:'home',depth:0},'');
+if(kept){depth=kept.depth??0;tab=tabs.includes(kept.tab)?kept.tab:tab;}else history.replaceState({generation,name:'home',depth:0},'');
 start();
