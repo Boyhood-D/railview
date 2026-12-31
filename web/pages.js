@@ -67,6 +67,17 @@ export function recentDestinations(recent,{from,to,via}){
   }
   return [...choices.values()];
 }
+export function arrivalText({day,from,to,trains},{departure,arrival,problem},today){
+  if(problem)return '';
+  const end=dateOf(day,arrival),start=dateOf(day,departure);
+  const when=(seconds,date)=>clock(seconds)+(date===today?'':' '+dayName(date,today));
+  return say('J’arrive à {0} à {1} ({2}, départ {de 3} à {4}).',to,when(arrival,end),trains.map(t=>t.train.line).join(' → '),from,start===end?clock(departure):when(departure,start));
+}
+export function returnMoment(day,arrival,now){
+  const earliest=now?Math.max(arrival,now.seconds+offsetOf(now.day,day)):arrival;
+  const at=Math.ceil(earliest/300)*300;
+  return momentOf(dateOf(day,at),((at%86400)+86400)%86400);
+}
 export function nextDeparture(moment,arrive){
   const at=moment.seconds+(arrive?0:AHEAD);
   return momentOf(dateOf(moment.day,at),at%86400);
@@ -172,7 +183,9 @@ export function createPages(app){
       answer={stamp,same,time,start,barred,day:moment.day,mark:entry.mark,list:via?through(entry.planner,from,via,to,arrive?end:start,{arrive,count,cancelled:gone,...rules}):entry.planner[arrive?'before':'search'](from,to,arrive?end:start,{count,cancelled:gone,...rules})};
       answers.delete(key);answers.set(key,answer);
       if(answers.size>60)answers.delete(answers.keys().next().value);
-      for(const journey of answer.list)remember(journey);
+      // The same trains can also appear in a search without the chosen via.
+      const openId=app.shown('journey')?.key;
+      for(const journey of answer.list)if(journey.id!==openId)remember(journey);
     }
     return answer;
   }
@@ -196,7 +209,7 @@ export function createPages(app){
     const e=expect(journey,app.live()),from=now.seconds+offsetOf(now.day,journey.day),wait=e.departure-from,platform=e.trains[0].board.platform;
     const note=e.problem==='cancelled'?say('Train supprimé'):e.problem==='missed'?say('Changement manqué'):e.tight?say('Changement court'):'';
     const date=dateOf(journey.day,e.departure),soon=wait<0?(from<e.arrival?say('en route'):say('terminé')):wait<3600?soonest(wait):'',late=e.lateStart>0,arrives=e.late>0;
-    const signature=[e.departure,e.arrival,platform,note,soon,date===shown,e.known].join();
+    const signature=[journey.via,e.departure,e.arrival,platform,note,soon,date===shown,e.known].join();
     return {signature,e,wait,build:()=>Object.assign(button('journey'+(e.problem?' broken':''),[
       make('span','times',[make('span','',[...(late?[make('time','old',clock(journey.departure))]:[]),make('time',late?'late':'',clock(e.departure)),make('i','arrow','→'),...(arrives?[make('time','old',clock(journey.arrival))]:[]),make('time',arrives?'late':'',clock(e.arrival))]),make('b','',lasting(journeyDuration(journey.day,e)))]),
       make('span','lines',journey.trains.map(leg=>pill(leg.train.line))),shape(e),
@@ -367,6 +380,15 @@ export function createPages(app){
     const journey=journeys.get(id);
     if(!journey)return;
     const e=expect(journey,app.live()),from=now.seconds+offsetOf(now.day,journey.day),wait=e.departure-from;
+    const back=$('journey-return'),moment=returnMoment(journey.day,e.arrival,now);
+    back.hidden=!known(moment.day);
+    back.onclick=()=>{
+      const moment=returnMoment(journey.day,expect(journey,app.live()).arrival,timeNow());
+      if(!known(moment.day)){app.toast(say('Aucun horaire pour cette date.'));return;}
+      setRoute(journey.to,journey.from,journey.via);
+      route.mode='leave';route.moment=moment;write(moment);bound();
+      app.open({name:'plan'});
+    };
     $('calendar').journey=id;$('calendar').hidden=from>=e.departure;
     text($('journey-title'),journey.from+' → '+journey.to);
     mark($('journey-keep'),routes.some(r=>routeKey(r)===routeKey(journey)),'route');

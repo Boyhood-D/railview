@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.0
+
+- **Search that forgives**: when no station matches, up to three close ones are proposed, for a missing, doubled, swapped or wrong letter and for names written as they sound.
+- **Say when you arrive**: sharing a journey sends a ready sentence with the arrival time, delay included, and the link.
+- **Return journey**: one button in a journey shows the trains back after the arrival.
+
 ## 0.32.2
 
 - **Offline**: the page always finds its complete copy, never goes back to an older timetable while it is open, and says so when the copy could not be made.
