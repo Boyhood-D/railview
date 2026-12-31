@@ -15,7 +15,6 @@ import {approach,compose,readArrival,sectorsOf} from './waiting.js';
 import {arrivalText,clockTick,createPages,dateOf,homeClock,homeStations,shortDay} from './pages.js';
 import {createMap} from './map.js';
 import {levels} from './ground.js';
-import {strain} from './strain.js';
 import {answerTouch,calm,count,curves,dropPage,glide,keepPage,leavePage,measureName,popIn,pour,reflow,sayName,settle,slideThumb,vanish,motionTimes,swipeToast,value} from './motion.js';
 import {answerMouse} from './pointer.js';
 import {createSheet} from './sheet.js';
@@ -94,7 +93,7 @@ const settings=window.railviewSettings;
 const pages=createPages({linkTo,settings,locate,rails:()=>network?.rails,problem:()=>problem,retry(){if(network){retryAt=0;tick();}else if(startTimer){clearTimeout(startTimer);start();}},rules:()=>({margin:settings.get('margin')*60,...(settings.get('changes')==='any'?{}:{changes:+settings.get('changes')})}),open,toast,departureRow,placeThumbs,refresh:()=>update(false),calm:()=>calm.matches,live:()=>live.values,alerts,drawAlerts,sessions:()=>sessions,longSessions,place:name=>byName.get(name),editions:()=>editions,
   loadSessions,loadNumber,shown,openRules(){
     open({name:'options-journeys'});
-  },routeChanged(){history.replaceState(history.state,'',hashOf(view));update(false);live.now();}});
+  },routeChanged(){history.replaceState({...history.state,plan:pages.route()},'',hashOf(view));update(false);live.now();}});
 
 // A short message --------------------------------------------------------------------------------
 // One that follows a removal offers to undo it. It waits longer, and as long as the mouse or the focus is on it.
@@ -148,8 +147,10 @@ function open(target,{replace=false}={}){
   visits[depth]={name:view.name,trigger:inOptions(target)||inOptions(view)||from===$('empty-station')||from===$('journey-return')?from:null,scroll:$('scroller').scrollTop,stop:sheet.stop(),list:row?.parentElement,row:row?.rowKey,button:row?[...row.querySelectorAll('button')].indexOf(from):0};
   // Closing the last one gives the focus back to its own row.
   if(next&&visits[depth-1]){const {list,row:key,button:place}=visits[depth];Object.assign(visits[depth-1],{list,row:key,button:place});}
-  if(replace)history.replaceState({generation,name,key,station,at,pick,under,tab,depth},'',hashOf(target));
-  else history.pushState({generation,name,key,station,at,pick,under,tab,depth:++depth},'',hashOf(target));
+  if(view.name==='plan'&&name==='journey')history.replaceState({...history.state,plan:pages.route()},'');
+  const plan=name==='plan'?pages.route():undefined;
+  if(replace)history.replaceState({generation,name,key,station,at,pick,under,tab,plan,depth},'',hashOf(target));
+  else history.pushState({generation,name,key,station,at,pick,under,tab,plan,depth:++depth},'',hashOf(target));
   show(target);
 }
 // The first panel closes with what is open beside it.
@@ -168,11 +169,12 @@ addEventListener('popstate',event=>{
   const target=event.state??{name:'home',depth:0},from=depth;
   noteTyped();depth=target.depth??0;tab=target.tab??tab;
   if(!event.state){fromHash();return;}
+  if(target.name==='plan'&&target.plan&&!view.pick)pages.restorePlan(target.plan);
   // After a reload, a journey that was only in memory gives way to its tab.
   const {under}=target;if(under?.name==='journey'&&!pages.journey(under.key))target.under={name:tab,steps:under.steps+1};
   show((target.name==='train'&&!findTrip(target.key))||(['journey','meet'].includes(target.name)&&!pages.journey(target.key))?{name:tab==='plan'?'plan':'home'}:{...target},depth>from?1:-1,typed[depth]);
   // The stations chosen since then belong in the address.
-  if(view.name==='plan')history.replaceState(history.state,'',hashOf(view));
+  if(view.name==='plan')history.replaceState({...history.state,plan:pages.route()},'',hashOf(view));
 });
 // The resting panel is a little higher when it also shows the daily journey.
 const restOf=()=>pages.daily(timeNow())?296:222;
@@ -206,7 +208,6 @@ function show(target,direction=1,words=''){
     section.inert=going||section.classList.contains('gone');
   }
   pages.tiles.visit(main(),first);
-  if(!shown('train'))park();
   if(tabs.includes(main().name))tab=main().name;
   for(const b of document.querySelectorAll('[data-tab]')){if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
   if(tab!==opened)glide(document.querySelector(`[data-tab=${tab}] svg`),{transform:'scale(.88)'},{duration:motionTimes.tab,easing:curves.out});
@@ -497,9 +498,15 @@ function withRoute(query,stations){
   const route=main().pick||stations.length?null:searchRoute(places,query);
   return route?[{name:route.join(' → '),route}]:stations;
 }
-let suggested;
+let suggested,matched;
+function stationMatches(query){
+  const pick=main().pick,lang=language();
+  if(matched?.places!==places||matched.query!==query||matched.pick!==pick||matched.lang!==lang)
+    matched={places,query,pick,lang,list:withRoute(query,searchStations(places,query))};
+  return matched.list.slice();
+}
 function drawResults(){
-  const query=$('search').value.trim(),stations=query?withRoute(query,searchStations(places,query)):[...new Set([...pages.stations().map(name=>byName.get(name)).filter(Boolean),...map.placesInView(4),...(main().pick?places.slice(0,8):[])])].slice(0,main().pick?10:6),found=main().pick?[]:query?searchTrains(trains,query):searchTrains(map.trainsInView(),'');
+  const query=$('search').value.trim(),stations=query?stationMatches(query):[...new Set([...pages.stations().map(name=>byName.get(name)).filter(Boolean),...map.placesInView(4),...(main().pick?places.slice(0,8):[])])].slice(0,main().pick?10:6),found=main().pick?[]:query?searchTrains(trains,query):searchTrains(map.trainsInView(),'');
   const word=query.replace(/\s/g,'').toUpperCase(),line=main().pick||!word?null:trains.find(t=>t.line.toUpperCase()===word)?.line;
   // Live train updates redraw the same search between keystrokes.
   const fallback=query&&!stations.length&&!found.length&&!line;
@@ -570,7 +577,7 @@ function drawStation(now){
   drawAlerts('station-alerts',alerts.station(byName.get(name)?.number).map(alert=>({alert})));
   fill($('departures'),list.slice(0,board.size),d=>d.key,d=>departureRow(d,now,name));
   $('more-departures').hidden=list.length<=board.size;
-  $('no-departures').hidden=list.length>0;text($('no-departures'),board.toward&&!loading?say('Aucun train direct vers « {0} » prochainement. L’onglet Trajet trouve aussi les changements.',board.toward):loading?say('Chargement des horaires…'):say('Aucun départ prévu dans les prochaines heures.'));
+  $('no-departures').hidden=list.length>0;text($('no-departures'),board.toward&&!loading?say('Aucun train direct vers « {0} » prochainement. Consultez Trajet pour les correspondances.',board.toward):loading?say('Chargement des horaires…'):say('Aucun départ prévu dans les prochaines heures.'));
 }
 // Who comes, and from where: for someone who waits at the station.
 function drawArrivals(now,name){
@@ -591,35 +598,10 @@ function departureRow(d,now,at){
       make('span','due',[make('b',late>0?'':d.live?'good':'',cancelled?'':wait),make('small','',late>0&&!cancelled?[make('time','old',clock(d.time)),make('time','late',clock(d.expected))]:make('time','',clock(d.time)))])],()=>open({name:'train',key:d.key,at})),{page:d.key})};
 }
 function drawPortrait(train){
-  changed=true;
   const stops=[];for(let i=0;i<train.calls.length;i+=3)stops.push(train.index.stations[train.calls[i]][0]);
   const livery=liveryOf(train.owner,train.line,stops.join('|')),company=companyOf(train.owner);
   $('train-art').innerHTML=drawing.createHTML(livery);
   text($('train-model'),(company?say(company)+'. ':'')+say('Train habituel : {0}',say(liveries[livery].name)));
-}
-// The ground runs under the train while it moves; it gathers speed and slows down like the train does.
-let wheels,speed=0,pace=0,slowing=0,changed=false,arrived=0;
-// Out of sight the ground rests: an animation that nobody sees still keeps the browser busy.
-function park(){if(wheels){cancelAnimationFrame(slowing);slowing=speed=pace=0;wheels.playbackRate=0;}}
-function ride(moving){
-  if(calm.matches){cancelAnimationFrame(slowing);slowing=speed=0;wheels?.cancel();wheels=undefined;return;}
-  pace=moving?1:0;
-  // Another train has a speed of its own.
-  if(changed)arrived=performance.now();
-  // On a device that is late, it only runs for a moment.
-  if(strain.high&&performance.now()-arrived>8000)pace=0;
-  if(changed&&wheels){cancelAnimationFrame(slowing);slowing=0;speed=pace;wheels.playbackRate=speed;}
-  changed=false;
-  if(slowing||(speed===pace&&wheels))return;
-  wheels??=$('ground').firstChild.animate([{transform:'translateX(0)'},{transform:'translateX(-48px)'}],
-    // Small steps look the same and need half as many pictures.
-    {duration:420,iterations:Infinity,easing:'steps(12)'});
-  let last=performance.now();
-  const step=time=>{
-    speed+=Math.sign(pace-speed)*Math.min(Math.max(0,time-last)/800,Math.abs(pace-speed));last=time;wheels.playbackRate=speed;
-    slowing=speed===pace?0:requestAnimationFrame(step);
-  };
-  step(last);
 }
 // Coaches and expected crowding, read once for the open train.
 let formation=null;
@@ -671,7 +653,6 @@ function drawTrain(now){
   let pos=0;while(pos+3<times.length&&times[pos+2]<=seconds)pos+=3;
   const early=seconds<times[2]&&pos===0,over=seconds>=times.at(-1),boardAt=boardOf(train),here=early?boardAt:pos,stop=index.stations[calls[here]],atPlatform=!early&&seconds>=times[pos+1];
   $('train').style.setProperty('--track',`var(--${groupOf(train.line)})`);$('train').style.setProperty('--deep',`var(--${groupOf(train.line)}-deep)`);
-  ride(Boolean(running)&&!atPlatform&&!early&&!over&&!known?.cancelled);
   text($('train-line'),train.line);$('train-line').className='pill '+groupOf(train.line);
   heading($('train-destination'),train.destination);
   $('keep-train').hidden=!train.number;pages.mark($('keep-train'),pages.savedAt(train,boarding(train)),'train');
@@ -802,8 +783,8 @@ function drawGuide(){
   if(!journey)return;
   const on=guide?.journey.id===journey.id,{over,problem}=pages.progress(journey,timeNow());
   $('guide-note').hidden=!on;
-  if(on)text($('guide-note'),say('Préavis de {0} min. Gardez l’app ouverte.',settings.get('notice')));
-  $('guide').hidden=!on&&(over||Boolean(problem));$('guide').setAttribute('aria-pressed',on);text($('guide'),on?say('Alerte activée · {0}',journey.to)+' · '+say('Ne plus me prévenir'):say('Me prévenir avant de descendre'));
+  if(on)text($('guide-note'),say('Gardez l’app ouverte pour recevoir l’alerte {0} min avant de descendre.',settings.get('notice')));
+  $('guide').hidden=!on&&(over||Boolean(problem));$('guide').setAttribute('aria-pressed',on);text($('guide'),on?say('Alerte activée pour {0}',journey.to)+'. '+say('Ne plus me prévenir'):say('Me prévenir avant de descendre'));
 }
 $('guide').addEventListener('click',()=>{
   const journey=pages.journey(shown('journey').key),on=guide?.journey.id===journey?.id;if(guide)stopGuide();
@@ -928,7 +909,7 @@ async function keepAwake(){
     awake=lock;lock.addEventListener('release',()=>{if(awake===lock)awake=null;});
   }catch{if(awake===mine)awake=null;}
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)park();syncWatch();keepAwake();});
+document.addEventListener('visibilitychange',()=>{syncWatch();keepAwake();});
 function drawFollow(){
   keepAwake();
   text($('follow'),followed?say('Arrêter le suivi'):say('Suivre le train'));$('follow').setAttribute('aria-pressed',followed);
@@ -1149,15 +1130,18 @@ async function start(){
 let offlineReady;
 function drawOffline(){
   const message=offlineReady===false?say('La copie hors ligne n’a pas pu être mise à jour.'):
-    offlineReady?say('Prêt à fonctionner sans connexion sur cet appareil. Les retards et les images satellite demandent du réseau.'):say('Après une première visite avec connexion, RailView garde la carte et les horaires sur cet appareil.');
+    offlineReady?say('La carte et les horaires sont disponibles hors ligne sur cet appareil. Les retards et les images satellite nécessitent une connexion.'):say('Après la première visite en ligne, la carte et les horaires restent sur cet appareil.');
   text($('offline'),message);
 }
 async function keepOffline(){
   if(!navigator.serviceWorker||!location.protocol.startsWith('http'))return;
   try{
     navigator.serviceWorker.addEventListener('message',({data})=>{if(typeof data?.ready==='boolean'){offlineReady=data.ready;drawOffline();}});
+    const active=(await navigator.serviceWorker.getRegistration())?.active;
     await navigator.serviceWorker.register(drawing.createScriptURL('sw.js'),{updateViaCache:'none'});
-    (await navigator.serviceWorker.ready).active.postMessage('refresh');
+    const worker=(await navigator.serviceWorker.ready).active;
+    if(active&&worker===active)worker.postMessage('refresh');
+    else{offlineReady=true;drawOffline();}
   }catch{}
 }
 document.addEventListener('visibilitychange',syncClock);
@@ -1368,7 +1352,7 @@ $('reduce').addEventListener('click',()=>move(calm.matches?'full':'reduced'));
 // A device can ask for less without its owner knowing: the question comes once, until it is answered.
 $('motion-offer').hidden=!(settings.get('motion')==='unasked'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 $('motion-less').addEventListener('click',()=>move('reduced'));$('motion-keep').addEventListener('click',()=>move('full'));
-answerTouch();answerMouse({panels:[$('panel'),$('detail')],clusters:[...document.querySelectorAll('.tools .cluster')]});
+answerTouch();answerMouse([...document.querySelectorAll('.tools .cluster')]);
 $('recentre').addEventListener('pointerenter',()=>measureName($('recentre')));$('recentre').addEventListener('focus',()=>measureName($('recentre')));
 $('awake').hidden=!('wakeLock' in navigator);
 // Erasing asks for a second tap. Only what belongs to this site goes: the address is shared with other pages.

@@ -220,7 +220,7 @@ function join(a,b,margin){
 export function through(planner,from,via,to,time,{arrive=false,count=5,...rules}={}){
   const {margin=0,changes:most=Infinity}=rules,found=new Map(),wait=changeTime(via)+margin;
   for(const journey of planner.continuing(from,via,to,time,arrive,rules.cancelled))found.set(journey.id,journey);
-  if(most>0)for(const half of arrive?planner.before(via,to,time,{...rules,count}):planner.search(from,via,time,{...rules,count})){
+  function complete(half){
     // A train that goes on needs no time to change; any other does.
     // Reserve one change at the via stop when looking beyond the minimum wait.
     const remaining=most-half.changes-1,transfer={...rules,changes:remaining,count:1};
@@ -228,6 +228,18 @@ export function through(planner,from,via,to,time,{arrive=false,count=5,...rules}
     if(remaining>=0)others.push(...(arrive?planner.before(from,via,half.departure-wait,transfer):planner.search(via,to,half.arrival+wait,transfer)));
     const best=others.map(other=>arrive?join(other,half,margin):join(half,other,margin)).filter(whole=>whole&&whole.changes<=most).sort((a,b)=>(arrive?b.departure-a.departure:a.arrival-b.arrival)||a.changes-b.changes)[0];
     if(best)found.set(best.id,best);
+  }
+  // Only widen a short result. A larger search can reorder the first choices.
+  if(most>0&&count>0){
+    const seen=new Set();
+    for(let size=count;size<=count*4;size*=2){
+      const halves=arrive?planner.before(via,to,time,{...rules,count:size}):planner.search(from,via,time,{...rules,count:size});
+      for(const half of halves){
+        if(size>count&&found.size>=count)break;
+        if(!seen.has(half.id)){seen.add(half.id);complete(half);}
+      }
+      if(found.size>=count||halves.length<size)break;
+    }
   }
   const all=[...found.values()],worse=(a,b)=>a!==b&&b.departure>=a.departure&&b.arrival<=a.arrival&&b.changes<=a.changes&&(b.departure>a.departure||b.arrival<a.arrival);
   return all.filter(a=>!all.some(b=>worse(a,b))).sort((a,b)=>arrive?b.departure-a.departure:a.departure-b.departure).slice(0,count);

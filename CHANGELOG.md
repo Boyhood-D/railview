@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.33.1
+
+- **Calmer look**: glows, decorative gradients and most shadows are gone, corners follow the size of what they frame, and fewer words are bold.
+- **Plainer words**: twelve sentences rewritten in the four languages.
+- **Offline**: a new version is copied whole before it replaces the old one, so a full or interrupted download never mixes the two.
+- **Journeys**: a search with a stop on the way looks further when the first trains do not fit, and going back from the return journey shows the first search again.
+- **Dates**: "tomorrow" is updated at midnight, and a return never starts at an hour skipped by the clock change.
+- **Protection**: only expected data file names are loaded, and shared links never carry a user name or password.
+- **Lighter**: the first visit no longer asks for the page twice, and an open search does not start again every three seconds.
+- **Search**: Montrö, Sant Gall and Schaffouse are understood.
+
 ## 0.33.0
 
 - **Search that forgives**: when no station matches, up to three close ones are proposed, for a missing, doubled, swapped or wrong letter and for names written as they sound.

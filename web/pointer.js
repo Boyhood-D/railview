@@ -1,4 +1,4 @@
-// What follows the hand: a light and a slight pull under a mouse, and rows that are carried to another place.
+// What follows the hand: a slight pull under a mouse, and rows that are carried to another place.
 import {calm} from './motion.js';
 
 // Two springs, across and down. They start from where they are and rest as soon as nothing moves.
@@ -22,22 +22,8 @@ function follower(draw,response,damping){
 // Mouse ------------------------------------------------------------------------------------
 // Only for a real pointer: a finger covers what it touches.
 const REACH=34;
-export function answerMouse({panels,clusters}){
+export function answerMouse(clusters){
   if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
-  // A soft light under the mouse, in the panels that keep what overflows to themselves.
-  for(const panel of panels){
-    const light=document.createElement('i');light.className='spot';panel.append(light);
-    let left=0,top=0,inside=false;
-    const move=follower((x,y)=>{light.style.transform=`translate(${x}px,${y}px)`;},.16,1);
-    const out=()=>{inside=false;light.classList.remove('on');};
-    panel.addEventListener('pointermove',({pointerType,clientX,clientY})=>{
-      if(pointerType!=='mouse'||calm.matches){if(inside)out();return;}
-      const enters=!inside;
-      if(enters){if(getComputedStyle(panel).overflowY!=='hidden')return;({left,top}=panel.getBoundingClientRect());inside=true;light.classList.add('on');}
-      move(clientX-left,clientY-top,enters);
-    },{passive:true});
-    panel.addEventListener('pointerleave',out);
-  }
   // The buttons of the map lean towards the mouse when it comes close, and spring back when it leaves.
   const magnets=clusters.map(cluster=>({cluster,near:false,move:follower((x,y)=>{
     cluster.style.translate=x||y?`${x}px ${y}px`:'';

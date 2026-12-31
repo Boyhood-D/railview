@@ -3,26 +3,62 @@
 const NAME='railview',HOME=new URL('./',self.location).href,MANIFEST=HOME+'data/manifest.json';
 const inside=url=>url.startsWith(HOME);
 
-const wantedBy=(html,files)=>[...html.matchAll(/(?:href|src)="([^":#]+)"/g)].map(match=>new URL(match[1],HOME).href).concat(Object.values(files).map(name=>new URL('data/'+name,HOME).href),HOME+'icons/icon-192.png').filter(inside);
-// Without a connection nothing can be copied, but the copy already there may be complete.
+const PREFIX='railview:'+HOME+':',DONE=HOME+'.complete';
+function wantedBy(html,{files}){
+  if(!files?.network||!Object.values(files).every(name=>typeof name==='string'&&/^[\w-]+\.[a-f0-9]{10}\.gz$/.test(name)))throw Error('Invalid manifest');
+  const urls=[...html.matchAll(/(?:href|src)="([^":#]+)"/g)].map(match=>new URL(match[1],HOME).href);
+  return new Set([...urls.filter(url=>inside(url)&&url!==HOME&&url!==MANIFEST&&url!==DONE),...Object.values(files).map(name=>HOME+'data/'+name),HOME+'icons/icon-192.png']);
+}
+const fixed=url=>/\?v=\w+$|\/data\/[\w-]+\.[a-f0-9]{10}\.gz$/.test(url);
+let current;
+async function discover(names){
+  names??=await caches.keys();
+  for(const name of names.reverse())if(name.startsWith(PREFIX)&&await caches.match(DONE,{cacheName:name}))return name;
+  if(names.includes(NAME))return NAME;
+}
+const active=()=>current??=discover();
+async function stored(url){
+  const name=await active();
+  if(!name)return;
+  const copy=await caches.match(url,{cacheName:name});
+  if(copy||await caches.has(name))return copy;
+  // Another worker may have retired this copy while the request was in flight.
+  current=discover();
+  const next=await current;
+  if(next)return caches.match(url,{cacheName:next});
+}
 async function whole(){
   try{
-    const cache=await caches.open(NAME),[page,manifest]=await Promise.all([cache.match(HOME),cache.match(MANIFEST)]),{files}=await manifest.json();
-    return (await Promise.all(wantedBy(await page.text(),files).map(url=>cache.match(url)))).every(Boolean);
+    const [page,manifest]=await Promise.all([stored(HOME),stored(MANIFEST)]);
+    const wanted=wantedBy(await page.text(),await manifest.json());
+    return (await Promise.all([...wanted].map(stored))).every(Boolean);
   }catch{return false;}
 }
 async function refresh(){
   const get=async url=>{const response=await fetch(url,{cache:'no-cache',redirect:'error'});if(!response.ok)throw Error('Not available: '+url);return response;};
-  const [page,manifest]=await Promise.all([get(HOME),get(MANIFEST)]),html=await page.clone().text(),{files}=await manifest.clone().json();
-  const wanted=wantedBy(html,files);
-  const cache=await caches.open(NAME),kept=new Set([HOME,MANIFEST,...wanted]);
-  // Files with a version or a fingerprint in their name never change, the others are read again.
-  await Promise.all([...kept].filter(url=>url!==HOME&&url!==MANIFEST).map(async url=>{if(!fixed(url)||!await cache.match(url))await cache.put(url,await get(url));}));
-  await Promise.all([cache.put(HOME,page),cache.put(MANIFEST,manifest)]);
-  for(const request of await cache.keys())if(!kept.has(request.url))await cache.delete(request);
+  const [page,manifest]=await Promise.all([get(HOME),get(MANIFEST)]),html=await page.clone().text(),data=await manifest.clone().text();
+  // Refresh also reconciles the hint after an erasure or a worker update.
+  const previous=(await caches.keys()).filter(name=>name===NAME||name.startsWith(PREFIX));
+  current=discover(previous);
+  const wanted=wantedBy(html,JSON.parse(data)),old=await current;
+  const same=old&&await (await stored(HOME))?.text()===html&&await (await stored(MANIFEST))?.text()===data;
+  let keep=old;
+  if(!same||old===NAME||!await whole()){
+    const name=PREFIX+crypto.randomUUID();
+    try{
+      const cache=await caches.open(name);
+      await Promise.all([...wanted].map(async url=>{
+        const copy=old&&(same||fixed(url))?await stored(url):null;
+        await cache.put(url,copy??await get(url));
+      }));
+      await cache.put(HOME,page);
+      await cache.put(MANIFEST,manifest);
+      await cache.put(DONE,new Response('ready'));
+    }catch(error){await caches.delete(name);throw error;}
+    current=keep=name;
+  }
+  for(const name of previous)if(name!==keep)await caches.delete(name);
 }
-const fixed=url=>/\?v=\w+$|\/data\/[\w-]+\.\w{10}\.gz$/.test(url);
-const stored=async url=>caches.match(url,{cacheName:NAME});
 // In a tunnel a request can hang: the copy answers after a few seconds.
 async function fresh(request,url){
   const network=fetch(request).then(response=>response.ok?response:Promise.reject(response));

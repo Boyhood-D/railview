@@ -7,6 +7,7 @@ export function createSheet({onChange}){
   const panel=$('panel'),grip=$('grip'),scroller=$('scroller'),credits=$('credits'),back=$('back'),shade=$('shade'),tools=document.querySelector('.tools');
   const isSheet=()=>getComputedStyle(grip).display!=='none';
   let stop='peek',offset=innerHeight,drag=null,moving=0,top=0,low=222,minimum=0,places={full:0,half:0,peek:0};
+  const radius=parseFloat(getComputedStyle(panel).getPropertyValue('--r-sheet'));
   const height=()=>panel.offsetHeight-40;
   function offsets(){
     const full=height(),screen=innerHeight,safe=parseFloat(getComputedStyle(panel).scrollPaddingBottom)||0,letters=parseFloat(getComputedStyle(document.documentElement).fontSize)/16,peek=Math.min(low*letters+safe,screen*(low>208?.64:.5));
@@ -16,7 +17,7 @@ export function createSheet({onChange}){
     offset=value;panel.style.transform=`translateY(${value}px)`;
     credits.style.transform=`translateY(${top+value-20}px)`;
     // Low, the panel is a card that floats over the map. On its way up it widens to the edges of the screen.
-    const open=Math.max(0,Math.min(1,1-value/Math.max(1,places.half))),gap=8*(1-open),round=34*(1-open),end=40+value+gap;
+    const open=Math.max(0,Math.min(1,1-value/Math.max(1,places.half))),gap=8*(1-open),round=radius*(1-open),end=40+value+gap;
     back.style.inset=`0 ${gap}px ${end}px`;back.style.borderBottomLeftRadius=back.style.borderBottomRightRadius=round+'px';
     shade.style.inset=`auto ${gap}px ${end}px`;shade.style.borderRadius=`0 0 ${round}px ${round}px`;
     scroller.style.clipPath=open===1?'':`inset(0 ${gap}px ${end}px round 0 0 ${round}px ${round}px)`;

@@ -8,7 +8,7 @@ import * as trains from '../web/trains.js';
 import {journeyDuration,createPages,arrivalWindow,beforeArrival,previousPage,commuteChoices,commuteEnds} from '../web/pages.js';
 
 test('shared links keep only the requested route and the site path',()=>{
-  const base='https://example.org/railview/?private=1#gare=Bern';
+  const base='https://alice:secret@example.org/railview/?private=1#gare=Bern';
   assert.equal(publicLink(base,'#trajet=A%7CB'),'https://example.org/railview/#trajet=A%7CB');
   assert.equal(publicLink(base,'/railview/?private=1'),'https://example.org/railview/');
 });
@@ -192,4 +192,37 @@ test('displayed durations follow elapsed time across both Swiss clock changes',(
   assert.equal(journeyDuration('2027-10-31',{departure:106*60,arrival:209*60}),163*60);
   assert.equal(journeyDuration('2027-03-28',{departure:150*60,arrival:190*60}),40*60);
   assert.equal(journeyDuration('2026-12-31',{departure:85800,arrival:87000}),1200);
+});
+
+test('via searches reach the sixth half in both directions',()=>{
+  for(const arrive of [false,true]){
+    const rows=[];
+    for(let i=0;i<5;i++){
+      const t=1000+i*1200;
+      rows.push([0,t,t,2,t+200,t+200],[2,t+600,t+600,1,t+800,t+800]);
+    }
+    rows.push([0,7500,7500,1,8000,8000],[1,8600,8600,3,9000,9000]);
+    const reverse=row=>[row[3],10000-row[4],10000-row[4],row[0],10000-row[1],10000-row[1]];
+    const apart={stations:index.stations.map(([name],i)=>[name,i*20000,0,'1',i])};
+    const trips=(arrive?rows.map(reverse):rows).map((row,i)=>[i,'IC',i+1,0,row]);
+    const p=createPlanner([{day,index:apart,offset:0,trips}],day);
+    const halves=arrive?p.before('B','A',10000):p.search('A','B',0);
+    assert.deepEqual(halves.map(j=>j.changes),[1,1,1,1,1]);
+    const list=through(p,arrive?'D':'A','B',arrive?'A':'D',arrive?10000:0,{arrive,changes:1});
+    assert.deepEqual(list.map(j=>[j.departure,j.arrival]),[arrive?[1000,2500]:[7500,9000]]);
+  }
+});
+
+test('search returns the current train and drops stops already passed',()=>{
+  let reads=0;
+  const index={stations:[['A'],{get 0(){reads++;return 'Middle';}},['B']]};
+  const train={index,day,line:'IC',number:1,destination:'B',pos:0,calls:[0,0,0,1,1,1,2,2,2]};
+  const search=t=>trains.searchTrains([t],'middle');
+  assert.equal(search(train)[0],train);
+  const moving={...train,x:23};
+  assert.equal(search(moving)[0],moving);
+  assert.equal(reads,1);
+  assert.deepEqual(search({...train,pos:6}),[]);
+  assert.equal(search({...train,day:'2026-03-30'}).length,1);
+  assert.deepEqual(trains.searchTrains([train],'unknown'),[]);
 });

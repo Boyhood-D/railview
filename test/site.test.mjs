@@ -513,10 +513,10 @@ test('the welcome follows the moment of the day',()=>{
 });
 
 test('a decoration never keeps the browser drawing without end',()=>{
-  // One endless animation makes the browser blur the glass sixty times a second: only the opening and the open train may have one.
+  // One endless animation makes the browser blur the glass sixty times a second: only the opening may have one.
   const css=read('web/app.css').replace(/\/\*[\s\S]*?\*\//g,''),endless=[...css.matchAll(/([^{}]+)\{[^{}]*animation:[^;}]*infinite/g)].map(([,selector])=>selector.trim());
   assert.deepEqual(endless.filter(selector=>!/^(\.runs g|\.express>svg)$/.test(selector)),[]);
-  assert.equal([...read('web/app.js').matchAll(/iterations:Infinity/g)].length,1);assert.match(read('web/app.js'),/if\(!shown\('train'\)\)park\(\);/);
+  assert.doesNotMatch(read('web/app.js'),/iterations:\s*Infinity/);
 });
 
 test('a journey plan made in pieces is the same as one made at once',async()=>{

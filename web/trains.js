@@ -257,7 +257,9 @@ export function watchList(trains,seconds,count=30){
   }
   return result;
 }
+let lastQuery,scores;
 export function searchTrains(trains,query){
+  if(query!==lastQuery){lastQuery=query;scores=new WeakMap();}
   const order=['long','regional','suburban'],texts=spellings(query);
   if(!texts.length)return [...trains].sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group)||collator.compare(a.line,b.line));
   const best=train=>texts.reduce((found,text)=>{const s=score(train,text);return s>=0&&(found<0||s<found)?s:found;},-1);
@@ -270,7 +272,15 @@ export function searchTrains(trains,query){
       if(searchable(train.index.stations[train.calls[i]][0]).includes(text))return 3;
     return -1;
   };
-  return trains.map(train=>[best(train),train]).filter(([s])=>s>=0)
+  // Live positions are new objects each time. The timetable calls stay the same.
+  const match=train=>{
+    const {calls,index,pos,day,line,number,destination}=train,old=scores.get(calls);
+    if(old&&old.index===index&&old.pos===pos&&old.day===day&&old.line===line&&old.number===number&&old.destination===destination)return old.score;
+    const score=best(train);
+    scores.set(calls,{index,pos,day,line,number,destination,score});
+    return score;
+  };
+  return trains.map(train=>[match(train),train]).filter(([s])=>s>=0)
     .sort(([s,a],[t,b])=>s-t||collator.compare(a.line,b.line)).map(([,train])=>train);
 }
 export function searchStations(stations,query,limit=6){
@@ -294,20 +304,21 @@ function closeName(a,b,left,i=0,j=0){
 // Written as it sounds, in any of the languages of the country: Zurik, Lozane, Schaffausen.
 const sounds=text=>text.replace(/eau|au/g,'o').replace(/sch|sh/g,'s').replace(/ph/g,'f').replace(/qu|ch|ck|c(?![eiy])/g,'k').replace(/[cz]/g,'s')
   .replace(/y/g,'i').replace(/w/g,'v').replace(/h/g,'').replace(/([a-z])\1+/g,'$1');
+const aliases=new Map(Object.entries(otherNames).map(([name,official])=>[sounds(simplify(name)),official]));
 const heard=new WeakMap();
 export function suggestStations(stations,query){
   const name=simplify(query),letters=name.replace(/ /g,'').length;
   if(letters<4||/\d/.test(name))return [];
-  const limit=letters<6?1:2,buckets=[[],[],[]],sound=sounds(name);
+  const limit=letters<6?1:2,buckets=[[],[],[]],sound=sounds(name),alias=aliases.get(sound.replace(/^sant /,'st '));
   // The list is the same from one letter to the next.
   if(!heard.has(stations))heard.set(stations,stations.map(({search})=>[search,...(search.includes(' ')?[search.slice(0,search.indexOf(' '))]:[])].map(text=>[text,sounds(text)])));
-  const names=heard.get(stations);
+  const names=heard.get(stations),ending=sound.endsWith('o')?sound.slice(0,-1)+'eux':null;
   for(const [i,place] of stations.entries()){
-    let distance=3;
+    let distance=alias===place.search?0:3;
     for(const [text,spoken] of names[i]){
       distance=Math.min(distance,closeName(name,text,text.length<5?1:limit));
       if(sound.length>2){
-        const apart=closeName(sound,spoken,letters<6||spoken.length<5?0:1);
+        const apart=spoken===ending?0:closeName(sound,spoken,letters<6||spoken.length<5?0:1);
         // The same sound is the best guess, one letter away from it the last.
         if(!apart)distance=0;else if(apart===1)distance=Math.min(distance,2);
       }

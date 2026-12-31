@@ -337,7 +337,7 @@ export function slideThumb(thumb,left,width,instant){
 }
 
 // Touch ------------------------------------------------------------------------------------
-// Pressed glass swells a little and lights up under the finger. A quick tap still shows it.
+// Pressed glass swells a little under the finger. A quick tap still shows it.
 export function answerTouch(){
   for(const key of ['tab','row','value'])document.documentElement.style.setProperty('--'+key+'-time',motionTimes[key]+'ms');
   document.addEventListener('visibilitychange',()=>{if(document.hidden)finish();});
@@ -346,11 +346,9 @@ export function answerTouch(){
   const release=()=>{
     pressed?.classList.remove('pressed');pressed=null;
     if(!held)return;
-    const {glass,light,since}=held;held=null;
+    const {glass,since}=held;held=null;
     setTimeout(()=>{
       if(held?.glass!==glass)glass?.classList.remove('held');
-      if(!onScreen(light)){light.remove();return;}
-      animate(light,[{opacity:getComputedStyle(light).opacity},{opacity:0}],{duration:motionTimes.tab,easing:curves.out,fill:'forwards'}).finished.then(()=>light.remove(),()=>light.remove());
     },Math.max(0,90-(performance.now()-since)));
   };
   addEventListener('pointerdown',({target,clientX,clientY,button})=>{
@@ -358,13 +356,11 @@ export function answerTouch(){
     if(button||calm.matches||document.hidden)return;
     pressed=target.closest?.('.tile,.switches button,.summary button,.segments button');
     if(pressed&&!pressed.disabled)pressed.classList.add('pressed');
-    const key=target.closest?.('.tool,.tabs button,.main-action,.quiet,.icon,.segments button');
+    const key=target.closest?.('.tool,.tabs button');
     if(!key||key.disabled)return;
-    const glass=key.closest('.cluster,.tabs'),{left,top}=key.getBoundingClientRect(),light=document.createElement('u');
-    light.className='light';light.style.setProperty('--x',clientX-left+'px');light.style.setProperty('--y',clientY-top+'px');
+    const glass=key.closest('.cluster,.tabs');
     if(glass){const box=glass.getBoundingClientRect();glass.style.transformOrigin=`${clientX-box.left}px ${clientY-box.top}px`;glass.classList.add('held');}
-    key.append(light);animate(light,[{opacity:0},{opacity:1}],{duration:90,easing:curves.out});
-    held={glass,light,since:performance.now()};
+    held={glass,since:performance.now()};
   },{passive:true});
   for(const type of ['pointerup','pointercancel','blur'])addEventListener(type,release,{passive:true});
 }
