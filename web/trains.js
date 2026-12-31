@@ -281,6 +281,43 @@ export function searchStations(stations,query,limit=6){
   }
   return [...new Set([...starts,...words])].slice(0,limit);
 }
+// Branch only at a mismatch. At most two edits remain, even for a long name.
+function closeName(a,b,left,i=0,j=0){
+  if(Math.abs(a.length-i-b.length+j)>left)return 3;
+  while(i<a.length&&a[i]===b[j]){i++;j++;}
+  if(i===a.length||j===b.length)return a.length-i+b.length-j;
+  if(!left)return 3;
+  const swap=a[i]===b[j+1]&&a[i+1]===b[j];
+  return 1+Math.min(closeName(a,b,left-1,i+1,j+1),closeName(a,b,left-1,i+1,j),
+    closeName(a,b,left-1,i,j+1),swap?closeName(a,b,left-1,i+2,j+2):3);
+}
+// Written as it sounds, in any of the languages of the country: Zurik, Lozane, Schaffausen.
+const sounds=text=>text.replace(/eau|au/g,'o').replace(/sch|sh/g,'s').replace(/ph/g,'f').replace(/qu|ch|ck|c(?![eiy])/g,'k').replace(/[cz]/g,'s')
+  .replace(/y/g,'i').replace(/w/g,'v').replace(/h/g,'').replace(/([a-z])\1+/g,'$1');
+const heard=new WeakMap();
+export function suggestStations(stations,query){
+  const name=simplify(query),letters=name.replace(/ /g,'').length;
+  if(letters<4||/\d/.test(name))return [];
+  const limit=letters<6?1:2,buckets=[[],[],[]],sound=sounds(name);
+  // The list is the same from one letter to the next.
+  if(!heard.has(stations))heard.set(stations,stations.map(({search})=>[search,...(search.includes(' ')?[search.slice(0,search.indexOf(' '))]:[])].map(text=>[text,sounds(text)])));
+  const names=heard.get(stations);
+  for(const [i,place] of stations.entries()){
+    let distance=3;
+    for(const [text,spoken] of names[i]){
+      distance=Math.min(distance,closeName(name,text,text.length<5?1:limit));
+      if(sound.length>2){
+        const apart=closeName(sound,spoken,letters<6||spoken.length<5?0:1);
+        // The same sound is the best guess, one letter away from it the last.
+        if(!apart)distance=0;else if(apart===1)distance=Math.min(distance,2);
+      }
+    }
+    // Places already come in timetable rank order.
+    if(distance<=limit&&buckets[distance].length<3)buckets[distance].push(place);
+    if(buckets[0].length===3)break;
+  }
+  return buckets.flat().slice(0,3);
+}
 // "Lausanne Bern", "Olten à Thoune": the two stations of a question, or null.
 export function searchRoute(stations,query){
   const words=query.replace(/→|->|\|/g,' ').split(/\s+/).filter(word=>word&&!/^(à|a|vers|nach)$/i.test(word)),find=part=>{

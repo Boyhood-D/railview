@@ -1,6 +1,9 @@
 // Every text of the page: French, German as written in Switzerland, Italian, English. The French one is the key.
 // {0}, {1}… stand for names and numbers; {de 0} is "de" joined to a French name.
 export const words=[
+  ['Vouliez-vous dire','Meinten Sie','Forse cercavate','Did you mean'],
+  ['Voir le retour','Rückfahrt anzeigen','Vedi il ritorno','View return journey'],
+  ['J’arrive à {0} à {1} ({2}, départ {de 3} à {4}).','Ich komme um {1} in {0} an ({2}, Abfahrt in {3} um {4}).','Arrivo a {0} alle {1} ({2}, partenza da {3} alle {4}).','I arrive in {0} at {1} ({2}, departing from {3} at {4}).'],
   ['La copie hors ligne n’a pas pu être mise à jour.','Die Offline-Kopie konnte nicht aktualisiert werden.','Non è stato possibile aggiornare la copia offline.','The offline copy could not be updated.'],
   ['Impossible d’enregistrer les modifications.','Änderungen konnten nicht gespeichert werden.','Impossibile salvare le modifiche.','Could not save changes.'],
   ['Le plus rapide','Am schnellsten','Il più veloce','Fastest'],
