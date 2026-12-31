@@ -47,7 +47,7 @@ export function createSheet({onChange}){
   const label=()=>grip.setAttribute('aria-label',stop==='full'?say('Réduire le panneau'):say('Agrandir le panneau'));
   // `height` is what the lowest position shows above the tabs.
   function set(next,{instant=false,height=low,room=minimum}={}){
-    stop=next;low=height;minimum=room;
+    drag=null;stop=next;low=height;minimum=room;
     if(!isSheet()){halt();panel.style.transform=credits.style.transform=credits.style.opacity=back.style.cssText=shade.style.cssText=tools.style.cssText=scroller.style.clipPath='';panel.classList.remove('full','dragging');scroller.style.removeProperty('--below');tell();return;}
     top=panel.offsetTop;panel.classList.remove('dragging');panel.classList.toggle('full',next==='full');
     const target=offsets()[next];
@@ -88,13 +88,14 @@ export function createSheet({onChange}){
   }
   panel.addEventListener('touchstart',event=>{
     // A carried row or a stroke between stations belongs to the page.
-    if(!isSheet()||event.touches.length>1||event.target.closest?.('.handle,.tile')){if(drag)end(event.timeStamp);return;}
+    if(!isSheet()||event.touches.length>1||event.target.closest?.('.handle,.tile')){if(drag)set(stop);return;}
     const {clientX,clientY}=event.touches[0];begin(clientX,clientY,event.timeStamp,!scroller.contains(event.target));
   },{passive:true});
   panel.addEventListener('touchmove',event=>{
     if(drag&&move(event.touches[0].clientX,event.touches[0].clientY,event.timeStamp)&&event.cancelable)event.preventDefault();
   },{passive:false});
-  for(const type of ['touchend','touchcancel'])panel.addEventListener(type,event=>{if(end(event.timeStamp)&&event.cancelable)event.preventDefault();},{passive:false});
+  panel.addEventListener('touchcancel',()=>{if(drag)set(stop);},{passive:true});
+  panel.addEventListener('touchend',event=>{if(end(event.timeStamp)&&event.cancelable)event.preventDefault();},{passive:false});
   grip.addEventListener('click',()=>set(stop==='full'?'peek':stop==='peek'?'half':'full'));
   // A mouse wheel or keyboard focus reaches content below the fold.
   scroller.addEventListener('wheel',event=>{if(isSheet()&&stop!=='full'&&event.deltaY>0)set('full');},{passive:true});

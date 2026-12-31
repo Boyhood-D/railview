@@ -1,5 +1,6 @@
 // The delays of the whole country in one small file, written every few minutes by .github/workflows/alerts.yml. They are the ground
 // that the direct questions about the open train or station then refine.
+import {limitedJSON} from './remote.js';
 import {keyOf} from './trains.js';
 
 const FILE='https://raw.githubusercontent.com/Boyhood-D/railview/live/delays.json',OFTEN=2*60e3,AGAIN=2*60e3;
@@ -50,7 +51,7 @@ export function createNation({onChange}){
       // The browser asks whether the file has changed: without a change the answer is empty.
       const response=await fetch(FILE,{cache:'no-cache',signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer',credentials:'omit'});
       if(!response.ok)throw Error('No delays');
-      const latest=await response.json();if(!Number.isFinite(latest?.time))throw Error('Unknown answer');
+      const latest=await limitedJSON(response,16<<20);if(!Number.isFinite(latest?.time)||latest.time>Date.now()/1000+300||!Array.isArray(latest.trains)||latest.trains.length>50000)throw Error('Unknown answer');
       if(latest.time!==data?.time){data=latest;onChange();}
     }catch{next=Date.now()+AGAIN;}
     finally{busy=false;}

@@ -285,6 +285,8 @@ export function swipeToast(box,hide){
     own.finished.then(done,done);
   });
   for(const type of ['pointercancel','lostpointercapture'])box.addEventListener(type,event=>{if(event.pointerId===drag?.id&&(type==='pointercancel'||event.target===box))reset();});
+  // A mouse can leave before the swipe captures it.
+  addEventListener('pointerup',event=>{if(drag&&event.pointerId===drag.id&&!drag.sliding)reset();});
   addEventListener('blur',reset);
   return reset;
 }

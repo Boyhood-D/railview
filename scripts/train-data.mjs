@@ -116,7 +116,7 @@ async function readOccupancy(){
     for(let n=-1;n<DAYS;n++){
       const day=new Date(today+n*DAY).toISOString().slice(0,10),operators={};
       for(const operator of OPERATORS){
-        const stream=zip.stream(day+'/operator-'+operator+'.json');
+        const stream=zip.stream(day+'/operator-'+operator+'.json',256*1024**2);
         if(!stream)continue;
         const parts=[];for await(const part of stream)parts.push(part);
         const {trains,opDate}=JSON.parse(Buffer.concat(parts));

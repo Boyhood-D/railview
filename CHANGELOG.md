@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.32.1
+
+- **Journeys**: searches with a stop on the way and one change find every direct train after it, a cancelled train stays visible in the favourites, a late journey that misses the chosen arrival time is no longer marked as the fastest, and durations are right on the nights the clocks change.
+- **Stability**: gestures survive a rotation or a second finger, a tab left open takes over a new timetable cleanly, and nothing asks for delays in the background.
+- **Protection**: oversized or damaged answers, links and stored data are refused, and an empty reading can no longer replace the published data.
+- **Accessibility**: the focus returns to the right place after closing, erasing or removing, the search says when it finds nothing, and switches stay visible with forced colours.
+
 ## 0.32.0
 
 - **New settings**: a short index that shows the current values, then one page per subject: map and appearance, language, daily journey, journeys, alerts, data and privacy, about. Every setting is still there, and the pages slide in and back.

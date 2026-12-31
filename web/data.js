@@ -16,15 +16,18 @@ async function readManifest(){
     !editions.every(e=>e?.year&&typeof e.first==='string'&&typeof e.last==='string'&&Array.isArray(e.buckets)))throw Error('Invalid manifest');
   return value;
 }
+function requestManifest(){
+  return asking??=readManifest().finally(()=>{asking=null;});
+}
 export async function loadManifest(fresh=false){
   // Asked for by several parts of the page at once, the list is read once.
-  if(!manifest||fresh)manifest=await (asking??=readManifest().finally(()=>{asking=null;}));
+  if(!manifest||fresh)manifest=await requestManifest();
   return manifest;
 }
 // Whether the site was published again. The same list keeps the same object: whoever holds it knows that nothing changed.
 export async function renewManifest(){
   try{
-    const latest=await readManifest();
+    const latest=await requestManifest();
     if(JSON.stringify(latest)===JSON.stringify(manifest))return false;
     manifest=latest;return true;
   }catch{return false;}
@@ -51,7 +54,7 @@ export async function loadFile(name){
   try{return await cache.get(path);}
   catch(error){
     // The site was republished while this page was open: start again from its new file list.
-    if(error.status===404){cache.clear();await loadManifest(true);}
+    if(error.status===404&&files===manifest.files)await renewManifest();
     throw error;
   }
 }

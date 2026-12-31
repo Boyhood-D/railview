@@ -10,7 +10,7 @@ export function publicLink(base,hash){
   url.hash=hash.startsWith('#')?hash:'';
   return url.href;
 }
-export const stored=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('railview-'+key))??fallback;}catch{return fallback;}};
+export const stored=(key,fallback)=>{try{const raw=localStorage.getItem('railview-'+key);return raw?.length<=524288?JSON.parse(raw)??fallback:fallback;}catch{return fallback;}};
 export const store=(key,value)=>{try{localStorage.setItem('railview-'+key,JSON.stringify(value));return true;}catch{return false;}};
 export function text(element,value){if(element.textContent!==value)element.textContent=value;}
 // A long name breaks after its slash, never inside a word: its longest part sets the size of the letters.

@@ -1,5 +1,6 @@
 // Official disruptions: works, closed lines, full trains, lifts out of order. A small file, written every few minutes by
 // .github/workflows/alerts.yml, is read when a page needs it. It says nothing about what the visitor is looking at.
+import {limitedJSON} from './remote.js';
 import {language} from './lang.js';
 
 const FILE='https://raw.githubusercontent.com/Boyhood-D/railview/live/alerts.json',OFTEN=10*60e3,AGAIN=2*60e3,OLD=6*3600;
@@ -44,7 +45,9 @@ export function createAlerts({onChange}){
     try{
       const response=await fetch(FILE,{signal:AbortSignal.timeout(15000),referrerPolicy:'no-referrer',credentials:'omit'});
       if(!response.ok)throw Error('No disruptions');
-      known=readAlerts(await response.json());onChange();
+      const latest=await limitedJSON(response,8<<20);
+      if(!Number.isFinite(latest?.time)||latest.time>Date.now()/1000+300||!Array.isArray(latest.alerts))throw Error('Invalid disruptions');
+      known=readAlerts(latest);onChange();
     }catch{next=Date.now()+AGAIN;}
     finally{busy=false;}
   }

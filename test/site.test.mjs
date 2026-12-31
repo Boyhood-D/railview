@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {existsSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {get} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -71,6 +72,13 @@ test('a stroke must finish inside a tile, excluding the gap and outside edges',(
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=file=>readFileSync(join(root,file),'utf8');
 const manifest=JSON.parse(read('web/data/manifest.json')),{files,editions}=manifest;
+test('Every published data file matches its content fingerprint',()=>{
+  for(const [name,path] of Object.entries(files)){
+    assert.match(path,/^[\w-]+\.[a-f0-9]{10}\.gz$/);
+    const hash=createHash('sha256').update(readFileSync(join(root,'web/data',path))).digest('hex').slice(0,10);
+    assert.equal(path,name+'.'+hash+'.gz');
+  }
+});
 const data=name=>JSON.parse(gunzipSync(readFileSync(join(root,'web/data',files[name]))));
 const html=read('web/index.html'),modules=readdirSync(join(root,'web')).filter(name=>name.endsWith('.js')&&name!=='sw.js');
 
@@ -534,7 +542,7 @@ test('a cancelled train stays cancelled when a station board mentions it',async 
   Object.defineProperty(globalThis,'document',{value:{hidden:false,addEventListener(){}},configurable:true});
   Object.defineProperty(globalThis,'navigator',{value:{onLine:true},configurable:true});
   const stop=(id,time)=>({station:{id},departure:day+time,delay:0});
-  t.mock.method(globalThis,'fetch',async url=>({ok:true,json:async()=>String(url).includes('trip?')?{trips:[{cancelled:true,passList:[stop(1,'T10:00:00'),stop(2,'T10:10:00')]}]}:{stationboard:[{name:'5',stop:{departure:day+'T10:00:00',delay:0}}]}}));
+  t.mock.method(globalThis,'fetch',async url=>Response.json(String(url).includes('trip?')?{trips:[{cancelled:true,passList:[stop(1,'T10:00:00'),stop(2,'T10:10:00')]}]}:{stationboard:[{name:'5',stop:{departure:day+'T10:00:00',delay:0}}]}));
   const live=createLive({sessions:()=>[session],wanted:()=>job?[job]:[],onChange(){}}),key=[day,5,36000,'R1'].join('_');
   try{
     job={id:'t',train:{key,number:5,day,calls:trip[4],index},every:1};await live.now();

@@ -1,7 +1,7 @@
 // Runs before the first paint, so a chosen theme never flashes.
 (()=>{
   const system=matchMedia('(prefers-color-scheme: dark)');
-  const read=()=>{try{return localStorage.getItem('railview-theme')||'auto';}catch{return 'auto';}};
+  const read=()=>{try{const choice=localStorage.getItem('railview-theme');return ['light','dark'].includes(choice)?choice:'auto';}catch{return 'auto';}};
   function apply(){
     const choice=(window.railviewTheme?.read??read)(),theme=choice==='auto'?system.matches?'dark':'light':choice;
     document.documentElement.dataset.theme=theme;
@@ -24,7 +24,7 @@
     ...Object.fromEntries(Array.from({length:7},(_,i)=>['weekday'+i,['on','off']])),text:['normal','large','larger'],start:['home','plan','favourites'],margin:['0','3','6'],changes:['any','1','0'],awake:['off','on'],chime:['on','off'],opening:['on','off'],motion:['unasked','full','reduced'],lang:['auto','fr','de','it','en']};
   const settings=Object.fromEntries(Object.entries(choices).map(([name,values])=>[name,values[0]]));
 // What another tab has chosen since counts too, so this one never puts an old choice back.
-  const recall=()=>{try{const kept=JSON.parse(localStorage.getItem('railview-settings'));for(const name in choices)if(choices[name].includes(kept?.[name]))settings[name]=kept[name];}catch{}};
+  const recall=()=>{try{const raw=localStorage.getItem('railview-settings'),kept=raw?.length<=4096?JSON.parse(raw):null;for(const name in choices)if(choices[name].includes(kept?.[name]))settings[name]=kept[name];}catch{}};
   recall();
   // The movements are the same on every device, until someone reduces them. A device that asks for fewer gets the question.
   const size=()=>{const {dataset}=document.documentElement;dataset.text=settings.text;dataset.motion=settings.motion==='reduced'?'reduced':'full';};

@@ -237,11 +237,20 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     for(const {place,side,w} of labels){const [px,py]=toScreen(place.x,place.y),left=side>0?px+7:px-w-7;taken.push([left,py-8,left+w,py+8]);}
     for(const train of badges.sort((a,b)=>b.late-a.late)){const box=pill(train,train.group,taken)??pill(train,train.group,taken,37);if(box)taken.push(box);}
   }
+  const badgeWidths=new Map();
+  function badgeWidth(value){
+    if(!value)return 0;
+    if(!badgeWidths.has(value)){
+      if(badgeWidths.size>=512)badgeWidths.clear();
+      badgeWidths.set(value,ctx.measureText(value).width+10);
+    }
+    return badgeWidths.get(value);
+  }
   function pill(train,group,taken=[],down=0){
     ctx.font='700 11px "Helvetica Neue",Helvetica,Arial,sans-serif';
     // The line, and next to it the delay in minutes. Further out only the delay is shown.
     const name=train.key===hovered&&train!==selected?train.line+'  '+train.destination:camera.k>=levels.detail||train===selected?train.line:'',late=train.late>0?'+'+train.late:'';
-    const a=name?ctx.measureText(name).width+10:0,b=late?ctx.measureText(late).width+10:0,left=train.px-(a+b)/2,top=train.py-(train===selected?39:27)+down,box=[left-2,top-2,left+a+b+2,top+19];
+    const a=badgeWidth(name),b=badgeWidth(late),left=train.px-(a+b)/2,top=train.py-(train===selected?39:27)+down,box=[left-2,top-2,left+a+b+2,top+19];
     if(taken.some(o=>box[0]<o[2]&&box[2]>o[0]&&box[1]<o[3]&&box[3]>o[1]))return null;
     const part=(x,w,corners,color)=>{if(!w)return;ctx.beginPath();ctx.roundRect(x,top,w,17,corners);ctx.fillStyle=color;ctx.fill();};
     part(left,a,b?[6,0,0,6]:6,satellite?colors.bright[group]:colors[group]);
@@ -432,7 +441,9 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
       if(distance<nearest){nearest=distance;train=item;}
     }
     let near=touch?20:12;
-    for(const {place:p} of camera.k>=levels.local?places.map(place=>({place})):labels){
+    const local=camera.k>=levels.local;
+    for(const item of local?places:labels){
+      const p=local?item:item.place;
       const [x,y]=toScreen(p.x,p.y),distance=Math.hypot(x-px,y-py);
       if(distance<near){near=distance;place=p;}
     }
@@ -459,7 +470,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     if(pinch){
       // A quick pinch goes on a little after the fingers leave.
       const [rest]=pointers.values(),{x,y}=pinch,trail=pinch.trail.filter(p=>event.timeStamp-p.t<90),pace=trail.length>1?Math.log(trail.at(-1).k/trail[0].k)/Math.max(16,trail.at(-1).t-trail[0].t):0;
-      if(Math.abs(pace)>.0007&&!calm.matches)zoomTo(camera.k*Math.exp(Math.max(-.7,Math.min(.7,pace*120))),x,y,110,pace);
+      if(event.type==='pointerup'&&Math.abs(pace)>.0007&&!calm.matches)zoomTo(camera.k*Math.exp(Math.max(-.7,Math.min(.7,pace*120))),x,y,110,pace);
       pinch=null;drag={...rest,travel:Infinity,slop:0,trail:[],from:{...rest}};return;}
     const last=drag;drag=null;area.classList.remove('drag');
     if(!last)return;
@@ -531,6 +542,7 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
     }
   });
   area.addEventListener('pointerup',release);area.addEventListener('pointercancel',release);
+  area.addEventListener('lostpointercapture',event=>{if(event.target===area)release(event);});
   area.addEventListener('wheel',event=>{
     event.preventDefault();
     const amount=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?200:1);
@@ -552,6 +564,8 @@ export function createMap({onSelectTrain,onSelectStation,onMove}){
   });
   function resize(){
     const first=width===1;
+    // Old pointer coordinates and coast targets belong to the previous viewport.
+    pointers.clear();drag=pinch=tapped=coast.token=zoom=laid=null;area.classList.remove('drag');
     width=area.clientWidth;height=area.clientHeight;
     if(!width||!height)return;
     ratio=Math.min(devicePixelRatio||1,2);
