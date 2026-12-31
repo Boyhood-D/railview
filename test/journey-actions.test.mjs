@@ -35,6 +35,7 @@ test('Arrival sharing uses live calls and omits disrupted journeys',()=>{
 
 test('Return departures round up across midnight and year boundaries',()=>{
   const day='2026-12-31';
+  assert.equal(returnMoment('2027-03-28',7080).seconds,10800);
   assert.equal(returnMoment(day,600).seconds,600);
   assert.equal(returnMoment(day,601).seconds,900);
   assert.equal(returnMoment(day,86399).day,'2027-01-01');
@@ -51,4 +52,9 @@ test('A late arrival changes the shared day and the return date together',()=>{
   assert.match(arrivalText(journey,e,day),/00:03 demain .*23:20/);
   assert.equal(returnMoment(day,e.arrival).day,'2027-01-01');
   assert.equal(returnMoment(day,e.arrival).seconds,300);
+});
+
+test('suggestions recognise alternate names and phonetic endings',()=>{
+  const places=['Montreux','St. Gallen','Schaffhausen'].map(name=>({search:searchable(name)}));
+  for(const [i,q] of ['Montr\u00f6','Sant Gall','Schaffouse'].entries())assert.equal(suggestStations(places,q)[0],places[i]);
 });

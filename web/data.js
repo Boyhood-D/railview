@@ -12,7 +12,7 @@ async function request(path,cacheMode){
 async function readManifest(){
   const value=await (await request('manifest.json',manifest?'no-store':'no-cache')).json();
   const {files,editions}=value??{};
-  if(typeof files?.network!=='string'||!files.network.trim()||!Array.isArray(editions)||
+  if(!files?.network||!Object.values(files).every(name=>typeof name==='string'&&/^[\w-]+\.[a-f0-9]{10}\.gz$/.test(name))||!Array.isArray(editions)||
     !editions.every(e=>e?.year&&typeof e.first==='string'&&typeof e.last==='string'&&Array.isArray(e.buckets)))throw Error('Invalid manifest');
   return value;
 }
@@ -34,7 +34,7 @@ export async function renewManifest(){
 }
 export async function loadFile(name){
   const {files}=await loadManifest(),path=files[name];
-  if(!path)throw Error('Unknown data file '+name);
+  if(!Object.hasOwn(files,name))throw Error('Unknown data file '+name);
   if(!cache.has(path)){
     const promise=request(path,failed.get(name)===path?'reload':'default').then(response=>
       new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()).then(value=>{

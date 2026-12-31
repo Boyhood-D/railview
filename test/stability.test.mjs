@@ -24,8 +24,8 @@ test('startup retries invalid manifests and compressed networks',async t=>{
   const modes=[];
   t.mock.method(globalThis,'fetch',async (url,options)=>{
     modes.push(options.cache);
-    if(url.endsWith('.json'))return Response.json(modes.length===1?{}:{files:{network:'map.gz','trips-1':'part.gz'},editions:[]});
-    if(url.endsWith('part.gz'))return new Response(gzipSync(JSON.stringify({columns:modes.length===5?[]:Array.from({length:7},()=>[])})));
+    if(url.endsWith('.json'))return Response.json(modes.length===1?{}:{files:{network:'map.0000000000.gz','trips-1':'part.0000000000.gz'},editions:[]});
+    if(url.endsWith('part.0000000000.gz'))return new Response(gzipSync(JSON.stringify({columns:modes.length===5?[]:Array.from({length:7},()=>[])})));
     return new Response(gzipSync(JSON.stringify(modes.length===3?{l:[],r:[]}:{b:[[0,0,1,1]],l:[],r:[]})));
   });
   await assert.rejects(loadFile('network'));
@@ -94,7 +94,7 @@ test('a late 404 cannot evict files from a newer publication',async t=>{
   t.mock.method(globalThis,'fetch',async url=>{
     if(url.endsWith('.json')){
       reads++;
-      return Response.json({files:{network:'map.gz',part:version+'.gz'},editions:[]});
+      return Response.json({files:{network:'map.0000000000.gz',part:'part.000000000'+version+'.gz'},editions:[]});
     }
     if(url.endsWith('1.gz'))return pending;
     return new Response(gzipSync('{"ready":true}'));
@@ -116,7 +116,7 @@ test('offline index links use the home copy and fast replies disarm the fallback
   let online=false;
   runInNewContext(readFileSync(new URL('../web/sw.js',import.meta.url),'utf8'),{
     URL,Response,self:{location:home+'sw.js',addEventListener(type,fn){listeners[type]=fn;}},
-    caches:{match(url){reads.push(url);return new Response('saved');}},
+    caches:{keys:async()=>['railview'],match(url){reads.push(url);return new Response('saved');}},
     fetch:async()=>{if(online==='slow')return new Promise(()=>{});if(!online)throw Error('offline');return new Response('fresh');},
     setTimeout(fn,ms){assert.equal(ms,3500);timers.add(fn);return fn;},clearTimeout(fn){timers.delete(fn);}
   });
@@ -158,10 +158,21 @@ test('an offline renewal keeps the manifest already on screen',async t=>{
   t.mock.method(globalThis,'fetch',async (url,{cache})=>{
     modes.push(cache);
     if(cache==='no-store')throw Error('offline');
-    return Response.json({files:{network:modes.length===1?'new.gz':'old.gz'},editions:[]});
+    return Response.json({files:{network:modes.length===1?'new.0000000000.gz':'old.0000000000.gz'},editions:[]});
   });
   const current=await loadManifest();
   assert.equal(await renewManifest(),false);
   assert.equal(await loadManifest(),current);
   assert.deepEqual(modes,['no-cache','no-store']);
+});
+
+test('unsafe names anywhere in a manifest stop all file requests',async t=>{
+  const {loadFile}=await import('../web/data.js?paths');
+  let bad;
+  t.mock.method(globalThis,'fetch',async url=>{
+    assert.equal(url,'data/manifest.json');
+    return Response.json({files:{network:'network.1234567890.gz',other:bad},editions:[]});
+  });
+  for(bad of ['../other.1234567890.gz','%2fmap.1234567890.gz','map.gz','map.1234567890.gz?x',null])
+    await assert.rejects(loadFile('network'),/Invalid manifest/);
 });

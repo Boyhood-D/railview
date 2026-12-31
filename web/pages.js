@@ -76,7 +76,7 @@ export function arrivalText({day,from,to,trains},{departure,arrival,problem},tod
 export function returnMoment(day,arrival,now){
   const earliest=now?Math.max(arrival,now.seconds+offsetOf(now.day,day)):arrival;
   const at=Math.ceil(earliest/300)*300;
-  return momentOf(dateOf(day,at),((at%86400)+86400)%86400);
+  return timeNow(instant(day,at));
 }
 export function nextDeparture(moment,arrive){
   const at=moment.seconds+(arrive?0:AHEAD);
@@ -209,7 +209,7 @@ export function createPages(app){
     const e=expect(journey,app.live()),from=now.seconds+offsetOf(now.day,journey.day),wait=e.departure-from,platform=e.trains[0].board.platform;
     const note=e.problem==='cancelled'?say('Train supprimé'):e.problem==='missed'?say('Changement manqué'):e.tight?say('Changement court'):'';
     const date=dateOf(journey.day,e.departure),soon=wait<0?(from<e.arrival?say('en route'):say('terminé')):wait<3600?soonest(wait):'',late=e.lateStart>0,arrives=e.late>0;
-    const signature=[journey.via,e.departure,e.arrival,platform,note,soon,date===shown,e.known].join();
+    const signature=[now.day,journey.via,e.departure,e.arrival,platform,note,soon,date===shown,e.known].join();
     return {signature,e,wait,build:()=>Object.assign(button('journey'+(e.problem?' broken':''),[
       make('span','times',[make('span','',[...(late?[make('time','old',clock(journey.departure))]:[]),make('time',late?'late':'',clock(e.departure)),make('i','arrow','→'),...(arrives?[make('time','old',clock(journey.arrival))]:[]),make('time',arrives?'late':'',clock(e.arrival))]),make('b','',lasting(journeyDuration(journey.day,e)))]),
       make('span','lines',journey.trains.map(leg=>pill(leg.train.line))),shape(e),
@@ -559,7 +559,7 @@ export function createPages(app){
   }
   function toggle(values,item,keyOf,name){
     const at=values.findIndex(v=>keyOf(v)===keyOf(item));
-    if(at<0&&values.length>=LIMIT){app.toast(say('Vos favoris sont pleins. Retirez-en un d’abord.'));return false;}
+    if(at<0&&values.length>=LIMIT){app.toast(say('Retirez d’abord un favori, la liste est pleine.'));return false;}
     const [gone]=at<0?[values.push(item)]:values.splice(at,1);
     if(!keepAll())return false;
     app.toast(at<0?say('{0} : ajouté aux favoris.',name):say('{0} : retiré des favoris.',name),at<0?null:putBack(values,gone,at));return at<0;
@@ -647,6 +647,10 @@ export function createPages(app){
   }
 
   return {
+    restorePlan(plan){
+      Object.assign(route,plan);wanted=5;editingPlan=false;
+      if(route.moment){write(route.moment);bound();}
+    },
     tiles,choose,setRoute,toggleRoute,pop:celebrate,
     // The chosen hour as an address keeps it: D for a departure, A for an arrival. A journey keeps its own departure.
     whenOf(id=null){

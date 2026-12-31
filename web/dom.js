@@ -6,7 +6,7 @@ export const $=id=>document.getElementById(id);
 // Keep private query parameters out of shares and calendar exports.
 export function publicLink(base,hash){
   const url=new URL(base);
-  url.search='';
+  url.username=url.password=url.search='';
   url.hash=hash.startsWith('#')?hash:'';
   return url.href;
 }
